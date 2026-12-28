@@ -65,6 +65,23 @@ export async function requireOperationalRole(): Promise<SessionPayload> {
   return s;
 }
 
+/**
+ * Role yang boleh mengelola Data Barang dan mutasi stok di halaman /barang
+ * (admin, manager, staff, dan kasir). Role demo, operator, dan user tetap ditolak.
+ */
+export async function requireBarangManagementRole(): Promise<SessionPayload> {
+  const s = await requireSession();
+  if (
+    s.role !== "admin" &&
+    s.role !== "manager" &&
+    s.role !== "staff" &&
+    s.role !== "kasir"
+  ) {
+    throw new AuthGuardError("Forbidden", 403);
+  }
+  return s;
+}
+
 export async function requireAdminManagerOrSelf(
   targetUserId: string,
 ): Promise<SessionPayload> {

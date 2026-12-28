@@ -241,7 +241,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <BoxIcon size={18} />,
         label: "Data Barang",
         color: "from-[#10b981] to-[#059669]",
-        allowedRoles: FULL_STAFF,
+        allowedRoles: KASIR_PLUS,
       },
       {
         href: "/katalog-maklon",

@@ -4,7 +4,7 @@
  * Server Actions for Materials Page
  */
 
-import { requireAdminOrManager } from "@/lib/auth-guard-server";
+import { requireBarangManagementRole } from "@/lib/auth-guard-server";
 import {
   getMaterials,
   getMaterialById,
@@ -41,6 +41,7 @@ export async function getMaterialByIdAction(id: string) {
 
 export async function createMaterialWithUnitPricesAction(data: any) {
   try {
+    await requireBarangManagementRole();
     return await createMaterial(data);
   } catch (error) {
     console.error("Error in createMaterialWithUnitPricesAction:", error);
@@ -53,6 +54,7 @@ export async function updateMaterialWithUnitPricesAction(
   data: any,
 ) {
   try {
+    await requireBarangManagementRole();
     return await updateMaterial(id, data);
   } catch (error) {
     console.error("Error in updateMaterialWithUnitPricesAction:", error);
@@ -74,6 +76,7 @@ export async function deleteMaterialAction(
   id: string,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
+    await requireBarangManagementRole();
     await deleteMaterial(id);
     return { ok: true };
   } catch (error) {
@@ -111,7 +114,7 @@ export async function createInventoryAdjustmentAction(data: {
   linear_delta_m?: number | null;
 }) {
   try {
-    const s = await requireAdminOrManager();
+    const s = await requireBarangManagementRole();
     return await createInventoryAdjustment({ ...data, dibuat_oleh: s.uid });
   } catch (error) {
     console.error("Error in createInventoryAdjustmentAction:", error);
@@ -130,7 +133,7 @@ export async function createWasteMovementAction(data: {
   linear_delta_m?: number | null;
 }) {
   try {
-    const s = await requireAdminOrManager();
+    const s = await requireBarangManagementRole();
     return await createWasteMovement({ ...data, dibuat_oleh: s.uid });
   } catch (error) {
     console.error("Error in createWasteMovementAction:", error);
@@ -154,7 +157,7 @@ export async function convertRollVariantAction(data: {
   reason?: string | null;
 }) {
   try {
-    const s = await requireAdminOrManager();
+    const s = await requireBarangManagementRole();
     return await convertRollVariant({ ...data, dibuat_oleh: s.uid });
   } catch (error) {
     console.error("Error in convertRollVariantAction:", error);

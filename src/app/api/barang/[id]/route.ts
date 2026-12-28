@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import { requireBarangManagementRole, AuthGuardError } from "@/lib/auth-guard-server";
 import {
   deleteMaterial,
   getMaterialById,
@@ -37,7 +37,7 @@ export async function PUT(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdminOrManager();
+    await requireBarangManagementRole();
     const params = await context.params;
     const body = await req.json();
     const {
@@ -129,7 +129,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdminOrManager();
+    await requireBarangManagementRole();
     const params = await context.params;
     const existing = await getMaterialById(params.id);
 

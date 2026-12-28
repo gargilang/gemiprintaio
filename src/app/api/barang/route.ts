@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import { requireBarangManagementRole, AuthGuardError } from "@/lib/auth-guard-server";
 import { rowExistsEq } from "@/lib/duplicate-check";
 import {
   createMaterial,
@@ -23,7 +23,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdminOrManager();
+    await requireBarangManagementRole();
     const body = await req.json();
     const {
       nama,
