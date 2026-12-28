@@ -14,7 +14,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 1. Jalankan `git status -sb`, `git log -5 --oneline`, dan `git worktree list`. Cabang lokal awal untuk mengumpulkan hasil adalah `desain/pembaruan-web`. Lanjutkan dari komit lokal terbaru agar pekerjaan yang belum diterbitkan tetap terbawa. Ikuti alur worktree di AGENTS.md untuk perubahan terencana. Integrasikan hasil terverifikasi ke cabang lokal yang sedang dilayani server.
 2. Cek [Data Barang lokal](http://127.0.0.1:3000/barang). Bila server sudah aktif, gunakan kembali. Jika belum, jalankan `npm run dev:web -- --hostname 127.0.0.1` dari direktori yang memuat perubahan. Gunakan Node.js 22 dan npm. Halaman masuk muncul jika belum ada sesi.
 3. Pada pemeriksaan terakhir, `.env.local` di akar proyek menunjuk ke Supabase cloud dan permintaan HEAD ke tabel barang berhasil. Pastikan tidak ada konfigurasi lain yang menimpanya. Jangan mencetak atau menyimpan kunci di Git. Worktree baru mungkin tidak memiliki berkas lingkungan lokal.
-4. Selesaikan dahulu halaman yang masih dalam pengerjaan. Berikutnya mulai dari [Retur Pembelian](http://127.0.0.1:3000/retur-pembelian), lalu Pesanan Pembelian, Penawaran, Surat Jalan dan Retur Penjualan. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
+4. Periksa dahulu perubahan lokal yang belum masuk komit untuk Retur Pembelian, Pesanan Pembelian, Penawaran, Surat Jalan, Retur Penjualan, POS dan SPK. Jangan menimpa pekerjaan itu. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
 5. Setelah sekitar lima halaman, berikan tautan lokal sekaligus kepada pemilik. Catat komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
 
 ## Acuan desain
@@ -64,6 +64,12 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 - [Riwayat Mutasi Stok](http://127.0.0.1:3000/inventori/movements) (`c7f6a04`) — Kolom masuk dan keluar, saldo dan perubahan bersih per satuan, pengurutan tanggal, pencarian, filter serta ekspor CSV sesuai tampilan. Empat uji antarmuka lulus. Chromium memeriksa isi unduhan dengan data tiruan.
 
 - [Pembelian](http://127.0.0.1:3000/pembelian) (`dc061b8`) — Daftar utama dengan periode, status, pencarian dan rincian. Formulir dibuka melalui Catat Pembelian atau Ubah. Pada layar sempit isian barang bertumpuk. Tiga uji antarmuka lulus. Chromium memeriksa rincian, pencarian, menu, formulir dan akses ke tagihan.
+
+## Pemeriksaan tiga halaman
+
+- Atas permintaan pemilik, gabungkan tiga halaman beserta kelompok pertama ke `main` lokal dan cabang pratinjau `desain/pembaruan-web`. Tidak ada penerbitan atau pengiriman ke repositori jarak jauh. Tujuh halaman lain di direktori pratinjau berada di luar komit ini.
+- Di worktree `.worktrees/desain-tiga`, pemeriksaan tipe, kompilasi produksi dengan konfigurasi uji, ESLint serta 25 uji Jest dalam tujuh rangkaian lulus. Chromium memeriksa halaman terisolasi dalam kedua tema pada lebar 320, 390, 1024 dan 1320 piksel. Semua interaksi memakai data tiruan. Pengujian tidak memakai akun produksi.
+- Pertahankan isi utama yang langsung terlihat, susun baris menjadi kartu berlabel pada layar sempit, dan uji juga formulir yang dibuka dari daftar. Untuk transaksi, periksa kembali satuan, status, angka ringkasan dan aksi yang diizinkan.
 
 ## Verifikasi kelompok pertama
 
