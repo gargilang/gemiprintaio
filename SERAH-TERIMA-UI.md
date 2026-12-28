@@ -37,7 +37,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 3 | Penyesuaian Stok | Siap ditinjau bersama kelompok pertama |
 | 3 | Opname Stok | Siap ditinjau bersama kelompok kedua |
 | 3 | Riwayat Mutasi Stok | Siap ditinjau bersama kelompok kedua |
-| 3 | Pembelian | Dalam pengerjaan |
+| 3 | Pembelian | Siap ditinjau bersama kelompok kedua |
 | 3 | Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
 | 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
 | 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
@@ -62,6 +62,8 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 - [Opname Stok](http://127.0.0.1:3000/inventori/opname) (`e569ca5`) — Isian dan catatan per barang atau lebar rol tetap tersimpan saat mencari. Kemajuan mengecualikan isian kosong. Empat uji antarmuka lulus. Chromium memeriksa penyimpanan draf tiruan dengan pencarian aktif.
 
 - [Riwayat Mutasi Stok](http://127.0.0.1:3000/inventori/movements) (`c7f6a04`) — Kolom masuk dan keluar, saldo dan perubahan bersih per satuan, pengurutan tanggal, pencarian, filter serta ekspor CSV sesuai tampilan. Empat uji antarmuka lulus. Chromium memeriksa isi unduhan dengan data tiruan.
+
+- [Pembelian](http://127.0.0.1:3000/pembelian) (`dc061b8`) — Daftar utama dengan periode, status, pencarian dan rincian. Formulir dibuka melalui Catat Pembelian atau Ubah. Pada layar sempit isian barang bertumpuk. Tiga uji antarmuka lulus. Chromium memeriksa rincian, pencarian, menu, formulir dan akses ke tagihan.
 
 ## Verifikasi kelompok pertama
 

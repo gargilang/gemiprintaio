@@ -4,4 +4,4 @@ Gunakan palet Data Barang, contoh di sample, data SWR dan alur bisnis yang ada. 
 
 - [x] Opname Stok di src/app/inventori/opname. Pertahankan perhitungan dan pencatatan fisik.
 - [x] Riwayat Mutasi Stok di src/app/inventori/movements. Pertahankan filter, saldo, rincian dan satuan.
-- [ ] Pembelian di src/app/pembelian. Pertahankan alur transaksi, pembayaran dan aksi yang tersedia.
+- [x] Pembelian di src/app/pembelian. Pertahankan alur transaksi, pembayaran dan aksi yang tersedia.
