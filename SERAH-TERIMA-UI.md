@@ -36,7 +36,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 3 | Katalog Extra | Siap ditinjau bersama kelompok pertama |
 | 3 | Penyesuaian Stok | Siap ditinjau bersama kelompok pertama |
 | 3 | Opname Stok | Siap ditinjau bersama kelompok kedua |
-| 3 | Riwayat Mutasi Stok | Dalam pengerjaan |
+| 3 | Riwayat Mutasi Stok | Siap ditinjau bersama kelompok kedua |
 | 3 | Pembelian | Dalam pengerjaan |
 | 3 | Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
 | 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
@@ -60,6 +60,8 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 ## Kelompok kedua — tiga halaman sesuai permintaan pemilik, belum disetujui dan belum diterbitkan
 
 - [Opname Stok](http://127.0.0.1:3000/inventori/opname) (`e569ca5`) — Isian dan catatan per barang atau lebar rol tetap tersimpan saat mencari. Kemajuan mengecualikan isian kosong. Empat uji antarmuka lulus. Chromium memeriksa penyimpanan draf tiruan dengan pencarian aktif.
+
+- [Riwayat Mutasi Stok](http://127.0.0.1:3000/inventori/movements) (`c7f6a04`) — Kolom masuk dan keluar, saldo dan perubahan bersih per satuan, pengurutan tanggal, pencarian, filter serta ekspor CSV sesuai tampilan. Empat uji antarmuka lulus. Chromium memeriksa isi unduhan dengan data tiruan.
 
 ## Verifikasi kelompok pertama
 
