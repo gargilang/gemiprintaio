@@ -33,7 +33,8 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 2 | Data Pelanggan | Siap ditinjau bersama kelompok pertama |
 | 2 | Data Vendor | Siap ditinjau bersama kelompok pertama |
 | 2 | Karyawan | Siap ditinjau bersama kelompok pertama |
-| 3 | Katalog Extra, Penyesuaian Stok | Dalam pengerjaan |
+| 3 | Katalog Extra | Siap ditinjau bersama kelompok pertama |
+| 3 | Penyesuaian Stok | Dalam pengerjaan |
 | 3 | Opname Stok, Riwayat Mutasi Stok, Pembelian, Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
 | 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
 | 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
@@ -48,6 +49,8 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 - [Data Vendor](http://127.0.0.1:3000/vendors) (`bbcf1bb`) — Kontak dan ketentuan bayar, pencarian, pengurutan, filter tipe serta status Aktif dan Nonaktif. Empat uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada 320, 390, 1024 dan 1320 piksel serta pengelolaan vendor tiruan.
 
 - [Karyawan](http://127.0.0.1:3000/penggajian) (`cbd98fc`) — Pencarian, filter jabatan, kompensasi dan saldo kasbon. Urutan nama sementara terpisah dari urutan tersimpan. Empat uji Jest dan ESLint lulus. Chromium memeriksa daftar, filter, menu dan Escape dalam kedua tema pada lebar 320, 390, 1024 dan 1320 piksel. Dialog penggajian disimulasikan.
+
+- [Katalog Extra](http://127.0.0.1:3000/katalog-maklon) (`cc2a841`) — Filter kategori, vendor, status dan tab Perlu Vendor & HPP sesuai antrean yang tersedia. Empat uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada lebar 320, 390, 1024 dan 1320 piksel, termasuk pengelolaan produk dan pelengkapan pekerjaan tiruan.
 
 ## Verifikasi terakhir dan batasan
 
