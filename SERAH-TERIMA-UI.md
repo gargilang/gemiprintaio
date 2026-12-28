@@ -1,0 +1,46 @@
+# Serah terima pembaruan antarmuka gemiprint
+
+Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum mulai. Pekerjaan ini mencakup halaman web Next.js. Pertahankan alur bisnis yang digunakan sehari-hari.
+
+## Keputusan pemilik yang berlaku lintas sesi
+
+- **Kerjakan dan tampilkan perubahan secara lokal dahulu.** Pemilik ingin meninjau tiap halaman. Simpan komit lokal setelah verifikasi. Tunda `git push`, penerbitan Vercel, dan penggabungan ke `main` sampai pemilik secara eksplisit meminta penerbitan bersama. Ini menggantikan aturan penerbitan otomatis di AGENTS.md untuk proyek desain ini.
+- **Satu server lokal dengan Supabase cloud.** Kode berjalan lokal, data terhubung ke produksi. Gunakan pemeriksaan baca saja. Uji simpan, hapus, stok, pembayaran, dan transaksi dengan data tiruan di pengujian terisolasi. Jangan mengubah data produksi untuk menguji tampilan.
+- Selalu tulis **gemiprint** dengan huruf kecil. Gunakan Bahasa Indonesia untuk antarmuka, dokumentasi, dan komentar. Gunakan ikon SVG proyek.
+- Warna merek harus dominan dalam **tema terang dan gelap**. Gambar contoh memberi arah tata letak. Warna, istilah, angka, dan fitur di gambar perlu dicocokkan dengan implementasi dan data sebenarnya.
+
+## Mulai sesi berikutnya
+
+1. Jalankan `git status -sb`, `git log -5 --oneline`, dan `git worktree list`. Cabang lokal awal untuk mengumpulkan hasil adalah `desain/pembaruan-web`. Lanjutkan dari komit lokal terbaru agar pekerjaan yang belum diterbitkan tetap terbawa. Ikuti alur worktree di AGENTS.md untuk perubahan terencana. Integrasikan hasil terverifikasi ke cabang lokal yang sedang dilayani server.
+2. Cek [Data Barang lokal](http://127.0.0.1:3000/barang). Bila server sudah aktif, gunakan kembali. Jika belum, jalankan `npm run dev:web -- --hostname 127.0.0.1` dari direktori yang memuat perubahan. Gunakan Node.js 22 dan npm. Halaman masuk muncul jika belum ada sesi.
+3. Pada pemeriksaan terakhir, `.env.local` di akar proyek menunjuk ke Supabase cloud dan permintaan HEAD ke tabel barang berhasil. Pastikan tidak ada konfigurasi lain yang menimpanya. Jangan mencetak atau menyimpan kunci di Git. Worktree baru mungkin tidak memiliki berkas lingkungan lokal.
+4. Jika pemilik memberi masukan tentang Data Barang, dahulukan masukan tersebut. Jika belum ada pilihan halaman, **lanjutkan ke [Data Pelanggan](src/app/pelanggan/page.tsx)** di [pratinjau lokal](http://127.0.0.1:3000/pelanggan). Buka [contoh Pelanggan](sample/data-pelanggan.png), periksa fitur yang ada, lalu terapkan pola Data Barang. Pertahankan pencarian, informasi kontak, status, serta aksi tambah, ubah, dan hapus. Ekstrak komponen bersama jika sudah jelas dipakai ulang.
+5. Berikan tautan lokal halaman yang baru dikerjakan kepada pemilik. Perbarui berkas ini dengan hasil, komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
+
+## Acuan desain
+
+- [Galeri 29 gambar](sample/README.md) mencakup 28 halaman dan tab Laporan PPN. Lihat [konfigurasi menu](src/components/menuConfig.tsx) untuk rute sebenarnya. Nama berkas gambar tidak selalu sama dengan rute.
+- Acuan utama implementasi adalah [Data Barang](src/app/barang/page.tsx), [BarisBarang](src/app/barang/BarisBarang.tsx), dan [status stok](src/app/barang/status-stok.ts). Bandingkan dengan [rancangan awal](sample/data-barang.png). Pemilik kemudian memilih palet merek sebagai pengganti aksen hijau utama pada gambar.
+- Gunakan [variabel warna yang tersedia](src/app/globals.css). Utamakan `--navy` (#0a1b3d), `--blue` (#2266ff), `--gemi` (#00afef), dan `--cyan` (#2fd3ff). Gunakan magenta dan kuning seperlunya. Contoh penerapan meliputi judul bergradasi biru tua, tombol sian bertulisan biru tua, filter aktif yang kontras, serta kepala tabel biru tua.
+- Pertahankan variasi warna sesuai makna. Sertakan teks pada lencana status. Gunakan permukaan putih atau gelap yang mudah dibaca, garis pemisah halus, dan fokus papan ketik terlihat. Periksa juga saat penunjuk diarahkan ke baris.
+- Tampilkan informasi utama lebih dahulu. Satukan metadata di bawah nama, beri label pada harga, sediakan filter dengan jumlah aktual, dan izinkan pengguna membuka rincian. Pada layar sempit, susun informasi secara vertikal agar aksi tetap terjangkau. Sesuaikan pola dengan pekerjaan tiap halaman, terutama POS dan laporan.
+
+## Status dan urutan yang disarankan
+
+| Tahap | Halaman | Status |
+| --- | --- | --- |
+| 1 | Data Barang | Sudah terbit sebelum keputusan menunda penerbitan. Menunggu masukan pemilik. |
+| 2 | Data Pelanggan, Data Vendor, Karyawan | Berikutnya |
+| 3 | Katalog Extra, Penyesuaian Stok, Opname Stok, Riwayat Mutasi Stok, Pembelian, Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
+| 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
+| 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
+| 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
+
+Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
+
+## Verifikasi terakhir dan batasan
+
+- Komit `f8755a7` berisi galeri, `2a0b8c0` memperbaiki ejaan merek, dan `f5963f1` menerapkan Data Barang. Ketiganya sudah masuk `main`. Vercel melaporkan produksi siap. Worktree `.worktrees/desain-barang` berasal dari tahap pertama.
+- Data Barang menggunakan lima kolom, harga Umum dan Member, rincian rol dan produk, serta pengurutan HPP satuan terpisah dari nilai stok. Perhitungan dan basis data tidak diubah.
+- Pemeriksaan tipe, kompilasi produksi, ESLint berkas terkait, dan 19 pengujian Jest lulus. Chromium memeriksa lebar 390 dan 1320 piksel dalam kedua tema menggunakan data tiruan. Pemeriksaan server lokal tanpa sesi mencapai halaman masuk. Alur dengan akun produksi belum diuji.
+- Untuk setiap halaman, ikuti verifikasi di AGENTS.md, termasuk `npm run type-check`, `npm run build`, Jest terkait, ESLint, dan `graphify update .` setelah perubahan kode. Jalankan kompilasi di worktree terpisah agar pratinjau lokal tetap berjalan. Periksa kedua tema serta layar sempit dan lebar sebelum menyerahkan hasil.
