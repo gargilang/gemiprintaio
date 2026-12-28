@@ -3,6 +3,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import FormulirPembelian from "@/components/FormulirPembelian";
+import JudulDaftar from "@/components/JudulDaftar";
+import { CartIcon } from "@/components/icons/PageIcons";
+import { CashIcon } from "@/components/icons/ContentIcons";
 import TabelPembelian from "@/components/TabelPembelian";
 import ModalTambahCepatVendor from "@/components/ModalTambahCepatVendor";
 import ModalTambahCepatBarang from "@/components/ModalTambahCepatBarang";
@@ -68,6 +71,7 @@ export default function PurchasesPage() {
   const {
     data: initData,
     isLoading: initLoading,
+    error: galat,
     mutate: mutateInit,
   } = useCachedData<PurchasesInitData>("purchases-init", async () => {
     const data = await getInitDataAction();
@@ -87,7 +91,8 @@ export default function PurchasesPage() {
   const categories = safeInit.categories;
   const subcategories = safeInit.subcategories;
   const units = safeInit.units;
-  const loading = currentUser === null && initLoading;
+  const loading = initLoading;
+  const [formulirTerbuka, setFormulirTerbuka] = useState(false);
 
   const patchInit = useCallback(
     (partial: Partial<PurchasesInitData>) => {
@@ -162,20 +167,11 @@ export default function PurchasesPage() {
     };
   }, [router]);
 
-  // Handle ESC key to close modals and cancel edit
   useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (editingPurchase) {
-          setEditingPurchase(null);
-        } else if (confirmDialog?.show) {
-          setConfirmDialog(null);
-        }
-      }
-    };
-    window.addEventListener("keydown", handleEsc);
-    return () => window.removeEventListener("keydown", handleEsc);
-  }, [editingPurchase, confirmDialog]);
+    if (formulirTerbuka) {
+      formSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [formulirTerbuka, editingPurchase]);
 
   const loadAllData = async () => {
     try {
@@ -185,7 +181,7 @@ export default function PurchasesPage() {
     }
   };
 
-  // Keep individual loaders for refresh after operations
+  // Muat ulang hanya data yang berubah.
   const loadPurchases = async () => {
     try {
       const purchases = await getPurchasesAction();
@@ -248,7 +244,7 @@ export default function PurchasesPage() {
   const handleFormSuccess = async (message: string, updatedPurchase?: any) => {
     showMsg("success", message);
 
-    // If editing and we have updated data, update local state
+    // Perbarui baris yang diubah atau muat ulang daftar setelah penambahan.
     if (editingPurchase && updatedPurchase) {
       setPurchases((prev: any[]) =>
         prev.map((p) =>
@@ -256,35 +252,23 @@ export default function PurchasesPage() {
         ),
       );
     } else {
-      // For new purchases, reload the list
       await loadPurchases();
     }
 
     setEditingPurchase(null);
 
-    // Scroll to table after successful add
-    if (formSectionRef.current) {
-      const tableSection = document.getElementById("purchases-table");
-      if (tableSection) {
-        tableSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
+    setFormulirTerbuka(false);
+    document.getElementById("purchases-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const handleEdit = (purchase: any) => {
     setEditingPurchase(purchase);
-
-    // Scroll to form
-    if (formSectionRef.current) {
-      formSectionRef.current.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }
+    setFormulirTerbuka(true);
   };
 
   const handleCancelEdit = () => {
     setEditingPurchase(null);
+    setFormulirTerbuka(false);
   };
 
   const handleDelete = (purchase: any) => {
@@ -297,7 +281,7 @@ export default function PurchasesPage() {
         purchase.vendor_name || "Tanpa Vendor"
       }\nTotal: Rp ${purchase.total_harga.toLocaleString(
         "id-ID",
-      )}\n\nTindakan ini akan:\n- Menyimpan dokumen sebagai VOID, bukan menghapus permanen\n- Membuat jurnal pembalik stok dan menandai kas/buku besar sebagai VOID\n- Ditolak jika stok dari pembelian ini sudah terpakai atau tagihan sudah dilunasi\n\nJika ditolak, gunakan Retur/Adjustment atau batalkan transaksi penjualan terkait dulu.`,
+      )}\n\nTindakan ini akan:\n- Menyimpan dokumen sebagai VOID, bukan menghapus permanen\n- Membuat jurnal pembalik stok dan menandai kas/buku besar sebagai VOID\n- Ditolak jika stok dari pembelian ini sudah terpakai atau tagihan sudah dilunasi\n\nJika ditolak, gunakan Retur atau Penyesuaian Stok atau batalkan transaksi penjualan terkait dulu.`,
       confirmText: "Ya, Batalkan",
       cancelText: "Batal",
       type: "danger",
@@ -337,7 +321,7 @@ export default function PurchasesPage() {
         try {
           await revertPaymentAction(purchase.id);
 
-          // Reload purchases to get updated status
+          // Muat ulang status pembayaran.
           await loadPurchases();
 
           showMsg(
@@ -376,29 +360,31 @@ export default function PurchasesPage() {
   }
 
   return (
-    <>
-      <div className="space-y-8">
-        {/* Form Section */}
-        <div
-          ref={formSectionRef}
-          className="bg-white dark:bg-slate-900 rounded-xl shadow-lg p-6"
-        >
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100 mb-1">
-              {editingPurchase ? "Edit Pembelian" : "Tambah Pembelian Baru"}
-            </h2>
-            <p className="text-base text-gray-500 dark:text-slate-400">
-              {editingPurchase
-                ? "Update data pembelian yang sudah ada"
-                : "Input data pembelian barang dari vendor atau warung"}
-            </p>
-          </div>
+    <div className="space-y-6">
+      <JudulDaftar
+        ikon={CartIcon}
+        judul="Pembelian"
+        keterangan="Riwayat pembelian barang dan pekerjaan maklon"
+        aksi="Catat Pembelian"
+        onClick={() => {
+          if (formulirTerbuka) {
+            formSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          } else {
+            setFormulirTerbuka(true);
+          }
+        }}
+      />
 
+      {formulirTerbuka && (
+        <div ref={formSectionRef} className="scroll-mt-20 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+          <h2 className="mb-4 text-xl font-bold text-[var(--navy)] dark:text-slate-100">
+            {editingPurchase ? "Ubah Pembelian" : "Catat Pembelian"}
+          </h2>
           <FormulirPembelian
             key={editingPurchase ? editingPurchase.id : "new-purchase"}
             editData={editingPurchase}
             onSuccess={handleFormSuccess}
-            onCancel={editingPurchase ? handleCancelEdit : undefined}
+            onCancel={handleCancelEdit}
             materials={materials}
             vendors={vendors}
             onQuickAddVendor={() => setShowVendorModal(true)}
@@ -409,42 +395,27 @@ export default function PurchasesPage() {
           />
         </div>
 
-        {/* Table Section */}
-        <div
-          id="purchases-table"
-          className="bg-white dark:bg-slate-900 rounded-xl shadow-lg p-6"
-        >
-          <div className="mb-6 flex items-start justify-between">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100 mb-1">
-                Daftar Pembelian
-              </h2>
-              <p className="text-base text-gray-500 dark:text-slate-400">
-                Riwayat semua transaksi pembelian bahan
-              </p>
-            </div>
-            <button
-              onClick={() => setShowPayDebtModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-lg font-semibold hover:from-indigo-600 hover:to-purple-600 transition-all shadow-md hover:shadow-lg"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                />
-              </svg>
-              Bayar Tagihan
-            </button>
-          </div>
+      )}
 
+      <div id="purchases-table" className="scroll-mt-20">
+        {galat && (
+          <div role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+            Gagal memuat data pembelian.{" "}
+            <button type="button" onClick={loadAllData} className="font-semibold underline">Coba Lagi</button>
+          </div>
+        )}
+        {(!galat || purchases.length > 0) && (
           <TabelPembelian
+            aksiTagihan={
+              <button
+                type="button"
+                onClick={() => setShowPayDebtModal(true)}
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+              >
+                <CashIcon size={18} />
+                Bayar Tagihan
+              </button>
+            }
             purchases={purchases}
             loading={loading && purchases.length === 0}
             onEdit={handleEdit}
@@ -453,10 +424,8 @@ export default function PurchasesPage() {
             onRetur={(purchase) => setReturPurchase(purchase)}
             onError={(msg) => showMsg("error", msg)}
           />
-        </div>
+        )}
       </div>
-
-      {/* Quick Add Modals */}
       <ModalTambahCepatVendor
         show={showVendorModal}
         onClose={() => setShowVendorModal(false)}
@@ -476,7 +445,6 @@ export default function PurchasesPage() {
         onCreateMaterial={createMaterialAction}
       />
 
-      {/* Pay Debt Modal */}
       <ModalBayarHutang
         isOpen={showPayDebtModal}
         onClose={() => setShowPayDebtModal(false)}
@@ -489,7 +457,6 @@ export default function PurchasesPage() {
         onPayDebt={payDebtAction}
       />
 
-      {/* Retur Vendor Modal */}
       <ModalReturPembelian
         open={!!returPurchase}
         purchase={
@@ -523,7 +490,6 @@ export default function PurchasesPage() {
         }}
       />
 
-      {/* Confirm Dialog */}
       {confirmDialog && (
         <DialogKonfirmasi
           show={confirmDialog.show}
@@ -537,10 +503,9 @@ export default function PurchasesPage() {
         />
       )}
 
-      {/* Notification Toast */}
       {notice && (
         <ToastNotifikasi type={notice.type} message={notice.message} />
       )}
-    </>
+    </div>
   );
 }

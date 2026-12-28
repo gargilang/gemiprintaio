@@ -37,11 +37,12 @@ export default function BarisItemPembelian({
 
   return (
     <tr
-      className={`border-b ${
+      className={`@max-[1050px]:grid @max-[1050px]:grid-cols-1 @max-[1050px]:[&>td]:min-w-0 border-b ${
         index % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-gray-50 dark:bg-slate-800"
       }`}
     >
       <td className="px-3 py-2.5 align-top">
+        <span className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-200 @min-[1050px]:hidden">Barang</span>
         <PilihanCari
           options={sembunyikanPlaceholderBarang(materials).map((m) => ({
             value: m.id,
@@ -62,6 +63,7 @@ export default function BarisItemPembelian({
         )}
       </td>
       <td className="px-3 py-2.5 align-top">
+        <span className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-200 @min-[1050px]:hidden">Satuan</span>
         <select
           value={item.id_satuan}
           onChange={(e) =>
@@ -80,9 +82,10 @@ export default function BarisItemPembelian({
         </select>
       </td>
       <td className="px-3 py-2.5 align-top">
+        <span className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-200 @min-[1050px]:hidden">Jumlah</span>
         {isDimensional ? (
           <div className="space-y-1">
-            <div className="flex items-center justify-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               <input
                 type="number"
                 value={item.jumlah_roll ?? 1}
@@ -108,7 +111,7 @@ export default function BarisItemPembelian({
                 className="w-12 px-1 py-1 h-[30px] text-base text-center border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-slate-800 dark:text-slate-100"
                 required
               />
-              <span className="text-base text-gray-500 dark:text-slate-400">roll</span>
+              <span className="text-base text-gray-500 dark:text-slate-400">rol</span>
               <span className="text-base text-gray-500 dark:text-slate-400 ml-0.5">·</span>
               <input
                 type="number"
@@ -127,7 +130,7 @@ export default function BarisItemPembelian({
                 step="any"
                 inputMode="decimal"
                 placeholder="L"
-                title="Lebar roll (m)"
+                title="Lebar rol (m)"
                 className="w-14 px-1 py-1 h-[30px] text-base text-center border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-slate-800 dark:text-slate-100"
                 required
               />
@@ -149,7 +152,7 @@ export default function BarisItemPembelian({
                 step="any"
                 inputMode="decimal"
                 placeholder="P"
-                title="Panjang per roll (m)"
+                title="Panjang per rol (m)"
                 className="w-14 px-1 py-1 h-[30px] text-base text-center border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-slate-800 dark:text-slate-100"
                 required
               />
@@ -166,7 +169,7 @@ export default function BarisItemPembelian({
                 );
                 const used = sumBatchRolls(item.split_batches);
                 return (
-                  <div className="flex items-center justify-center gap-1 text-sm text-purple-700 dark:text-purple-300">
+                  <div className="flex flex-wrap items-center justify-center gap-1 text-sm text-purple-700 dark:text-purple-300">
                     <svg
                       className="w-3 h-3"
                       fill="none"
@@ -218,6 +221,7 @@ export default function BarisItemPembelian({
         )}
       </td>
       <td className="px-3 py-2.5 align-top">
+        <span className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-200 @min-[1050px]:hidden">Harga Beli</span>
         <input
           type="number"
           value={item.harga_beli}
@@ -244,11 +248,12 @@ export default function BarisItemPembelian({
           </p>
         )}
       </td>
-      <td className="px-3 py-2.5 align-top text-right text-base font-semibold text-gray-800 dark:text-slate-100 whitespace-nowrap">
+      <td className="px-3 py-2.5 align-top text-right text-base font-semibold text-gray-800 dark:text-slate-100 wrap-anywhere">
+        <span className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-200 @min-[1050px]:hidden">Subtotal</span>
         Rp {subtotal.toLocaleString("id-ID")}
       </td>
       <td className="px-3 py-2.5 align-top text-center">
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {isDimensional && (
             <button
               type="button"

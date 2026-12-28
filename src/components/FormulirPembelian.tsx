@@ -556,7 +556,7 @@ export default function FormulirPembelian({
   return (
     <>
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Header Info */}
+      {/* Informasi pembelian */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-base font-semibold text-gray-700 dark:text-slate-300 mb-1">
@@ -612,11 +612,11 @@ export default function FormulirPembelian({
         </div>
       </div>
 
-      {/* Items Section */}
+      {/* Barang yang dibeli */}
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <label className="text-base font-semibold text-gray-700 dark:text-slate-300">
-            Item Pembelian <span className="text-red-500">*</span>
+            Barang yang Dibeli <span className="text-red-500">*</span>
           </label>
           <button
             type="button"
@@ -627,9 +627,9 @@ export default function FormulirPembelian({
           </button>
         </div>
 
-        <div className="border border-gray-300 rounded-lg max-h-[600px] overflow-y-auto">
-          <table className="w-full table-fixed">
-            <colgroup>
+        <div className="@container rounded-lg border border-slate-300 dark:border-slate-700">
+          <table className="w-full table-fixed @max-[1050px]:block">
+            <colgroup className="@max-[1050px]:hidden">
               <col className="w-[24%]" />
               <col className="w-[9%]" />
               <col className="w-[24%]" />
@@ -637,7 +637,7 @@ export default function FormulirPembelian({
               <col className="w-[18%]" />
               <col className="w-[12%]" />
             </colgroup>
-            <thead className="sticky top-0 bg-gradient-to-r from-indigo-500 to-purple-500 text-white z-10">
+            <thead className="bg-[var(--navy)] text-white dark:bg-[var(--navy)] dark:text-white @max-[1050px]:sr-only">
               <tr>
                 <th className="px-3 py-2.5 text-left text-base font-semibold">
                   Barang
@@ -659,7 +659,7 @@ export default function FormulirPembelian({
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="@max-[1050px]:block">
               {formData.items.map((item, index) => (
                 <BarisItemPembelian
                   key={index}
@@ -674,26 +674,22 @@ export default function FormulirPembelian({
                 />
               ))}
             </tbody>
-            <tfoot>
-              <tr className="border-t border-indigo-100 bg-gradient-to-r from-indigo-50 to-purple-50 dark:border-indigo-800/50 dark:from-slate-800 dark:via-indigo-950/40 dark:to-slate-800">
-                <td
-                  colSpan={4}
-                  className="px-3 py-2.5 text-right font-bold text-gray-800 dark:text-slate-200"
-                >
-                  TOTAL:
+            <tfoot className="@max-[1050px]:block @max-[1050px]:[&>tr]:block @max-[1050px]:[&>tr>td]:block">
+              <tr className="border-t border-blue-100 bg-blue-50 dark:border-slate-700 dark:bg-slate-800">
+                <td colSpan={6} className="px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[var(--navy)] dark:text-cyan-300">
+                    Total
+                    <span className="text-lg wrap-anywhere">Rp {totalHarga.toLocaleString("id-ID")}</span>
+                  </div>
                 </td>
-                <td className="px-3 py-2.5 text-right font-bold text-lg text-indigo-700 dark:text-cyan-300">
-                  Rp {totalHarga.toLocaleString("id-ID")}
-                </td>
-                <td></td>
               </tr>
-              {/* Payment Method Row */}
+              {/* Metode pembayaran */}
               <tr className="bg-white dark:bg-slate-900 border-t-2 border-gray-300">
                 <td colSpan={6} className="px-4 py-3">
                   <label className="block text-base font-semibold text-gray-700 dark:text-slate-300 mb-2">
                     Metode Pembayaran <span className="text-red-500">*</span>
                   </label>
-                  <div className="flex gap-4">
+                  <div className="flex flex-wrap gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="radio"
@@ -707,7 +703,7 @@ export default function FormulirPembelian({
                       />
                       <span className="flex items-center gap-1.5 text-base text-gray-700 dark:text-slate-300">
                         <CashIcon size={16} className="text-green-600" />
-                        Cash (Lunas Langsung)
+                        Tunai (Lunas Langsung)
                       </span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
@@ -757,7 +753,7 @@ export default function FormulirPembelian({
                   )}
                 </td>
               </tr>
-              {/* Catatan Row */}
+              {/* Catatan */}
               <tr className="bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800">
                 <td colSpan={6} className="px-4 py-3">
                   <label className="block text-base font-semibold text-gray-700 dark:text-slate-300 mb-1">
@@ -784,7 +780,7 @@ export default function FormulirPembelian({
                 tanggalFakturPajak={formData.tanggal_faktur_pajak}
                 onChange={handleInputChange}
               />
-              {/* Diterima Oleh Row */}
+              {/* Penerima barang */}
               <tr className="bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800">
                 <td colSpan={6} className="px-4 py-3">
                   <label className="block text-base font-semibold text-gray-700 dark:text-slate-300 mb-1">
@@ -809,17 +805,17 @@ export default function FormulirPembelian({
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex items-center gap-3">
+      {/* Tombol tindakan */}
+      <div className="flex flex-col gap-3 sm:flex-row-reverse">
         <button
           type="submit"
           disabled={saving}
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-semibold rounded-lg hover:from-indigo-600 hover:to-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-6 py-3 bg-blue-700 dark:bg-[var(--cyan)] text-white dark:text-[var(--navy)] font-semibold rounded-lg hover:bg-blue-800 dark:hover:bg-cyan-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving
             ? "Menyimpan..."
             : editData
-            ? "Update Pembelian"
+            ? "Simpan Perubahan"
             : "Simpan Pembelian"}
         </button>
         {onCancel && (
