@@ -1,4 +1,4 @@
-# Galeri rancangan GemiPrint
+# Galeri rancangan gemiprint
 
 Pratinjau 28 halaman web dan tab Laporan PPN dalam mode gelap. Pilih gambar untuk melihat ukuran penuh. Nama, angka, dan contoh transaksi hanya untuk ilustrasi. Beberapa label dan hitungan hasil ImageGen bisa keliru.
 
