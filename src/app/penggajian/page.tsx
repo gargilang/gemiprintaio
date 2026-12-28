@@ -4,13 +4,16 @@ import { useState, useCallback, useMemo } from "react";
 import ToastNotifikasi, {
   type NotificationToastProps,
 } from "@/components/ToastNotifikasi";
-import MenuAksi from "@/components/MenuAksi";
+import BarisKaryawan from "./BarisKaryawan";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
 import { useCachedData, useInvalidate } from "@/lib/use-cached-data";
 import { UsersIcon } from "@/components/icons/PageIcons";
 import {
-  UsersIcon as UsersContentIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
   CashIcon,
+  CoinIcon,
   BriefcaseIcon,
 } from "@/components/icons/ContentIcons";
 import { formatRupiah } from "@/lib/format-id";
@@ -29,24 +32,6 @@ import ModalBagiHasil from "./ModalBagiHasil";
 import ModalProsesGaji from "./ModalProsesGaji";
 import ModalTambahKaryawan from "./ModalTambahKaryawan";
 
-// MARKER_PAGE
-
-const TIPE_LABEL: Record<string, string> = {
-  GAJI_POKOK: "Gaji Pokok",
-  TUNJANGAN: "Tunjangan",
-  KOMISI: "Komisi",
-  BONUS: "Bonus",
-};
-
-const TIPE_CHIP: Record<string, string> = {
-  GAJI_POKOK:
-    "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200",
-  TUNJANGAN:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  KOMISI: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200",
-  BONUS: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-};
-
 export default function PenggajianPage() {
   const [notice, setNotice] = useState<NotificationToastProps | null>(null);
   const [komponenTarget, setKomponenTarget] = useState<{
@@ -64,6 +49,11 @@ export default function PenggajianPage() {
   const [showProsesGaji, setShowProsesGaji] = useState(false);
   const [showTambah, setShowTambah] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
+  const [cari, setCari] = useState("");
+  const [jabatan, setJabatan] = useState("");
+  const [urutan, setUrutan] = useState<"none" | "ascending" | "descending">(
+    "none",
+  );
   const [hapusTarget, setHapusTarget] = useState<RingkasanKaryawan | null>(
     null,
   );
@@ -75,9 +65,10 @@ export default function PenggajianPage() {
     setTimeout(() => setNotice(null), 3000);
   }, []);
 
-  const { data, isLoading, refresh } = useCachedData<RingkasanKaryawan[]>(
-    `penggajian-ringkasan:${showInactive ? "all" : "active"}`,
-    () => listRingkasanKaryawanAction(showInactive),
+  const { data, isLoading, refresh, error } = useCachedData<
+    RingkasanKaryawan[]
+  >(`penggajian-ringkasan:${showInactive ? "all" : "active"}`, () =>
+    listRingkasanKaryawanAction(showInactive),
   );
   const { data: metrik, refresh: refreshMetrik } = useCachedData(
     "penggajian-metrik-kas",
@@ -88,8 +79,30 @@ export default function PenggajianPage() {
     [data],
   );
 
-  // Statistik untuk kartu ringkasan di atas tabel. Kas/Modal Kas/Saldo Kasbon
-  // diambil dari AST engine (sumber kebenaran kolom buku kas).
+  const pilihanJabatan = useMemo(
+    () =>
+      Array.from(new Set(karyawan.map((k) => k.role_label))).sort((a, b) =>
+        a.localeCompare(b, "id"),
+      ),
+    [karyawan],
+  );
+  const kata = cari.trim().toLowerCase();
+  const daftar = useMemo(() => {
+    const hasil = karyawan.filter(
+      (k) =>
+        (!jabatan || k.role_label === jabatan) &&
+        k.nama.toLowerCase().includes(kata),
+    );
+    if (urutan === "none") return hasil;
+    return hasil.sort(
+      (a, b) =>
+        a.nama.localeCompare(b.nama, "id") * (urutan === "ascending" ? 1 : -1),
+    );
+  }, [karyawan, jabatan, kata, urutan]);
+
+  // Pertukaran urutan harus memakai indeks asli dari daftar lengkap.
+  const bisaPindah = !kata && !jabatan && urutan === "none";
+
   const totalKaryawan = karyawan.length;
   const kas = metrik?.kas ?? 0;
   const modalKas = metrik?.modal_kas ?? 0;
@@ -164,380 +177,275 @@ export default function PenggajianPage() {
 
   return (
     <div className="space-y-6">
-      {/* Kartu judul gradient */}
-      <div className="bg-gradient-to-br from-indigo-600 to-emerald-600 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="bg-white/20 rounded-lg p-3">
-              <UsersIcon size={28} className="text-white" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold uppercase tracking-wide">
-                Karyawan
-              </h1>
-              <p className="text-indigo-100 dark:text-indigo-200 text-base">
-                Kelola komponen gaji, kasbon, dan proses penggajian tiap
-                karyawan.
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowProsesGaji(true)}
-              className="px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 text-white text-base font-semibold transition-colors"
-            >
-              Proses Penggajian
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTambah(true)}
-              className="px-4 py-2 rounded-lg bg-white text-indigo-700 hover:bg-indigo-50 text-base font-semibold transition-colors"
-            >
-              + Tambah Karyawan
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Kartu ringkasan */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Total Karyawan */}
-        <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl shadow-lg p-6 text-white">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-white/20 rounded-lg p-2">
-              <UsersContentIcon size={20} className="text-white" />
-            </div>
-            <h3 className="text-base font-semibold uppercase tracking-wide">
-              Total Karyawan
-            </h3>
-          </div>
-          <p className="text-3xl font-bold">{totalKaryawan}</p>
-          <p className="text-base mt-2 text-indigo-100">Karyawan terdaftar</p>
-        </div>
-
-        {/* Saldo Kasbon */}
-        <div className="bg-gradient-to-br from-cyan-500 to-cyan-600 rounded-xl shadow-lg p-6 text-white">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-white/20 rounded-lg p-2">
-              <CashIcon size={20} className="text-white" />
-            </div>
-            <h3 className="text-base font-semibold uppercase tracking-wide">
-              Saldo Kasbon
-            </h3>
-          </div>
-          <p className="text-3xl font-bold tabular-nums">
-            {formatRupiah(saldoKasbon)}
-          </p>
-          <p className="text-base mt-2 text-cyan-100">
-            Total pinjaman berjalan semua karyawan
-          </p>
-        </div>
-
-        {/* Kas */}
-        <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg p-6 text-white">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-white/20 rounded-lg p-2">
-              <BriefcaseIcon size={20} className="text-white" />
-            </div>
-            <h3 className="text-base font-semibold uppercase tracking-wide">
-              Kas
-            </h3>
-          </div>
-          <p className="text-3xl font-bold tabular-nums">{formatRupiah(kas)}</p>
-          <p className="text-base mt-2 text-emerald-100">
-            Modal Kas: {formatRupiah(modalKas)}
-          </p>
-        </div>
-      </div>
-
-      {/* Daftar karyawan + ringkasan kompensasi */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
+        <div className="flex items-center gap-3">
+          <UsersIcon
+            size={32}
+            className="shrink-0 text-[var(--cyan)] dark:text-[var(--cyan)]"
+          />
           <div>
-            <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
-              Daftar Karyawan
-            </h2>
-            <p className="text-base text-slate-500 dark:text-slate-400">
-              Komponen kompensasi aktif dan saldo kasbon tiap karyawan.
+            <h1 className="text-2xl font-bold uppercase tracking-wide">
+              Karyawan
+            </h1>
+            <p className="text-sm text-blue-100 dark:text-blue-100">
+              Kelola kompensasi, kasbon, dan penggajian.
             </p>
           </div>
-          <label className="text-sm text-slate-600 dark:text-slate-400 flex items-center gap-2 select-none cursor-pointer">
+        </div>
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          <button
+            type="button"
+            onClick={() => setShowProsesGaji(true)}
+            className="flex items-center justify-center gap-2 rounded-lg border border-blue-200 px-4 py-2.5 font-semibold hover:bg-white/15 dark:border-blue-300 dark:hover:bg-white/15 max-sm:w-full"
+          >
+            <CashIcon size={19} /> Proses Penggajian
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTambah(true)}
+            className="flex items-center justify-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2.5 font-semibold text-[var(--navy)] hover:bg-cyan-200 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 max-sm:w-full"
+          >
+            <PlusIcon size={18} /> Tambah Karyawan
+          </button>
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 dark:border-slate-700 dark:bg-slate-900 md:grid-cols-4">
+        {[
+          ["Total Karyawan", data ? totalKaryawan : "—"],
+          ["Saldo Kasbon", metrik ? formatRupiah(saldoKasbon) : "—"],
+          ["Kas", metrik ? formatRupiah(kas) : "—"],
+          ["Modal Kas", metrik ? formatRupiah(modalKas) : "—"],
+        ].map(([label, nilai]) => (
+          <div key={label} className="min-w-0 md:pl-2">
+            <dt className="text-sm text-slate-600 dark:text-slate-300">
+              {label}
+            </dt>
+            <dd className="mt-0.5 font-bold tabular-nums wrap-anywhere text-[var(--navy)] dark:text-slate-100 sm:text-lg">
+              {nilai}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-bold text-[var(--navy)] dark:text-slate-100">
+            Daftar Karyawan{" "}
+            <span className="ml-1 rounded-md bg-[var(--blue)] px-2 py-1 text-sm text-white dark:bg-[var(--cyan)] dark:text-[var(--navy)]">
+              {daftar.length}
+            </span>
+          </h2>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
             <input
               type="checkbox"
               checked={showInactive}
               onChange={(e) => setShowInactive(e.target.checked)}
+              className="size-4 accent-[var(--blue)] dark:accent-[var(--cyan)]"
             />
             Tampilkan nonaktif
           </label>
         </div>
-
-        {isLoading ? (
-          <div className="p-10 text-center text-slate-500 dark:text-slate-400 text-base">
-            Memuat data karyawan...
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <div className="relative max-sm:w-full">
+            <SearchIcon
+              size={18}
+              className="absolute top-3 left-3 text-slate-500 dark:text-slate-400"
+            />
+            <input
+              type="search"
+              aria-label="Cari nama karyawan"
+              placeholder="Cari nama karyawan..."
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-10 text-sm text-slate-900 focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)] sm:w-60"
+            />
           </div>
-        ) : karyawan.length === 0 ? (
-          <div className="px-4 py-12 text-center">
-            <div className="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
-              <UsersContentIcon size={48} className="mb-3 opacity-50" />
-              <p className="text-lg font-semibold text-slate-600 dark:text-slate-300">
-                Belum ada karyawan
-              </p>
-              <p className="text-base mt-1">
-                Tekan &quot;+ Tambah Karyawan&quot; di atas untuk memulai
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-base">
-              <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                <tr>
-                  <th className="text-center px-3 py-3 font-medium w-20 text-sm uppercase tracking-wider">
-                    Urutan
-                  </th>
-                  <th className="text-left px-6 py-3 font-medium text-sm uppercase tracking-wider">Nama</th>
-                  <th className="text-left px-6 py-3 font-medium text-sm uppercase tracking-wider">Jabatan</th>
-                  <th className="text-left px-6 py-3 font-medium text-sm uppercase tracking-wider">
-                    Bagi Hasil &amp; Komponen
-                  </th>
-                  <th className="text-right px-6 py-3 font-medium text-sm uppercase tracking-wider">
-                    Saldo Kasbon
-                  </th>
-                  <th className="text-center px-6 py-3 font-medium text-sm uppercase tracking-wider">Status</th>
-                  <th className="text-right px-6 py-3 font-medium text-sm uppercase tracking-wider">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {karyawan.map((k, index) => (
-                  <tr
-                    key={k.actor_id}
-                    className={`border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
-                      k.is_active === 0 ? "opacity-60" : ""
-                    }`}
-                  >
-                    <td className="px-3 py-3">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200 text-sm font-bold tabular-nums">
-                          {index + 1}
-                        </span>
-                        <div className="flex flex-col gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handlePindahUrutan(index, -1)}
-                            disabled={index === 0 || urutBusy}
-                            aria-label={`Naikkan urutan ${k.nama}`}
-                            className="p-0.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 disabled:opacity-30 disabled:cursor-not-allowed"
-                          >
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              aria-hidden
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M5 15l7-7 7 7"
-                              />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handlePindahUrutan(index, 1)}
-                            disabled={
-                              index === karyawan.length - 1 || urutBusy
-                            }
-                            aria-label={`Turunkan urutan ${k.nama}`}
-                            className="p-0.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 disabled:opacity-30 disabled:cursor-not-allowed"
-                          >
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              aria-hidden
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M19 9l-7 7-7-7"
-                              />
-                            </svg>
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-3 font-medium text-slate-800 dark:text-slate-100">
-                      {k.nama}
-                    </td>
-                    <td className="px-6 py-3 text-slate-600 dark:text-slate-400">
-                      {k.role_label}
-                    </td>
-                    <td className="px-6 py-3">
-                      {k.profit_share_percent === null &&
-                      k.tipe_komponen.length === 0 ? (
-                        <span className="text-slate-400 dark:text-slate-500 italic text-base">
-                          Belum diatur
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {k.profit_share_percent !== null && (
-                            <span className="px-2 py-0.5 rounded text-sm font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                              Bagi Hasil {k.profit_share_percent}%
-                            </span>
-                          )}
-                          {k.tipe_komponen.map((t) => (
-                            <span
-                              key={t}
-                              className={`px-2 py-0.5 rounded text-sm font-medium ${
-                                TIPE_CHIP[t] ??
-                                "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                              }`}
-                            >
-                              {TIPE_LABEL[t] ?? t}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-6 py-3 text-right tabular-nums">
-                      {k.saldo_pinjaman > 0 ? (
-                        <span className="font-semibold text-cyan-700 dark:text-cyan-300">
-                          {formatRupiah(k.saldo_pinjaman)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 dark:text-slate-500 text-base">
-                          {formatRupiah(0)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3 text-center">
-                      {k.is_active === 1 ? (
-                        <span className="text-sm text-emerald-700 dark:text-emerald-300">
-                          Aktif
-                        </span>
-                      ) : (
-                        <span className="text-sm text-slate-400 dark:text-slate-500">
-                          Nonaktif
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setKasbonTarget({ id: k.actor_id, nama: k.nama })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-cyan-50 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-200 hover:bg-cyan-100 dark:hover:bg-cyan-900/60 text-sm font-semibold"
-                        >
-                          Kasbon
-                        </button>
-                        {k.profit_share_percent != null && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBagiHasilTarget({
-                                id: k.actor_id,
-                                nama: k.nama,
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-sm font-semibold"
-                          >
-                            Bagi Hasil
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setKomponenTarget({ id: k.actor_id, nama: k.nama })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-sm font-semibold"
-                        >
-                          Atur Kompensasi
-                        </button>
-                        <MenuAksi
-                          labelMenu={`Aksi untuk ${k.nama}`}
-                          aksi={[
-                            {
-                              label: "Nonaktifkan",
-                              judul: "Nonaktifkan karyawan",
-                              tampil: k.is_active === 1,
-                              onClick: () => handleNonaktif(k),
-                              ikon: (
-                                <svg
-                                  className="w-5 h-5 text-amber-600 dark:text-amber-300"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
-                                  />
-                                </svg>
-                              ),
-                            },
-                            {
-                              label: "Aktifkan Kembali",
-                              judul: "Aktifkan kembali",
-                              tampil: k.is_active !== 1,
-                              onClick: () => handleAktif(k),
-                              ikon: (
-                                <svg
-                                  className="w-5 h-5 text-emerald-600 dark:text-emerald-300"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                  />
-                                </svg>
-                              ),
-                            },
-                            {
-                              label: "Hapus Permanen",
-                              judul: "Hapus permanen",
-                              varian: "bahaya",
-                              onClick: () => setHapusTarget(k),
-                              ikon: (
-                                <svg
-                                  className="w-5 h-5 text-rose-600"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                  />
-                                </svg>
-                              ),
-                            },
-                          ]}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+          <select
+            aria-label="Jabatan"
+            value={jabatan}
+            onChange={(e) => setJabatan(e.target.value)}
+            className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)] sm:w-48"
+          >
+            <option value="">Semua Jabatan</option>
+            {jabatan && !pilihanJabatan.includes(jabatan) && (
+              <option value={jabatan}>{jabatan}</option>
+            )}
+            {pilihanJabatan.map((nama) => (
+              <option key={nama} value={nama}>
+                {nama}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
+      {!bisaPindah && (
+        <button
+          type="button"
+          className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:underline dark:bg-slate-900 dark:text-[var(--cyan)]"
+          onClick={() => {
+            setCari("");
+            setJabatan("");
+            setUrutan("none");
+          }}
+        >
+          Hapus filter dan kembali ke urutan tersimpan
+        </button>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        {isLoading && !data ? (
+          <p
+            role="status"
+            className="p-8 text-center text-slate-600 dark:text-slate-300"
+          >
+            Memuat data karyawan...
+          </p>
+        ) : error && !data ? (
+          <div
+            role="alert"
+            className="p-8 text-center text-rose-700 dark:text-rose-300"
+          >
+            Gagal memuat data karyawan.{" "}
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => void refresh()}
+            >
+              Coba Lagi
+            </button>
+          </div>
+        ) : (
+          <table className="w-full table-fixed text-left max-lg:block">
+            <thead className="bg-[var(--navy)] text-sm text-white dark:bg-[var(--navy)] dark:text-blue-50 max-lg:block">
+              <tr className="max-lg:block">
+                <th
+                  scope="col"
+                  className="w-[24%] px-4 py-3 max-lg:block max-lg:w-full"
+                  aria-sort={urutan}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setUrutan(
+                        urutan === "none"
+                          ? "ascending"
+                          : urutan === "ascending"
+                            ? "descending"
+                            : "none",
+                      )
+                    }
+                    className="hover:text-[var(--cyan)] dark:hover:text-[var(--cyan)]"
+                  >
+                    Nama{" "}
+                    <span aria-hidden>
+                      {urutan === "none"
+                        ? "↕"
+                        : urutan === "ascending"
+                          ? "↑"
+                          : "↓"}
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" className="w-[15%] px-3 py-3 max-lg:sr-only">
+                  Jabatan
+                </th>
+                <th scope="col" className="w-[25%] px-3 py-3 max-lg:sr-only">
+                  Kompensasi
+                </th>
+                <th
+                  scope="col"
+                  className="w-[17%] px-3 py-3 text-right max-lg:sr-only"
+                >
+                  Saldo Kasbon
+                </th>
+                <th
+                  scope="col"
+                  className="w-[12%] py-3 text-center max-lg:sr-only"
+                >
+                  Status
+                </th>
+                <th
+                  scope="col"
+                  className="w-[7%] py-3 text-center max-lg:sr-only"
+                >
+                  Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody className="max-lg:block">
+              {!daftar.length && (
+                <tr className="max-lg:block">
+                  <td
+                    colSpan={6}
+                    className="p-8 text-center text-slate-600 dark:text-slate-300 max-lg:block"
+                  >
+                    {kata || jabatan
+                      ? "Tidak ada karyawan yang sesuai"
+                      : "Belum ada karyawan"}
+                  </td>
+                </tr>
+              )}
+              {daftar.map((k, index) => {
+                const target = { id: k.actor_id, nama: k.nama };
+                return (
+                  <BarisKaryawan
+                    key={k.actor_id}
+                    karyawan={k}
+                    aksi={[
+                      {
+                        label: "Kasbon",
+                        ikon: <CashIcon size={18} />,
+                        onClick: () => setKasbonTarget(target),
+                      },
+                      {
+                        label: "Bagi Hasil",
+                        tampil: k.profit_share_percent != null,
+                        ikon: <CoinIcon size={18} />,
+                        onClick: () => setBagiHasilTarget(target),
+                      },
+                      {
+                        label: "Atur Kompensasi",
+                        ikon: <BriefcaseIcon size={18} />,
+                        onClick: () => setKomponenTarget(target),
+                      },
+                      {
+                        label: "Naikkan urutan",
+                        tampil: bisaPindah,
+                        disabled: index === 0 || urutBusy,
+                        onClick: () => handlePindahUrutan(index, -1),
+                      },
+                      {
+                        label: "Turunkan urutan",
+                        tampil: bisaPindah,
+                        disabled: index === daftar.length - 1 || urutBusy,
+                        onClick: () => handlePindahUrutan(index, 1),
+                      },
+                      {
+                        label: "Nonaktifkan",
+                        tampil: k.is_active === 1,
+                        onClick: () => handleNonaktif(k),
+                      },
+                      {
+                        label: "Aktifkan Kembali",
+                        tampil: k.is_active !== 1,
+                        onClick: () => handleAktif(k),
+                      },
+                      {
+                        label: "Hapus Permanen",
+                        ikon: <TrashIcon size={18} />,
+                        varian: "bahaya",
+                        onClick: () => setHapusTarget(k),
+                      },
+                    ]}
+                  />
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
       {notice && <ToastNotifikasi {...notice} />}
 
       {komponenTarget && (
