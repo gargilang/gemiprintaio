@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import ModalFormShell from "@/components/ModalFormShell";
-import { PencilIcon } from "@/components/icons/ContentIcons";
+import { PencilIcon, TutupIcon } from "@/components/icons/ContentIcons";
 import type { Vendor } from "@/lib/services/vendors-service";
 import type { PendingMaklonRow } from "@/lib/services/pending-maklon-service";
 import { reconcilePendingMaklonItemAction } from "./actions";
@@ -22,12 +22,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(Number(value || 0));
 
-/**
- * Modal reconcile baris maklon pending: isi vendor + biaya + metode bayar.
- * Setelah submit, action akan recompute HPP, post keuangan [REF:itemId], dan
- * buat PO maklon. Parent bertanggung jawab memuat ulang queue + invalidasi
- * cache keuangan/penjualan.
- */
+/** Lengkapi biaya dan vendor sebelum memperbarui katalog dan buku kas. */
 export default function ModalReconcilePendingMaklon({
   item,
   vendors,
@@ -69,10 +64,10 @@ export default function ModalReconcilePendingMaklon({
       showNotification("success", "Vendor & HPP berhasil diisi");
       await onSuccess();
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       showNotification(
         "error",
-        error?.message || "Gagal menyimpan reconcile pending maklon",
+        error instanceof Error ? error.message : "Gagal menyimpan vendor dan HPP",
       );
     } finally {
       setSaving(false);
@@ -86,20 +81,24 @@ export default function ModalReconcilePendingMaklon({
       allowDismiss={!saving}
       maxWidthClass="max-w-lg"
       header={
-        <div className="bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] dark:from-[var(--navy)] dark:to-blue-800 px-4 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 bg-white/20 rounded-lg shrink-0">
               <PencilIcon size={20} className="text-white" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-lg font-bold text-white truncate">
+              <h3 className="text-lg font-bold text-white dark:text-white">
                 Isi Vendor &amp; HPP
               </h3>
-              <p className="text-white/90 text-xs truncate">
-                Reconcile pending maklon — {item.nomor_faktur || "tanpa faktur"}
+              <p className="text-white/90 dark:text-white/90 text-xs wrap-anywhere">
+                {item.nomor_faktur || "Tanpa faktur"}
               </p>
             </div>
           </div>
+          <button type="button" aria-label="Tutup" disabled={saving} onClick={onClose}
+            className="rounded-lg p-2 text-white hover:bg-white/20 dark:text-white dark:hover:bg-white/20 disabled:opacity-50">
+            <TutupIcon size={24} />
+          </button>
         </div>
       }
       footer={
@@ -116,9 +115,9 @@ export default function ModalReconcilePendingMaklon({
             type="submit"
             form="form-reconcile-pending"
             disabled={saving}
-            className="px-4 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 transition-colors disabled:opacity-50"
+            className="px-4 py-2 rounded-lg font-semibold bg-[var(--blue)] text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 transition-colors disabled:opacity-50"
           >
-            {saving ? "Menyimpan..." : "Reconcile"}
+            {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>
       }
@@ -132,7 +131,7 @@ export default function ModalReconcilePendingMaklon({
         <div className="rounded-lg border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50 p-3 space-y-1 text-sm">
           <div className="flex justify-between gap-2">
             <span className="text-gray-500 dark:text-slate-400">Pekerjaan</span>
-            <span className="font-semibold text-gray-800 dark:text-slate-100 text-right">
+            <span className="font-semibold text-gray-800 dark:text-slate-100 text-right wrap-anywhere">
               {item.deskripsi_pekerjaan || "—"}
             </span>
           </div>
@@ -143,7 +142,7 @@ export default function ModalReconcilePendingMaklon({
             </span>
           </div>
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500 dark:text-slate-400">Harga Jual</span>
+            <span className="text-gray-500 dark:text-slate-400">Subtotal</span>
             <span className="font-semibold text-gray-800 dark:text-slate-100">
               {money(item.subtotal)}
             </span>
@@ -152,14 +151,14 @@ export default function ModalReconcilePendingMaklon({
 
         {/* Vendor */}
         <div className="space-y-1">
-          <label className="block text-sm font-semibold text-gray-700 dark:text-slate-200">
+          <label htmlFor="maklon-vendor" className="block text-sm font-semibold text-gray-700 dark:text-slate-200">
             Vendor Subkontrak
           </label>
-          <select
+          <select id="maklon-vendor"
             value={vendorId}
             onChange={(e) => setVendorId(e.target.value)}
             disabled={saving}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100"
           >
             <option value="">— Pilih vendor —</option>
             {vendorSubkontrak.map((v) => (
@@ -172,10 +171,10 @@ export default function ModalReconcilePendingMaklon({
 
         {/* Biaya subkontrak */}
         <div className="space-y-1">
-          <label className="block text-sm font-semibold text-gray-700 dark:text-slate-200">
+          <label htmlFor="maklon-biaya" className="block text-sm font-semibold text-gray-700 dark:text-slate-200">
             Biaya Subkontrak (total)
           </label>
-          <input
+          <input id="maklon-biaya"
             type="number"
             min={0}
             step={1}
@@ -183,7 +182,7 @@ export default function ModalReconcilePendingMaklon({
             onChange={(e) => setBiaya(Number(e.target.value) || 0)}
             disabled={saving}
             placeholder="0"
-            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100"
           />
           <p className="text-xs text-gray-500 dark:text-slate-400">
             HPP total = biaya subkontrak. HPP satuan = biaya &divide; jumlah.
@@ -192,16 +191,16 @@ export default function ModalReconcilePendingMaklon({
 
         {/* Metode bayar vendor */}
         <div className="space-y-1">
-          <label className="block text-sm font-semibold text-gray-700 dark:text-slate-200">
+          <label htmlFor="maklon-metode" className="block text-sm font-semibold text-gray-700 dark:text-slate-200">
             Metode Bayar Vendor
           </label>
-          <select
+          <select id="maklon-metode"
             value={metode}
             onChange={(e) =>
               setMetode(e.target.value as "CASH" | "NET30" | "TRANSFER")
             }
             disabled={saving}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100"
           >
             <option value="CASH">CASH — Bayar langsung</option>
             <option value="TRANSFER">TRANSFER — Bank langsung</option>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import ModalFormShell from "@/components/ModalFormShell";
-import { PencilIcon, PlusIcon } from "@/components/icons/ContentIcons";
+import { PencilIcon, PlusIcon, TutupIcon } from "@/components/icons/ContentIcons";
 import type { Vendor } from "@/lib/services/vendors-service";
 import type { KatalogMaklon } from "@/lib/services/katalog-maklon-service";
 import type { KatalogMaklonInput } from "@/lib/schemas/katalog-maklon";
@@ -60,7 +60,7 @@ function buildInitialForm(item: KatalogMaklon | null): FormState {
 }
 
 /**
- * Modal tambah/edit item Katalog Extra. Katalog ini dipakai sebagai daftar
+ * Formulir tambah dan ubah produk Katalog Extra. Katalog ini dipakai sebagai daftar
  * produk siap-maklon yang bisa ditambahkan cepat ke keranjang POS.
  */
 export default function ModalKatalogMaklon({
@@ -75,13 +75,13 @@ export default function ModalKatalogMaklon({
   const [saving, setSaving] = useState(false);
   const berdimensi = form.butuh_dimensi_status === 1;
 
-  // Daftar kategori barang untuk dropdown (C6). SWR cache key stabil.
+  // Gunakan daftar kategori barang yang sama dengan POS.
   const { data: kategoriBarang } = useCachedData<
     { id: string; nama: string }[]
   >("kategori-barang", getKategoriBarangAction);
   const kategoriOptions = useMemo(() => kategoriBarang ?? [], [kategoriBarang]);
 
-  // Vendor maklon default hanya masuk akal untuk vendor bertipe subkontraktor.
+  // Vendor maklon bawaan hanya masuk akal untuk vendor bertipe subkontraktor.
   const vendorSubkontrak = useMemo(
     () =>
       vendors.filter(
@@ -119,10 +119,10 @@ export default function ModalKatalogMaklon({
         await onSuccess(null);
       }
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       showNotification(
         "error",
-        error?.message || "Gagal menyimpan katalog extra",
+        error instanceof Error ? error.message : "Gagal menyimpan katalog extra",
       );
     } finally {
       setSaving(false);
@@ -136,7 +136,7 @@ export default function ModalKatalogMaklon({
       allowDismiss={!saving}
       maxWidthClass="max-w-2xl"
       header={
-        <div className="bg-gradient-to-r from-violet-600 to-purple-700 px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] dark:from-[var(--navy)] dark:to-blue-800 px-4 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 bg-white/20 rounded-lg shrink-0">
               {isEdit ? (
@@ -145,8 +145,8 @@ export default function ModalKatalogMaklon({
                 <PlusIcon size={24} className="text-white" />
               )}
             </div>
-            <h3 className="text-2xl font-bold text-white truncate">
-              {isEdit ? "Edit Katalog Extra" : "Tambah Katalog Extra"}
+            <h3 className="text-lg sm:text-2xl font-bold text-white dark:text-white">
+              {isEdit ? "Ubah Produk" : "Tambah Produk"}
             </h3>
           </div>
           <button
@@ -156,19 +156,7 @@ export default function ModalKatalogMaklon({
             className="p-2 hover:bg-white/20 rounded-lg transition-colors shrink-0 disabled:opacity-50"
             aria-label="Tutup"
           >
-            <svg
-              className="w-6 h-6 text-white"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+            <TutupIcon size={24} className="text-white dark:text-white" />
           </button>
         </div>
       }
@@ -186,7 +174,7 @@ export default function ModalKatalogMaklon({
             type="submit"
             form="katalog-maklon-form"
             disabled={saving}
-            className="px-6 py-2 bg-gradient-to-r from-violet-600 to-purple-700 text-white rounded-lg hover:from-violet-700 hover:to-purple-800 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-6 py-2 rounded-lg bg-[var(--blue)] text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
@@ -200,17 +188,17 @@ export default function ModalKatalogMaklon({
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2">
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-nama" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Nama Produk <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id="maklon-nama"
               type="text"
               value={form.nama_produk}
               onChange={(e) =>
                 setForm({ ...form, nama_produk: e.target.value })
               }
               placeholder="Contoh: Cetak Banner Flexi 280gr"
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 dark:bg-slate-800 dark:text-slate-100"
               required
               autoFocus
             />
@@ -248,10 +236,10 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-satuan" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Satuan
             </label>
-            <input
+            <input id="maklon-satuan"
               type="text"
               value={berdimensi ? "m²" : form.nama_satuan}
               onChange={(e) =>
@@ -259,7 +247,7 @@ export default function ModalKatalogMaklon({
               }
               disabled={berdimensi}
               placeholder="pcs, m², lembar"
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 dark:bg-slate-800 dark:text-slate-100 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 dark:bg-slate-800 dark:text-slate-100 disabled:opacity-60 disabled:cursor-not-allowed"
             />
             {berdimensi && (
               <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
@@ -269,21 +257,21 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-kategori" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Kategori
             </label>
-            <select
+            <select id="maklon-kategori"
               value={form.kategori_id ?? ""}
               onChange={(e) => {
                 const selected = e.target.options[e.target.selectedIndex];
                 setForm({
                   ...form,
                   kategori_id: e.target.value || null,
-                  // Sinkronkan legacy free-text kategori dengan nama terpilih.
+                  // Selaraskan teks kategori lama dengan nama terpilih.
                   kategori: selected ? selected.text : null,
                 });
               }}
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 bg-white dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="">— Tanpa kategori —</option>
               {kategoriOptions.map((k) => (
@@ -295,10 +283,10 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-harga" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               {berdimensi ? "Harga Jual per m²" : "Harga Jual"}
             </label>
-            <input
+            <input id="maklon-harga"
               type="number"
               min={0}
               step="1"
@@ -309,7 +297,7 @@ export default function ModalKatalogMaklon({
                   harga_jual_default: Number(e.target.value || 0),
                 })
               }
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 dark:bg-slate-800 dark:text-slate-100"
             />
             <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
               {berdimensi
@@ -319,10 +307,10 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-biaya" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Biaya Subkontrak
             </label>
-            <input
+            <input id="maklon-biaya"
               type="number"
               min={0}
               step="1"
@@ -333,7 +321,7 @@ export default function ModalKatalogMaklon({
                   biaya_subkontrak_default: Number(e.target.value || 0),
                 })
               }
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 dark:bg-slate-800 dark:text-slate-100"
             />
             <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
               Biaya yang dibayarkan ke vendor maklon, per satuan.
@@ -341,10 +329,10 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-vendor" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Vendor Maklon Bawaan
             </label>
-            <select
+            <select id="maklon-vendor"
               value={form.vendor_subkontrak_id_default ?? ""}
               onChange={(e) =>
                 setForm({
@@ -352,7 +340,7 @@ export default function ModalKatalogMaklon({
                   vendor_subkontrak_id_default: e.target.value || null,
                 })
               }
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 bg-white dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="">— Pilih saat transaksi —</option>
               {vendorSubkontrak.map((v) => (
@@ -370,10 +358,10 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-metode" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Metode Bayar ke Vendor
             </label>
-            <select
+            <select id="maklon-metode"
               value={form.metode_bayar_vendor_default}
               onChange={(e) =>
                 setForm({
@@ -384,7 +372,7 @@ export default function ModalKatalogMaklon({
                     | "TRANSFER",
                 })
               }
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 bg-white dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="CASH">CASH (bayar langsung)</option>
               <option value="TRANSFER">
@@ -395,10 +383,10 @@ export default function ModalKatalogMaklon({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+            <label htmlFor="maklon-catatan" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
               Catatan Internal
             </label>
-            <textarea
+            <textarea id="maklon-catatan"
               value={form.catatan_internal ?? ""}
               onChange={(e) =>
                 setForm({
@@ -408,12 +396,12 @@ export default function ModalKatalogMaklon({
               }
               placeholder="Catatan untuk tim internal (tidak tampil ke pelanggan)"
               rows={2}
-              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-300 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div className="md:col-span-2">
-            <div className="flex items-center gap-3 p-4 bg-violet-50 dark:bg-slate-800 rounded-lg border-2 border-violet-200 dark:border-slate-700">
+            <div className="flex items-center gap-3 p-4 bg-blue-50 dark:bg-slate-800 rounded-lg border-2 border-blue-200 dark:border-slate-700">
               <input
                 type="checkbox"
                 id="is_aktif"
@@ -421,16 +409,16 @@ export default function ModalKatalogMaklon({
                 onChange={(e) =>
                   setForm({ ...form, is_aktif: e.target.checked ? 1 : 0 })
                 }
-                className="w-5 h-5 text-violet-600 border-gray-300 rounded focus:ring-violet-500"
+                className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-cyan-300"
               />
               <label
                 htmlFor="is_aktif"
                 className="flex-1 text-sm cursor-pointer"
               >
-                <span className="font-semibold text-violet-900 dark:text-violet-200 block">
+                <span className="font-semibold text-blue-900 dark:text-blue-200 block">
                   Aktif
                 </span>
-                <span className="text-xs text-violet-700 dark:text-violet-300">
+                <span className="text-xs text-blue-700 dark:text-blue-300">
                   Item aktif muncul sebagai pilihan cepat di POS Maklon
                 </span>
               </label>

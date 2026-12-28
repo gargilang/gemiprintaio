@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import JudulDaftar from "@/components/JudulDaftar";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { useCachedData, useInvalidate } from "@/lib/use-cached-data";
 import { PrinterIcon } from "@/components/icons/PageIcons";
 import {
-  CheckIcon,
   PencilIcon,
-  PlusIcon,
   SearchIcon,
   TrashIcon,
 } from "@/components/icons/ContentIcons";
@@ -26,18 +25,23 @@ import {
   listPendingMaklonAction,
 } from "./actions";
 
-const money = (value: number) =>
-  new Intl.NumberFormat("id-ID", {
+const rupiah = new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
     maximumFractionDigits: 0,
-  }).format(Number(value || 0));
+  });
+const money = (value: number) => rupiah.format(Number(value || 0));
+
+const namaKategori = (item: KatalogMaklon) => item.kategori_nama || item.kategori || "";
+const pilihanStatus = ["Semua", "Aktif", "Nonaktif"] as const;
+const gayaPilihan = "min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)] sm:w-44";
 
 export default function KatalogMaklonPage() {
-  // onlyAktif=false supaya admin tetap bisa melihat & mengaktifkan kembali item non-aktif.
+  // Sertakan produk nonaktif agar bisa diaktifkan kembali.
   const {
     data: itemsData,
     isLoading,
+    error: galatKatalog,
     mutate,
   } = useCachedData<KatalogMaklon[]>("katalog-maklon", () =>
     listKatalogMaklonAction(false),
@@ -56,7 +60,11 @@ export default function KatalogMaklonPage() {
   }, [vendors]);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterKategori, setFilterKategori] = useState("all");
+  const [filterKategori, setFilterKategori] = useState("");
+  const [filterVendor, setFilterVendor] = useState("");
+  const [status, setStatus] = useState<(typeof pilihanStatus)[number]>("Semua");
+  const [antrean, setAntrean] = useState(false);
+  const [urutan, setUrutan] = useState<"none" | "ascending" | "descending">("none");
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<KatalogMaklon | null>(null);
   const [notice, setNotice] = useState<NotificationToastProps | null>(null);
@@ -70,10 +78,11 @@ export default function KatalogMaklonPage() {
     null,
   );
 
-  // Queue "Pending Vendor/HPP" — baris maklon yang di-checkout tanpa vendor/biaya.
+  // Pekerjaan yang dicatat tanpa vendor atau biaya saat transaksi.
   const {
     data: pendingData,
     isLoading: pendingLoading,
+    error: galatAntrean,
     mutate: mutatePending,
   } = useCachedData<PendingMaklonRow[]>("pending-maklon-v1", () =>
     listPendingMaklonAction(),
@@ -90,9 +99,7 @@ export default function KatalogMaklonPage() {
     await mutate();
   };
 
-  // Setelah reconcile: muat ulang queue + katalog, lalu invalidasi cache terkait
-  // supaya Katalog Extra menampilkan vendor/HPP hasil back-fill dan laporan/Buku
-  // Kas mencerminkan HPP + PO maklon baru.
+  // Perbarui antrean, katalog, laporan dan buku kas setelah pengisian biaya.
   const reloadAfterReconcile = async () => {
     await Promise.all([mutatePending(), mutate()]);
     invalidate("katalog-maklon");
@@ -102,34 +109,44 @@ export default function KatalogMaklonPage() {
     invalidate("riwayat");
   };
 
-  const kategoriOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const item of items) {
-      if (item.kategori) set.add(item.kategori);
-    }
-    return Array.from(set).sort();
-  }, [items]);
+  const kategoriOptions = useMemo(
+    () => Array.from(new Set(items.map(namaKategori).filter(Boolean))).sort(),
+    [items],
+  );
+  const pilihanVendor = useMemo(() => {
+    const terpakai = new Set(items.map((item) => item.vendor_subkontrak_id_default));
+    if (filterVendor) terpakai.add(filterVendor);
+    return vendors.filter((vendor) => terpakai.has(vendor.id));
+  }, [items, vendors, filterVendor]);
 
+  const hasilCari = useMemo(() => {
+    const kata = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      const id = item.vendor_subkontrak_id_default;
+      if (filterKategori && namaKategori(item) !== filterKategori) return false;
+      if (filterVendor && (filterVendor === "tanpa" ? !!id : id !== filterVendor)) return false;
+      return !kata || [item.nama_produk, namaKategori(item), id && vendorMap.get(id)?.nama_perusahaan]
+        .some((nilai) => nilai?.toLowerCase().includes(kata));
+    });
+  }, [items, searchQuery, filterKategori, filterVendor, vendorMap]);
+
+  const aktif = hasilCari.filter((item) => Number(item.is_aktif) === 1).length;
+  const jumlah = { Semua: hasilCari.length, Aktif: aktif, Nonaktif: hasilCari.length - aktif };
   const filteredItems = useMemo(() => {
-    let filtered = [...items];
+    const hasil = hasilCari.filter((item) =>
+      status === "Semua" || (Number(item.is_aktif) === 1) === (status === "Aktif"),
+    );
+    if (urutan === "none") return hasil;
+    const pembanding = new Intl.Collator("id", { numeric: true, sensitivity: "base" });
+    return hasil.sort((a, b) =>
+      (urutan === "ascending" ? 1 : -1) * pembanding.compare(a.nama_produk, b.nama_produk),
+    );
+  }, [hasilCari, status, urutan]);
 
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter((item) =>
-        item.nama_produk.toLowerCase().includes(query),
-      );
-    }
-
-    if (filterKategori !== "all") {
-      filtered = filtered.filter((item) => item.kategori === filterKategori);
-    }
-
-    return filtered;
-  }, [items, searchQuery, filterKategori]);
-
-  const totalItems = items.length;
-  const activeItems = items.filter((item) => item.is_aktif === 1).length;
-  const inactiveItems = totalItems - activeItems;
+  const wadah = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wadah.current) wadah.current.scrollTop = 0;
+  }, [antrean, status, filterKategori, filterVendor, searchQuery, urutan]);
 
   const handleAdd = () => {
     setEditingItem(null);
@@ -152,8 +169,8 @@ export default function KatalogMaklonPage() {
           await deleteKatalogMaklonAction(item.id);
           showMsg("success", "Katalog extra berhasil dihapus");
           await reload();
-        } catch (error: any) {
-          showMsg("error", error?.message || "Gagal menghapus katalog extra");
+        } catch (error) {
+          showMsg("error", error instanceof Error ? error.message : "Gagal menghapus katalog extra");
         }
       },
     });
@@ -162,371 +179,212 @@ export default function KatalogMaklonPage() {
   const loading = isLoading && items.length === 0;
 
   return (
-    <>
-      <div className="space-y-6">
-        {/* Kartu Judul */}
-        <div className="bg-gradient-to-br from-violet-600 to-purple-700 rounded-2xl shadow-lg p-6 text-white">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-white/20 rounded-xl">
-              <PrinterIcon size={32} className="text-white" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold mb-1 uppercase tracking-wide">
-                Katalog Extra
-              </h2>
-              <p className="text-white/90 text-sm">
-                Daftar produk extra siap pakai untuk transaksi cepat di POS
-              </p>
-            </div>
+    <div className="space-y-6">
+      <JudulDaftar
+        ikon={PrinterIcon}
+        judul="Katalog Extra"
+        keterangan="Produk dan layanan maklon dari vendor rekanan"
+        aksi="Tambah Produk"
+        onClick={handleAdd}
+      />
+
+      <div className="space-y-4 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-wrap justify-between gap-3">
+          <div role="group" aria-label="Tampilan katalog" className="flex flex-wrap gap-2">
+            {[false, true].map((tertunda) => {
+              const dipilih = antrean === tertunda;
+              return (
+                <button
+                  key={String(tertunda)}
+                  type="button"
+                  aria-pressed={dipilih}
+                  onClick={() => setAntrean(tertunda)}
+                  className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-sm font-medium sm:px-3 transition-colors ${
+                  dipilih
+                    ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                    : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                }`}
+                >
+                  {tertunda ? "Perlu Vendor & HPP" : "Katalog"}
+                  {tertunda && (
+                    <span className="rounded-full bg-amber-100 px-2 font-semibold text-amber-900 dark:bg-amber-200 dark:text-amber-950">
+                      {galatAntrean ? "!" : pendingLoading && !pendingItems.length ? "…" : pendingItems.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-        </div>
-
-        {/* Kartu Ringkasan */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-gradient-to-br from-violet-600 to-purple-700 rounded-xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <PrinterIcon size={20} className="text-white" />
-                </div>
-                <h3 className="text-base font-semibold uppercase tracking-wide">
-                  Total Item
-                </h3>
-              </div>
-            </div>
-            <p className="text-3xl font-bold">{totalItems}</p>
-            <p className="text-sm mt-2 text-violet-100">Terdaftar di katalog</p>
-          </div>
-
-          <div className="bg-gradient-to-br from-fuchsia-600 to-violet-600 rounded-xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <CheckIcon size={20} className="text-white" />
-                </div>
-                <h3 className="text-base font-semibold uppercase tracking-wide">
-                  Aktif
-                </h3>
-              </div>
-            </div>
-            <p className="text-3xl font-bold">{activeItems}</p>
-            <p className="text-sm mt-2 text-fuchsia-100">Tampil di POS</p>
-          </div>
-
-          <div className="bg-gradient-to-br from-gray-500 to-gray-600 rounded-xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-base font-semibold uppercase tracking-wide">
-                  Non-Aktif
-                </h3>
-              </div>
-            </div>
-            <p className="text-3xl font-bold">{inactiveItems}</p>
-            <p className="text-sm mt-2 text-gray-100">Disembunyikan dari POS</p>
-          </div>
-        </div>
-
-        {/* Toolbar */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <button
-              onClick={handleAdd}
-              className="px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-700 text-white rounded-lg hover:from-violet-700 hover:to-purple-800 transition-all font-semibold shadow-md flex items-center gap-2"
-            >
-              <PlusIcon size={20} />
-              Tambah Katalog
-            </button>
-
-            <div className="flex items-center gap-3">
-              <div className="relative">
+          {!antrean && (
+            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap">
+              <label className="relative">
+                <SearchIcon size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input
-                  type="text"
+                  type="search"
+                  aria-label="Cari produk, kategori atau vendor"
+                  placeholder="Cari produk, kategori, vendor..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama produk..."
-                  className="px-4 py-2 pl-10 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent w-64 dark:bg-slate-800 dark:text-slate-100"
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)] sm:w-64"
                 />
-                <SearchIcon
-                  size={18}
-                  className="text-gray-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
-                />
-              </div>
-
-              <select
-                value={filterKategori}
-                onChange={(e) => setFilterKategori(e.target.value)}
-                className="px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white dark:bg-slate-900 font-semibold text-gray-700 dark:text-slate-300"
-              >
-                <option value="all">Semua Kategori</option>
-                {kategoriOptions.map((kategori) => (
-                  <option key={kategori} value={kategori}>
-                    {kategori}
-                  </option>
-                ))}
+              </label>
+              <select aria-label="Kategori" className={gayaPilihan} value={filterKategori} onChange={(e) => setFilterKategori(e.target.value)}>
+                <option value="">Semua Kategori</option>
+                {filterKategori && !kategoriOptions.includes(filterKategori) && <option>{filterKategori}</option>}
+                {kategoriOptions.map((kategori) => <option key={kategori}>{kategori}</option>)}
+              </select>
+              <select aria-label="Vendor" className={gayaPilihan} value={filterVendor} onChange={(e) => setFilterVendor(e.target.value)}>
+                <option value="">Semua Vendor</option>
+                <option value="tanpa">Tanpa Vendor</option>
+                {pilihanVendor.map((v) => <option key={v.id} value={v.id}>{v.nama_perusahaan}</option>)}
               </select>
             </div>
-          </div>
+          )}
         </div>
+        {!antrean && (
+          <div role="group" aria-label="Status produk" className="flex flex-wrap gap-2">
+            {pilihanStatus.map((nama) => (
+              <button
+                key={nama}
+                type="button"
+                aria-pressed={status === nama}
+                onClick={() => setStatus(nama)}
+                className={`rounded-md px-2 py-1 text-sm font-medium ${status === nama
+                  ? "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-cyan-200"
+                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+              >
+                {nama} <span className="font-bold tabular-nums">{jumlah[nama]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-        {/* Tabel Katalog */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden">
-          <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
-            <table className="w-full">
-              <thead className="bg-gradient-to-r from-violet-600 to-purple-700 text-white sticky top-0 z-10">
-                <tr>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Nama Produk
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Satuan
-                  </th>
-                  <th className="px-4 py-3 text-right text-sm font-bold uppercase tracking-wider">
-                    Harga Jual
-                  </th>
-                  <th className="px-4 py-3 text-right text-sm font-bold uppercase tracking-wider">
-                    HPP
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Vendor
-                  </th>
-                  <th className="px-4 py-3 text-center text-sm font-bold uppercase tracking-wider">
-                    Aksi
-                  </th>
+      <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" ref={wadah}>
+        {!antrean ? (
+          <table aria-label="Katalog Extra" className="w-full table-fixed text-left max-lg:block">
+            <thead className="sticky top-0 z-10 bg-[var(--navy)] text-sm text-white dark:bg-[var(--navy)] dark:text-blue-50 max-lg:block">
+              <tr className="max-lg:block">
+                <th scope="col" aria-sort={urutan} className="px-4 py-3 max-lg:block">
+                  <button
+                    type="button"
+                    onClick={() => setUrutan(urutan === "none" ? "ascending" : urutan === "ascending" ? "descending" : "none")}
+                    className="hover:text-[var(--cyan)] dark:hover:text-[var(--cyan)]"
+                  >
+                    Nama Produk <span aria-hidden>{urutan === "ascending" ? "↑" : urutan === "descending" ? "↓" : "↕"}</span>
+                  </button>
+                </th>
+                <th scope="col" className="w-[13%] px-2 py-3 max-lg:sr-only">Satuan</th>
+                <th scope="col" className="w-[16%] px-2 py-3 max-lg:sr-only">Harga Jual</th>
+                <th scope="col" className="w-[16%] px-2 py-3 max-lg:sr-only">HPP</th>
+                <th scope="col" className="w-[20%] px-2 py-3 max-lg:sr-only">Vendor</th>
+                <th scope="col" className="w-24 py-3 text-center max-lg:sr-only">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="max-lg:block">
+              {!filteredItems.length ? (
+                <tr className="max-lg:block">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-600 dark:text-slate-300 max-lg:block">
+                    {loading ? "Memuat produk..." : galatKatalog ? (
+                      <>Gagal memuat katalog. <button onClick={reload} className="underline">Coba Lagi</button></>
+                    ) : items.length ? "Tidak ada produk yang sesuai" : "Belum ada produk dalam katalog"}
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-slate-800">
-                {loading ? (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="px-4 py-12 text-center text-gray-500 dark:text-slate-400"
-                    >
-                      Memuat...
+              ) : filteredItems.map((item) => {
+                const vendor = vendorMap.get(item.vendor_subkontrak_id_default || "");
+                const tersedia = Number(item.is_aktif) === 1;
+                const satuan = item.butuh_dimensi_status === 1 ? "m²" : item.nama_satuan;
+                return (
+                  <tr key={item.id} className="wrap-anywhere border-b border-slate-200 text-[var(--navy)] transition-colors hover:bg-blue-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-blue-950/60 max-lg:grid max-lg:grid-cols-2 max-lg:items-center max-lg:gap-3 max-lg:p-4 max-lg:[&>td]:p-0">
+                    <td className="px-4 py-4 max-lg:col-span-2">
+                      <div className="text-lg font-bold">{item.nama_produk}</div>
+                      <div className="text-sm text-slate-600 dark:text-slate-300">{namaKategori(item)}</div>
                     </td>
-                  </tr>
-                ) : filteredItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center text-gray-400 dark:text-slate-500">
-                        <PrinterIcon size={48} className="mb-3 opacity-50" />
-                        <p className="text-lg font-semibold text-gray-600 dark:text-slate-300">
-                          {searchQuery || filterKategori !== "all"
-                            ? "Tidak ada data yang sesuai"
-                            : "Belum ada katalog extra"}
-                        </p>
-                        <p className="text-sm mt-1">
-                          {searchQuery || filterKategori !== "all"
-                            ? "Coba ubah pencarian atau filter"
-                            : "Klik 'Tambah Katalog' untuk memulai"}
-                        </p>
+                    <td className="px-2 py-4 max-lg:col-span-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {satuan}
+                        <span className={`rounded-md px-2 py-1 text-xs font-semibold ${tersedia
+                          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
+                          : "bg-rose-100 text-rose-900 dark:bg-rose-900 dark:text-rose-100"}`}>
+                          {tersedia ? "Aktif" : "Nonaktif"}
+                        </span>
                       </div>
                     </td>
-                  </tr>
-                ) : (
-                  filteredItems.map((item, idx) => {
-                    const vendor = item.vendor_subkontrak_id_default
-                      ? vendorMap.get(item.vendor_subkontrak_id_default)
-                      : undefined;
-                    return (
-                      <tr
-                        key={item.id}
-                        className={`hover:bg-violet-50 dark:hover:bg-slate-800/60 transition-all cursor-default ${
-                          idx % 2 === 0
-                            ? "bg-white dark:bg-slate-900"
-                            : "bg-gray-50 dark:bg-slate-800"
-                        }`}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-gray-800 dark:text-slate-100">
-                            {item.nama_produk}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-700 dark:text-slate-300">
-                          {item.nama_satuan}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right text-gray-700 dark:text-slate-300">
-                          {money(item.harga_jual_default)}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right text-gray-700 dark:text-slate-300">
-                          {money(item.biaya_subkontrak_default)}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-700 dark:text-slate-300">
-                          {vendor?.nama_perusahaan || (
-                            <span className="text-gray-400 dark:text-slate-500">
-                              —
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => handleEdit(item)}
-                              className="p-2 text-indigo-600 dark:text-indigo-300 hover:bg-slate-100 dark:hover:bg-white/10 dark:bg-slate-800 rounded-lg transition-colors"
-                              title="Edit"
-                            >
-                              <PencilIcon size={18} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(item)}
-                              className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
-                              title="Hapus"
-                            >
-                              <TrashIcon size={18} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Section: Pending Vendor/HPP */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-amber-300 dark:border-amber-900/50 overflow-hidden">
-          <div className="px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-600 text-white flex items-center gap-2">
-            <div className="p-1.5 bg-white/20 rounded-lg">
-              <PencilIcon size={18} className="text-white" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-lg font-bold uppercase tracking-wide truncate">
-                Pending Vendor/HPP
-              </h3>
-              <p className="text-white/90 text-sm truncate">
-                Baris maklon yang belum diisi vendor & biaya — perlu reconcile
-              </p>
-            </div>
-            <span className="ml-auto inline-flex items-center px-2.5 py-1 bg-white/20 rounded-full text-sm font-bold">
-              {pendingItems.length}
-            </span>
-          </div>
-          <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-            <table className="w-full">
-              <thead className="bg-amber-50 dark:bg-slate-800 text-amber-800 dark:text-amber-200 sticky top-0 z-10">
-                <tr>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Faktur
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Tanggal
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Pelanggan
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Pekerjaan
-                  </th>
-                  <th className="px-4 py-3 text-right text-sm font-bold uppercase tracking-wider">
-                    Jumlah
-                  </th>
-                  <th className="px-4 py-3 text-right text-sm font-bold uppercase tracking-wider">
-                    Harga Jual
-                  </th>
-                  <th className="px-4 py-3 text-center text-sm font-bold uppercase tracking-wider">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-slate-800">
-                {pendingLoading && pendingItems.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-4 py-10 text-center text-gray-500 dark:text-slate-400"
-                    >
-                      Memuat...
+                    {[["Harga Jual", money(item.harga_jual_default)], ["HPP", money(item.biaya_subkontrak_default)]].map(([label, nilai]) => (
+                      <td key={label} className="px-2 py-4">
+                        <div className="text-sm text-slate-600 dark:text-slate-300 lg:hidden">{label}</div>
+                        <div className="font-bold tabular-nums">{nilai}</div>
+                        <div className="text-sm text-slate-600 dark:text-slate-300">per {satuan}</div>
+                      </td>
+                    ))}
+                    <td className="px-2 py-4 max-lg:col-span-2">
+                      <div className="text-sm text-slate-600 dark:text-slate-300 lg:hidden">Vendor</div>
+                      <div className="font-semibold">{vendor?.nama_perusahaan || (item.vendor_subkontrak_id_default ? "Tidak ditemukan" : "Pilih saat transaksi")}</div>
+                      {vendor?.alamat && <div className="text-sm text-slate-600 dark:text-slate-300">{vendor.alamat}</div>}
                     </td>
-                  </tr>
-                ) : pendingItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center">
-                      <div className="flex flex-col items-center justify-center text-gray-400 dark:text-slate-500">
-                        <CheckIcon size={40} className="mb-2 opacity-60" />
-                        <p className="text-base font-semibold text-gray-600 dark:text-slate-300">
-                          Tidak ada baris pending
-                        </p>
-                        <p className="text-sm mt-1">
-                          Semua baris maklon sudah berisi vendor & HPP
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  pendingItems.map((row, idx) => (
-                    <tr
-                      key={row.id}
-                      className={
-                        idx % 2 === 0
-                          ? "bg-white dark:bg-slate-900"
-                          : "bg-amber-50/40 dark:bg-slate-800/40"
-                      }
-                    >
-                      <td className="px-4 py-3 text-base font-semibold text-gray-800 dark:text-slate-100">
-                        {row.nomor_faktur || (
-                          <span className="text-gray-400 dark:text-slate-500">
-                            —
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-base text-gray-700 dark:text-slate-300">
-                        {row.tanggal || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-base text-gray-700 dark:text-slate-300">
-                        {row.pelanggan_nama || (
-                          <span className="text-gray-400 dark:text-slate-500">
-                            —
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-base text-gray-700 dark:text-slate-300">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span>{row.deskripsi_pekerjaan || "—"}</span>
-                          {row.katalog_maklon_id === null && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
-                              Sekali Pakai
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-base text-right text-gray-700 dark:text-slate-300">
-                        {row.jumlah}
-                      </td>
-                      <td className="px-4 py-3 text-base text-right text-gray-700 dark:text-slate-300">
-                        {money(row.subtotal)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <button
-                          onClick={() => setReconcileItem(row)}
-                          className="px-3 py-1.5 rounded-lg font-semibold text-white bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 transition-colors text-sm inline-flex items-center gap-1.5"
-                        >
-                          <PencilIcon size={16} />
-                          Isi Vendor & HPP
+                    <td className="py-4 max-lg:col-span-2">
+                      <div className="flex justify-center gap-1 max-lg:justify-end">
+                        <button type="button" onClick={() => handleEdit(item)} aria-label={`Ubah ${item.nama_produk}`} title="Ubah"
+                          className="rounded-lg p-2 text-blue-700 hover:bg-blue-100 dark:text-cyan-300 dark:hover:bg-blue-900">
+                          <PencilIcon size={20} />
                         </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                        <button type="button" onClick={() => handleDelete(item)} aria-label={`Hapus ${item.nama_produk}`} title="Hapus"
+                          className="rounded-lg p-2 text-rose-700 hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-950">
+                          <TrashIcon size={20} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <table aria-label="Pekerjaan yang perlu vendor dan HPP" className="w-full table-fixed text-left max-lg:block">
+            <thead className="sticky top-0 z-10 bg-[var(--navy)] text-sm text-white dark:bg-[var(--navy)] dark:text-blue-50 max-lg:sr-only">
+              <tr>
+                <th scope="col" className="px-4 py-3">Faktur</th>
+                <th scope="col" className="px-2 py-3">Pelanggan</th>
+                <th scope="col" className="px-2 py-3">Pekerjaan</th>
+                <th scope="col" className="w-20 px-2 py-3">Jumlah</th>
+                <th scope="col" className="px-2 py-3">Subtotal</th>
+                <th scope="col" className="w-48 py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="max-lg:block">
+              {!pendingItems.length ? (
+                <tr className="max-lg:block">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-600 dark:text-slate-300 max-lg:block">
+                    {pendingLoading ? "Memuat pekerjaan..." : galatAntrean ? (
+                      <>Gagal memuat pekerjaan. <button onClick={() => mutatePending()} className="underline">Coba Lagi</button></>
+                    ) : "Semua pekerjaan maklon sudah dilengkapi vendor dan HPP"}
+                  </td>
+                </tr>
+              ) : pendingItems.map((row) => (
+                <tr key={row.id} className="wrap-anywhere border-b border-slate-200 text-[var(--navy)] hover:bg-blue-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-blue-950/60 max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:p-4 max-lg:[&>td]:p-0">
+                  <td className="px-4 py-4 max-lg:col-span-2">
+                    <div className="font-semibold">{row.nomor_faktur || "Tanpa faktur"}</div>
+                    <div className="text-sm text-slate-600 dark:text-slate-300">{row.tanggal || "—"}</div>
+                  </td>
+                  <td className="px-2 py-4 max-lg:col-span-2">{row.pelanggan_nama || "—"}</td>
+                  <td className="px-2 py-4 max-lg:col-span-2">
+                    <div className="font-semibold">{row.deskripsi_pekerjaan || "—"}</div>
+                    {row.katalog_maklon_id === null && <span className="text-sm text-amber-800 dark:text-amber-300">Sekali Pakai</span>}
+                  </td>
+                  <td className="px-2 py-4"><div className="text-sm lg:hidden">Jumlah</div>{row.jumlah}</td>
+                  <td className="px-2 py-4"><div className="text-sm lg:hidden">Subtotal</div>{money(row.subtotal)}</td>
+                  <td className="py-4 text-center max-lg:col-span-2">
+                    <button type="button" onClick={() => setReconcileItem(row)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[var(--blue)] px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200">
+                      <PencilIcon size={16} />
+                      Isi Vendor &amp; HPP
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {showModal && (
@@ -565,6 +423,6 @@ export default function KatalogMaklonPage() {
           onCancel={() => setConfirmDialog(null)}
         />
       )}
-    </>
+    </div>
   );
 }
