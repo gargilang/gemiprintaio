@@ -14,7 +14,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 1. Jalankan `git status -sb`, `git log -5 --oneline`, dan `git worktree list`. Cabang lokal awal untuk mengumpulkan hasil adalah `desain/pembaruan-web`. Lanjutkan dari komit lokal terbaru agar pekerjaan yang belum diterbitkan tetap terbawa. Ikuti alur worktree di AGENTS.md untuk perubahan terencana. Integrasikan hasil terverifikasi ke cabang lokal yang sedang dilayani server.
 2. Cek [Data Barang lokal](http://127.0.0.1:3000/barang). Bila server sudah aktif, gunakan kembali. Jika belum, jalankan `npm run dev:web -- --hostname 127.0.0.1` dari direktori yang memuat perubahan. Gunakan Node.js 22 dan npm. Halaman masuk muncul jika belum ada sesi.
 3. Pada pemeriksaan terakhir, `.env.local` di akar proyek menunjuk ke Supabase cloud dan permintaan HEAD ke tabel barang berhasil. Pastikan tidak ada konfigurasi lain yang menimpanya. Jangan mencetak atau menyimpan kunci di Git. Worktree baru mungkin tidak memiliki berkas lingkungan lokal.
-4. Berikutnya mulai dari [Opname Stok](http://127.0.0.1:3000/inventori/opname), lalu Riwayat Mutasi Stok, Pembelian, Retur Pembelian dan Pesanan Pembelian. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
+4. Selesaikan dahulu halaman yang masih dalam pengerjaan. Berikutnya mulai dari [Retur Pembelian](http://127.0.0.1:3000/retur-pembelian), lalu Pesanan Pembelian, Penawaran, Surat Jalan dan Retur Penjualan. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
 5. Setelah sekitar lima halaman, berikan tautan lokal sekaligus kepada pemilik. Catat komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
 
 ## Acuan desain
@@ -35,7 +35,10 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 2 | Karyawan | Siap ditinjau bersama kelompok pertama |
 | 3 | Katalog Extra | Siap ditinjau bersama kelompok pertama |
 | 3 | Penyesuaian Stok | Siap ditinjau bersama kelompok pertama |
-| 3 | Opname Stok, Riwayat Mutasi Stok, Pembelian, Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
+| 3 | Opname Stok | Siap ditinjau bersama kelompok kedua |
+| 3 | Riwayat Mutasi Stok | Dalam pengerjaan |
+| 3 | Pembelian | Dalam pengerjaan |
+| 3 | Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
 | 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
 | 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
 | 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
@@ -53,6 +56,10 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 - [Katalog Extra](http://127.0.0.1:3000/katalog-maklon) (`cc2a841`) — Filter kategori, vendor, status dan tab Perlu Vendor & HPP sesuai antrean yang tersedia. Empat uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada lebar 320, 390, 1024 dan 1320 piksel, termasuk pengelolaan produk dan pelengkapan pekerjaan tiruan.
 
 - [Penyesuaian Stok](http://127.0.0.1:3000/inventori/adjustments) (`7aeaa43`) — Saldo buku stok sebelum dan sesudah, filter tanggal dan arah, pencarian serta formulir terpisah. Rincian memuat ID petugas bila tersedia. Tiga uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada 320, 390, 1024 dan 1320 piksel, pengurangan rol 2 m × 3 m dan Escape dengan data tiruan.
+
+## Kelompok kedua — tiga halaman sesuai permintaan pemilik, belum disetujui dan belum diterbitkan
+
+- [Opname Stok](http://127.0.0.1:3000/inventori/opname) (`e569ca5`) — Isian dan catatan per barang atau lebar rol tetap tersimpan saat mencari. Kemajuan mengecualikan isian kosong. Empat uji antarmuka lulus. Chromium memeriksa penyimpanan draf tiruan dengan pencarian aktif.
 
 ## Verifikasi kelompok pertama
 
