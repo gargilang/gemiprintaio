@@ -4,6 +4,6 @@ Tujuan — Terapkan palet Data Barang dan contoh di sample pada lima halaman Nex
 
 - [x] Data Pelanggan di src/app/pelanggan mengikuti rencana tersendiri.
 - [x] Data Vendor di src/app/vendors mengikuti data-vendor.png. Pertahankan kontak, status, pencarian, filter dan pengelolaan vendor.
-- [ ] Karyawan di src/app/penggajian mengikuti karyawan.png. Pertahankan semua alur karyawan dan penggajian.
+- [x] Karyawan di src/app/penggajian mengikuti karyawan.png. Pertahankan semua alur karyawan dan penggajian.
 - [ ] Katalog Extra di src/app/katalog-maklon mengikuti katalog-extra.png. Pertahankan pengelolaan harga, kategori dan layanan.
 - [ ] Penyesuaian Stok di src/app/inventori/adjustments mengikuti penyesuaian-stok.png. Pertahankan validasi, riwayat dan aksi stok.
