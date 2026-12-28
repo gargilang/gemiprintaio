@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useCallback, memo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import ModalFormShell from "@/components/ModalFormShell";
 import ToastNotifikasi, {
   NotificationToastProps,
 } from "@/components/ToastNotifikasi";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
-import { UsersIcon, CheckIcon } from "@/components/icons/ContentIcons";
+import { UsersIcon, SearchIcon } from "@/components/icons/ContentIcons";
 import type { Pelanggan } from "@/lib/services/customers-service";
 import {
   getPelangganAction,
@@ -15,147 +15,24 @@ import {
   updatePelangganAction,
   deletePelangganAction,
 } from "./actions";
-import {
-  fetchSessionUser,
-  getCachedSessionUser,
-  type SessionUser,
-} from "@/lib/client-session";
+import { fetchSessionUser } from "@/lib/client-session";
 import { useCachedData } from "@/lib/use-cached-data";
 
-// Komponen baris pelanggan yang di-memoisasi — hindari render ulang yang tidak perlu
-const PelangganRow = memo(
-  ({
-    customer,
-    index,
-    onEdit,
-    onDelete,
-  }: {
-    customer: Pelanggan;
-    index: number;
-    onEdit: (customer: Pelanggan) => void;
-    onDelete: (customer: Pelanggan) => void;
-  }) => {
-    return (
-      <tr
-        className={`hover:bg-teal-50 transition-all cursor-default ${
-          index % 2 === 0
-            ? "bg-white dark:bg-slate-900"
-            : "bg-gray-50 dark:bg-slate-800"
-        }`}
-      >
-        <td className="px-4 py-3">
-          <div className="font-semibold text-gray-800 dark:text-slate-100">
-            {customer.nama || customer.nama_perusahaan}
-          </div>
-          {customer.nama && customer.nama_perusahaan && (
-            <div className="text-sm text-gray-800 dark:text-slate-100 mt-1">
-              {customer.nama_perusahaan}
-            </div>
-          )}
-        </td>
-        <td className="px-4 py-3 text-base text-gray-700 dark:text-slate-300">
-          {customer.email}
-        </td>
-        <td className="px-4 py-3 text-base text-gray-700 dark:text-slate-300">
-          {customer.telepon}
-        </td>
-        <td className="px-4 py-3 text-base text-gray-600 dark:text-slate-300 max-w-xs truncate">
-          {customer.alamat}
-        </td>
-        <td className="px-4 py-3 text-center">
-          {customer.member_status === 1 ? (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded-full text-sm font-semibold">
-              <CheckIcon size={14} />
-              Member
-            </span>
-          ) : (
-            <span className="inline-flex items-center px-3 py-1 bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 rounded-full text-sm font-semibold">
-              Regular
-            </span>
-          )}
-        </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center justify-center gap-2">
-            <button
-              onClick={() => onEdit(customer)}
-              className="p-2 text-teal-600 dark:text-teal-300 hover:bg-slate-100 dark:hover:bg-white/10 dark:bg-slate-800 rounded-lg transition-colors"
-              title="Edit"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                />
-              </svg>
-            </button>
-            <button
-              onClick={() => onDelete(customer)}
-              className="p-2 text-red-600 hover:bg-red-50 dark:bg-red-950/40 rounded-lg transition-colors"
-              title="Hapus"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                />
-              </svg>
-            </button>
-          </div>
-        </td>
-      </tr>
-    );
-  },
-);
+import JudulDaftar from "@/components/JudulDaftar";
+import BarisPelanggan from "./BarisPelanggan";
 
-PelangganRow.displayName = "PelangganRow";
+const pilihanStatus = ["Semua", "Member", "Reguler"] as const;
+const ukuranKelompok = 100;
 
 export default function PelangganPage() {
   const router = useRouter();
-  const initialUser =
-    typeof window !== "undefined" ? getCachedSessionUser() : null;
-  const [currentUser, setCurrentUser] = useState<SessionUser | null>(
-    initialUser,
-  );
   const {
     data: pelangganData,
     isLoading: pelangganLoading,
+    error: galatPelanggan,
     mutate: mutatePelanggan,
-  } = useCachedData<Pelanggan[]>("pelanggan", async () => {
-    const result = await getPelangganAction();
-    return (result as Pelanggan[]) || [];
-  });
+  } = useCachedData<Pelanggan[]>("pelanggan", () => getPelangganAction());
   const customers = useMemo(() => pelangganData ?? [], [pelangganData]);
-  const setDaftarPelanggan = useCallback<
-    (next: Pelanggan[] | ((prev: Pelanggan[]) => Pelanggan[])) => void
-  >(
-    (next) => {
-      void mutatePelanggan(
-        (prev) => {
-          const base = (prev as Pelanggan[] | undefined) ?? [];
-          return typeof next === "function"
-            ? (next as (p: Pelanggan[]) => Pelanggan[])(base)
-            : next;
-        },
-        { revalidate: false },
-      );
-    },
-    [mutatePelanggan],
-  );
-  const loading = currentUser === null && pelangganLoading;
   const [showModal, setShowModal] = useState(false);
   const [editingPelanggan, setEditingPelanggan] = useState<Pelanggan | null>(
     null,
@@ -171,9 +48,8 @@ export default function PelangganPage() {
     member_status: 0,
   });
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterMember, setFilterMember] = useState<
-    "all" | "member" | "non-member"
-  >("all");
+  const [filterMember, setFilterMember] = useState<(typeof pilihanStatus)[number]>("Semua");
+  const [menaik, setMenaik] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<NotificationToastProps | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -186,49 +62,38 @@ export default function PelangganPage() {
     onConfirm: () => void;
   } | null>(null);
 
-  // Virtualization state
-  const [visibleRange, setVisibleRange] = useState({ start: 0, end: 50 });
+  const [batasBaris, setBatasBaris] = useState(ukuranKelompok);
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
-  // Helper function to update a single customer in state without reloading
-  function updatePelangganInState(updated: Pelanggan) {
-    setDaftarPelanggan((prev: Pelanggan[]) =>
-      prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)),
+  const hasilCari = useMemo(() => {
+    const kata = searchQuery.trim().toLowerCase();
+    if (!kata) return customers;
+    return customers.filter((c) =>
+      [c.nama, c.email, c.telepon, c.nama_perusahaan, c.alamat].some(
+        (nilai) => nilai?.toLowerCase().includes(kata),
+      ),
     );
-  }
+  }, [customers, searchQuery]);
 
-  // Filtered customers based on search and filter
-  const filteredPelanggan = useMemo(() => {
-    let filtered = [...customers];
+  const jumlahMember = useMemo(
+    () => hasilCari.filter((c) => c.member_status === 1).length,
+    [hasilCari],
+  );
+  const jumlah = {
+    Semua: hasilCari.length,
+    Member: jumlahMember,
+    Reguler: hasilCari.length - jumlahMember,
+  };
 
-    // Filter by search query
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (c) =>
-          c.nama.toLowerCase().includes(query) ||
-          c.email.toLowerCase().includes(query) ||
-          c.telepon.includes(query) ||
-          (c.nama_perusahaan &&
-            c.nama_perusahaan.toLowerCase().includes(query)),
-      );
-    }
-
-    // Filter by member status
-    if (filterMember === "member") {
-      filtered = filtered.filter((c) => c.member_status === 1);
-    } else if (filterMember === "non-member") {
-      filtered = filtered.filter((c) => c.member_status === 0);
-    }
-
-    return filtered;
-  }, [customers, searchQuery, filterMember]);
-
-  // Visible customers — only render visible rows (virtualization)
-  const visiblePelanggan = useMemo(() => {
-    if (filteredPelanggan.length <= 100) return filteredPelanggan;
-    return filteredPelanggan.slice(visibleRange.start, visibleRange.end);
-  }, [filteredPelanggan, visibleRange]);
+  const daftar = useMemo(() => {
+    const hasil = hasilCari.filter((c) =>
+      filterMember === "Semua" || (c.member_status === 1) === (filterMember === "Member"),
+    );
+    const urutan = new Intl.Collator("id", { numeric: true, sensitivity: "base" });
+    return hasil.sort((a, b) =>
+      (menaik ? 1 : -1) * urutan.compare(a.nama || a.nama_perusahaan || "", b.nama || b.nama_perusahaan || ""),
+    );
+  }, [hasilCari, filterMember, menaik]);
 
   useEffect(() => {
     let cancelled = false;
@@ -239,64 +104,16 @@ export default function PelangganPage() {
         router.push("/auth/login");
         return;
       }
-      setCurrentUser(user);
     })();
     return () => {
       cancelled = true;
     };
   }, [router]);
 
-  // Scroll handler for lazy-loading rows (virtualization)
   useEffect(() => {
-    const handleScroll = () => {
-      if (!tableContainerRef.current) return;
-
-      const container = tableContainerRef.current;
-      const scrollTop = container.scrollTop;
-      const rowHeight = 60;
-      const visibleRows = Math.ceil(container.clientHeight / rowHeight);
-      const buffer = 10;
-
-      const start = Math.max(0, Math.floor(scrollTop / rowHeight) - buffer);
-      const end = Math.min(
-        filteredPelanggan.length,
-        start + visibleRows + buffer * 2,
-      );
-
-      setVisibleRange({ start, end });
-    };
-
-    const container = tableContainerRef.current;
-    if (container) {
-      container.addEventListener("scroll", handleScroll);
-      handleScroll();
-      return () => container.removeEventListener("scroll", handleScroll);
-    }
-  }, [filteredPelanggan.length]);
-
-  // Reset scroll position when search/filter changes
-  useEffect(() => {
-    if (tableContainerRef.current) {
-      tableContainerRef.current.scrollTop = 0;
-      setVisibleRange({ start: 0, end: 50 });
-    }
-  }, [searchQuery, filterMember]);
-
-  // Handle ESC key to close modals
-  useEffect(() => {
-    const handleEscKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (showModal) {
-          setShowModal(false);
-        } else if (confirmDialog?.show) {
-          setConfirmDialog(null);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleEscKey);
-    return () => window.removeEventListener("keydown", handleEscKey);
-  }, [showModal, confirmDialog]);
+    if (tableContainerRef.current) tableContainerRef.current.scrollTop = 0;
+    setBatasBaris(ukuranKelompok);
+  }, [searchQuery, filterMember, menaik]);
 
   const showMsg = (type: "success" | "error", message: string) => {
     setNotice({ type, message });
@@ -307,7 +124,7 @@ export default function PelangganPage() {
     try {
       await mutatePelanggan();
     } catch (error) {
-      console.error("Error loading customers:", error);
+      console.error("Gagal memuat pelanggan:", error);
       showMsg("error", "Gagal memuat data pelanggan");
     }
   };
@@ -353,22 +170,15 @@ export default function PelangganPage() {
       setSaving(true);
 
       if (editingPelanggan) {
-        // Update existing customer
         await updatePelangganAction(editingPelanggan.id, formData);
-        const successMessage = "Pelanggan berhasil diupdate";
-        setShowModal(false);
-        await loadPelanggan();
-        showMsg("success", successMessage);
       } else {
-        // Create new customer
         await createPelangganAction(formData);
-        const successMessage = "Pelanggan berhasil ditambahkan";
-        setShowModal(false);
-        await loadPelanggan();
-        showMsg("success", successMessage);
       }
-    } catch (error: any) {
-      showMsg("error", error.message || "Gagal menyimpan data");
+      setShowModal(false);
+      await loadPelanggan();
+      showMsg("success", editingPelanggan ? "Pelanggan berhasil diperbarui" : "Pelanggan berhasil ditambahkan");
+    } catch (error) {
+      showMsg("error", error instanceof Error ? error.message : "Gagal menyimpan data");
     } finally {
       setSaving(false);
     }
@@ -378,11 +188,11 @@ export default function PelangganPage() {
     setConfirmDialog({
       show: true,
       title: "Hapus Pelanggan",
-      message: `Yakin ingin menghapus pelanggan "${customer.nama}"?\n\nEmail: ${
+      message: `Yakin ingin menghapus pelanggan "${customer.nama}"?\n\nSurel: ${
         customer.email
       }\nTelepon: ${customer.telepon}\nStatus: ${
-        customer.member_status === 1 ? "Member" : "Regular"
-      }\n\nData akan dihapus permanen dari database.`,
+        customer.member_status === 1 ? "Member" : "Reguler"
+      }\n\nData akan dihapus permanen dari basis data.`,
       confirmText: "Ya, Hapus",
       cancelText: "Batal",
       type: "danger",
@@ -390,225 +200,120 @@ export default function PelangganPage() {
         setConfirmDialog(null);
         try {
           await deletePelangganAction(customer.id);
-          setDaftarPelanggan((prev: Pelanggan[]) =>
-            prev.filter((c) => c.id !== customer.id),
+          await mutatePelanggan(
+            (data) => data?.filter((c) => c.id !== customer.id),
+            { revalidate: false },
           );
           showMsg("success", "Pelanggan berhasil dihapus");
-        } catch (error: any) {
-          showMsg("error", error.message || "Gagal menghapus pelanggan");
+        } catch (error) {
+          showMsg("error", error instanceof Error ? error.message : "Gagal menghapus pelanggan");
         }
       },
     });
   };
 
-  const totalPelanggan = customers.length;
-  const totalMembers = customers.filter((c) => c.member_status === 1).length;
-  const totalNonMembers = totalPelanggan - totalMembers;
-
-  if (loading && customers.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-teal-500 border-t-transparent"></div>
-      </div>
-    );
-  }
-
   return (
-    <>
-      <div className="space-y-6">
-        {/* Header Section */}
-        <div className="bg-gradient-to-br from-teal-500 to-cyan-500 rounded-2xl shadow-lg p-6 text-white">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-white/20 rounded-xl">
-              <UsersIcon size={32} className="text-white" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold mb-1 font-twcenmt uppercase tracking-wide">
-                Data Pelanggan
-              </h2>
-              <p className="text-white/90 text-base">
-                Kelola informasi pelanggan dan status membership
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6">
+      <JudulDaftar
+        ikon={UsersIcon}
+        judul="Data Pelanggan"
+        keterangan="Kelola kontak dan keanggotaan pelanggan"
+        aksi="Tambah Pelanggan"
+        onClick={handleAdd}
+      />
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Total Pelanggan */}
-          <div className="bg-gradient-to-br from-teal-500 to-cyan-500 rounded-xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <UsersIcon size={20} className="text-white" />
-                </div>
-                <h3 className="text-base font-semibold uppercase tracking-wide">
-                  Total Pelanggan
-                </h3>
-              </div>
-            </div>
-            <p className="text-3xl font-bold">{totalPelanggan}</p>
-            <p className="text-sm mt-2 text-teal-100">Terdaftar di sistem</p>
-          </div>
-
-          {/* Members */}
-          <div className="bg-gradient-to-br from-amber-500 to-orange-500 rounded-xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <CheckIcon size={20} className="text-white" />
-                </div>
-                <h3 className="text-base font-semibold uppercase tracking-wide">
-                  Member
-                </h3>
-              </div>
-            </div>
-            <p className="text-3xl font-bold">{totalMembers}</p>
-            <p className="text-sm mt-2 text-amber-100">Mendapat harga khusus</p>
-          </div>
-
-          {/* Non-Members */}
-          <div className="bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <UsersIcon size={20} className="text-white" />
-                </div>
-                <h3 className="text-base font-semibold uppercase tracking-wide">
-                  Non-Member
-                </h3>
-              </div>
-            </div>
-            <p className="text-3xl font-bold">{totalNonMembers}</p>
-            <p className="text-sm mt-2 text-blue-100">Harga reguler</p>
-          </div>
-        </div>
-
-        {/* Toolbar */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div role="group" aria-label="Filter pelanggan" className="flex flex-wrap gap-2">
+          {pilihanStatus.map((status) => {
+            const dipilih = filterMember === status;
+            return (
               <button
-                onClick={handleAdd}
-                className="px-4 py-2.5 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-lg hover:from-teal-600 hover:to-cyan-600 transition-all font-semibold shadow-md flex items-center gap-2"
+                key={status}
+                type="button"
+                aria-pressed={dipilih}
+                onClick={() => setFilterMember(status)}
+                className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-sm font-medium sm:px-3 transition-colors ${
+                  dipilih
+                    ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                    : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                }`}
               >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
-                Tambah Pelanggan
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama, email, telepon..."
-                  className="px-4 py-2.5 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent w-64 dark:bg-slate-800 dark:text-slate-100"
-                />
-                <svg
-                  className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
-              </div>
-
-              <select
-                value={filterMember}
-                onChange={(e) => setFilterMember(e.target.value as any)}
-                className="px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white dark:bg-slate-900 font-semibold text-gray-700 dark:text-slate-300"
-              >
-                <option value="all">Semua Status</option>
-                <option value="member">Member</option>
-                <option value="non-member">Non-Member</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabel Pelanggan */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden">
-          <div
-            ref={tableContainerRef}
-            className="overflow-x-auto max-h-[600px] overflow-y-auto"
-            style={{ scrollBehavior: "smooth" }}
-          >
-            <table className="w-full">
-              <thead className="bg-gradient-to-r from-teal-500 to-cyan-500 text-white sticky top-0 z-10">
-                <tr>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Nama
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Telepon
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wider">
-                    Perusahaan
-                  </th>
-                  <th className="px-4 py-3 text-center text-sm font-bold uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-4 py-3 text-center text-sm font-bold uppercase tracking-wider">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {filteredPelanggan.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center text-gray-400">
-                        <UsersIcon size={48} className="mb-3 opacity-50" />
-                        <p className="text-lg font-semibold text-gray-600 dark:text-slate-300">
-                          {searchQuery || filterMember !== "all"
-                            ? "Tidak ada data yang sesuai"
-                            : "Belum ada data pelanggan"}
-                        </p>
-                        <p className="text-sm mt-1">
-                          {searchQuery || filterMember !== "all"
-                            ? "Coba ubah pencarian atau filter"
-                            : "Klik 'Tambah Pelanggan' untuk memulai"}
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  visiblePelanggan.map((customer, idx) => (
-                    <PelangganRow
-                      key={customer.id}
-                      customer={customer}
-                      index={visibleRange.start + idx}
-                      onEdit={handleEdit}
-                      onDelete={handleDelete}
-                    />
-                  ))
+                {status !== "Semua" && (
+                  <span aria-hidden className={`h-2 w-2 rounded-full ${status === "Member" ? "bg-amber-400 dark:bg-amber-400" : "bg-slate-400 dark:bg-slate-400"}`} />
                 )}
-              </tbody>
-            </table>
-          </div>
+                {status} <span className="font-semibold tabular-nums">{jumlah[status]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <label className="relative min-w-48 flex-1">
+            <SearchIcon size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input
+              type="search"
+              aria-label="Cari nama, surel, telepon, perusahaan atau alamat"
+              placeholder="Cari pelanggan..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)] sm:w-72"
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div
+          ref={tableContainerRef}
+          className="max-h-[70vh] overflow-auto"
+          onScroll={(e) => {
+            const { scrollHeight, clientHeight, scrollTop } = e.currentTarget;
+            if (batasBaris < daftar.length && scrollHeight - scrollTop - clientHeight < 400) {
+              setBatasBaris(batasBaris + ukuranKelompok);
+            }
+          }}
+        >
+          <table aria-label="Data Pelanggan" className="w-full table-fixed text-left max-lg:block">
+            <thead className="sticky top-0 z-10 max-lg:block bg-[var(--navy)] text-sm font-semibold text-white dark:bg-[var(--navy)] dark:text-blue-50">
+              <tr className="max-lg:block">
+                <th scope="col" aria-sort={menaik ? "ascending" : "descending"} className="w-[31%] px-4 py-3 max-lg:block max-lg:w-full">
+                  <button
+                    type="button"
+                    onClick={() => setMenaik((nilai) => !nilai)}
+                    className="inline-flex items-center gap-1 hover:text-[var(--cyan)] dark:hover:text-[var(--cyan)]"
+                  >
+                    Nama Pelanggan <span aria-hidden>{menaik ? "↑" : "↓"}</span>
+                  </button>
+                </th>
+                <th scope="col" className="max-lg:sr-only w-[18%] px-4 py-3">Telepon</th>
+                <th scope="col" className="max-lg:sr-only w-[26%] px-4 py-3">Perusahaan</th>
+                <th scope="col" className="max-lg:sr-only w-[12%] py-3 text-center">Status</th>
+                <th scope="col" className="max-lg:sr-only w-[13%] py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="max-lg:block">
+              {daftar.length === 0 ? (
+                <tr className="max-lg:block">
+                  <td colSpan={5} className="max-lg:block px-4 py-12 text-center text-slate-600 dark:text-slate-300">
+                    {pelangganLoading ? "Memuat pelanggan..." : galatPelanggan ? (
+                      <>
+                        Gagal memuat data pelanggan.{" "}
+                        <button type="button" className="font-semibold underline" onClick={loadPelanggan}>Coba Lagi</button>
+                      </>
+                    ) : customers.length ? "Tidak ada pelanggan yang sesuai" : "Belum ada pelanggan"}
+                  </td>
+                </tr>
+              ) : (
+                daftar.slice(0, batasBaris).map((pelanggan) => (
+                  <BarisPelanggan
+                    key={pelanggan.id}
+                    pelanggan={pelanggan}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -618,13 +323,13 @@ export default function PelangganPage() {
         allowDismiss={!saving}
         maxWidthClass="max-w-2xl"
         header={
-          <div className="bg-gradient-to-r from-teal-500 to-cyan-500 px-6 py-4 flex items-center justify-between shrink-0">
+          <div className="bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] dark:from-[var(--navy)] dark:to-blue-800 px-6 py-4 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2 bg-white/20 rounded-lg shrink-0">
                 <UsersIcon size={28} className="text-white" />
               </div>
-              <h3 className="text-2xl font-bold text-white truncate">
-                {editingPelanggan ? "Edit Pelanggan" : "Tambah Pelanggan Baru"}
+              <h3 className="text-lg sm:text-2xl font-bold text-white dark:text-white">
+                {editingPelanggan ? "Ubah Pelanggan" : "Tambah Pelanggan"}
               </h3>
             </div>
             <button
@@ -656,7 +361,7 @@ export default function PelangganPage() {
               type="button"
               onClick={() => setShowModal(false)}
               disabled={saving}
-              className="px-6 py-2 bg-white dark:bg-slate-900 border-2 border-gray-300 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors font-semibold disabled:opacity-50"
+              className="px-6 py-2 bg-white dark:bg-slate-900 border-2 border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors font-semibold disabled:opacity-50"
             >
               Batal
             </button>
@@ -664,7 +369,7 @@ export default function PelangganPage() {
               type="submit"
               form="customers-modal-form"
               disabled={saving}
-              className="px-6 py-2 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-lg hover:from-teal-600 hover:to-cyan-600 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-2 bg-[var(--blue)] text-white rounded-lg hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>
@@ -678,57 +383,61 @@ export default function PelangganPage() {
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+              <label htmlFor="pelanggan-nama" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
                 Nama Lengkap <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
+                id="pelanggan-nama"
                 value={formData.nama}
                 onChange={(e) =>
                   setFormData({ ...formData, nama: e.target.value })
                 }
                 placeholder="Contoh: John Doe"
-                className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:focus:ring-[var(--cyan)] dark:bg-slate-800 dark:text-slate-100"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                Email
+              <label htmlFor="pelanggan-email" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+                Surel
               </label>
               <input
                 type="email"
+                id="pelanggan-email"
                 value={formData.email}
                 onChange={(e) =>
                   setFormData({ ...formData, email: e.target.value })
                 }
                 placeholder="email@example.com"
-                className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:focus:ring-[var(--cyan)] dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+              <label htmlFor="pelanggan-telepon" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
                 Telepon
               </label>
               <input
                 type="tel"
+                id="pelanggan-telepon"
                 value={formData.telepon}
                 onChange={(e) =>
                   setFormData({ ...formData, telepon: e.target.value })
                 }
                 placeholder="08xx-xxxx-xxxx"
-                className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:focus:ring-[var(--cyan)] dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+              <label htmlFor="pelanggan-nama_perusahaan" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
                 Perusahaan / Instansi
               </label>
               <input
                 type="text"
+                id="pelanggan-nama_perusahaan"
                 value={formData.nama_perusahaan}
                 onChange={(e) =>
                   setFormData({
@@ -737,22 +446,23 @@ export default function PelangganPage() {
                   })
                 }
                 placeholder="Nama perusahaan (opsional)"
-                className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:focus:ring-[var(--cyan)] dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
+              <label htmlFor="pelanggan-alamat" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
                 Alamat
               </label>
               <textarea
+                id="pelanggan-alamat"
                 value={formData.alamat}
                 onChange={(e) =>
                   setFormData({ ...formData, alamat: e.target.value })
                 }
                 placeholder="Alamat lengkap"
                 rows={3}
-                className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full px-4 py-2 border-2 border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:focus:ring-[var(--cyan)] dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
 
@@ -768,13 +478,13 @@ export default function PelangganPage() {
                       member_status: e.target.checked ? 1 : 0,
                     })
                   }
-                  className="w-5 h-5 text-amber-600 dark:text-amber-300 border-gray-300 rounded focus:ring-amber-500"
+                  className="w-5 h-5 text-amber-600 dark:text-amber-300 border-gray-300 dark:border-slate-600 rounded focus:ring-amber-500"
                 />
                 <label
                   htmlFor="member_status"
                   className="flex-1 text-sm cursor-pointer"
                 >
-                  <span className="font-semibold text-amber-900 block">
+                  <span className="font-semibold text-amber-900 dark:text-amber-200 block">
                     Member - Harga Khusus
                   </span>
                   <span className="text-sm text-amber-700 dark:text-amber-300">
@@ -787,12 +497,6 @@ export default function PelangganPage() {
         </form>
       </ModalFormShell>
 
-      {/* Notification Toast */}
-      {notice && (
-        <ToastNotifikasi type={notice.type} message={notice.message} />
-      )}
-
-      {/* Confirm Dialog */}
       {confirmDialog?.show && (
         <DialogKonfirmasi
           show={confirmDialog.show}
@@ -806,10 +510,9 @@ export default function PelangganPage() {
         />
       )}
 
-      {/* Notification Toast */}
       {notice && (
         <ToastNotifikasi type={notice.type} message={notice.message} />
       )}
-    </>
+    </div>
   );
 }
