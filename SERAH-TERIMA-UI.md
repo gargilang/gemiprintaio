@@ -14,7 +14,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 1. Jalankan `git status -sb`, `git log -5 --oneline`, dan `git worktree list`. Cabang lokal awal untuk mengumpulkan hasil adalah `desain/pembaruan-web`. Lanjutkan dari komit lokal terbaru agar pekerjaan yang belum diterbitkan tetap terbawa. Ikuti alur worktree di AGENTS.md untuk perubahan terencana. Integrasikan hasil terverifikasi ke cabang lokal yang sedang dilayani server.
 2. Cek [Data Barang lokal](http://127.0.0.1:3000/barang). Bila server sudah aktif, gunakan kembali. Jika belum, jalankan `npm run dev:web -- --hostname 127.0.0.1` dari direktori yang memuat perubahan. Gunakan Node.js 22 dan npm. Halaman masuk muncul jika belum ada sesi.
 3. Pada pemeriksaan terakhir, `.env.local` di akar proyek menunjuk ke Supabase cloud dan permintaan HEAD ke tabel barang berhasil. Pastikan tidak ada konfigurasi lain yang menimpanya. Jangan mencetak atau menyimpan kunci di Git. Worktree baru mungkin tidak memiliki berkas lingkungan lokal.
-4. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
+4. Berikutnya mulai dari [Opname Stok](http://127.0.0.1:3000/inventori/opname), lalu Riwayat Mutasi Stok, Pembelian, Retur Pembelian dan Pesanan Pembelian. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
 5. Setelah sekitar lima halaman, berikan tautan lokal sekaligus kepada pemilik. Catat komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
 
 ## Acuan desain
@@ -34,7 +34,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 2 | Data Vendor | Siap ditinjau bersama kelompok pertama |
 | 2 | Karyawan | Siap ditinjau bersama kelompok pertama |
 | 3 | Katalog Extra | Siap ditinjau bersama kelompok pertama |
-| 3 | Penyesuaian Stok | Dalam pengerjaan |
+| 3 | Penyesuaian Stok | Siap ditinjau bersama kelompok pertama |
 | 3 | Opname Stok, Riwayat Mutasi Stok, Pembelian, Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
 | 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
 | 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
@@ -52,7 +52,15 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
 - [Katalog Extra](http://127.0.0.1:3000/katalog-maklon) (`cc2a841`) — Filter kategori, vendor, status dan tab Perlu Vendor & HPP sesuai antrean yang tersedia. Empat uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada lebar 320, 390, 1024 dan 1320 piksel, termasuk pengelolaan produk dan pelengkapan pekerjaan tiruan.
 
-## Verifikasi terakhir dan batasan
+- [Penyesuaian Stok](http://127.0.0.1:3000/inventori/adjustments) (`7aeaa43`) — Saldo buku stok sebelum dan sesudah, filter tanggal dan arah, pencarian serta formulir terpisah. Rincian memuat ID petugas bila tersedia. Tiga uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada 320, 390, 1024 dan 1320 piksel, pengurangan rol 2 m × 3 m dan Escape dengan data tiruan.
+
+## Verifikasi kelompok pertama
+
+- Pemeriksaan tipe, kompilasi produksi, ESLint, pemeriksaan spasi Git dan 22 uji Jest dalam enam rangkaian lulus di worktree `.worktrees/desain-pelanggan`. Kompilasi memakai konfigurasi uji terisolasi. Peringatan Next.js tentang beberapa berkas package-lock.json muncul karena worktree berada di dalam proyek.
+- Chromium menggunakan data tiruan dan komponen halaman tanpa kerangka navigasi. Pengujian tidak memakai akun produksi. Tidak ada perubahan skema, layanan atau data produksi. Belum ada masukan pemilik untuk kelompok ini.
+- Catatan untuk tahap berikutnya mengacu pada cabang lokal `desain/pembaruan-web`. Jangan menerbitkan tanpa instruksi pemilik.
+
+## Riwayat Data Barang dan panduan verifikasi
 
 - Komit `f8755a7` berisi galeri, `2a0b8c0` memperbaiki ejaan merek, dan `f5963f1` menerapkan Data Barang. Ketiganya sudah masuk `main`. Vercel melaporkan produksi siap. Worktree `.worktrees/desain-barang` berasal dari tahap pertama.
 - Data Barang menggunakan lima kolom, harga Umum dan Member, rincian rol dan produk, serta pengurutan HPP satuan terpisah dari nilai stok. Perhitungan dan basis data tidak diubah.
