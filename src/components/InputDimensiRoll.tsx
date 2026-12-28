@@ -85,7 +85,7 @@ export default function InputDimensiRoll({
         ? "Panjang harus lebih dari 0"
         : "Panjang tidak boleh 0";
     }
-    if (mode === "waste" && panjang < 0) return "Untuk waste, masukkan angka positif";
+    if (mode === "waste" && panjang < 0) return "Untuk barang rusak, masukkan angka positif";
     if (
       mode === "waste" &&
       selectedVariant &&
@@ -99,7 +99,7 @@ export default function InputDimensiRoll({
   if (variants.length === 0) {
     return (
       <p className="text-base text-amber-600 dark:text-amber-400">
-        Belum ada varian roll aktif untuk barang ini.
+        Belum ada varian rol aktif untuk barang ini.
       </p>
     );
   }
@@ -108,7 +108,7 @@ export default function InputDimensiRoll({
     <div className="space-y-2">
       <div>
         <label className="block text-sm font-medium text-slate-600 dark:text-slate-400 mb-1">
-          Lebar roll
+          Lebar rol
         </label>
         <select
           className="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-2 text-base"
