@@ -4,7 +4,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 
 ## Keputusan pemilik yang berlaku lintas sesi
 
-- **Kerjakan dan tampilkan perubahan secara lokal dahulu.** Pemilik ingin meninjau tiap halaman. Simpan komit lokal setelah verifikasi. Tunda `git push`, penerbitan Vercel, dan penggabungan ke `main` sampai pemilik secara eksplisit meminta penerbitan bersama. Ini menggantikan aturan penerbitan otomatis di AGENTS.md untuk proyek desain ini.
+- **Kerjakan dan tampilkan perubahan secara lokal dahulu.** Periksa sendiri setiap halaman, perbarui berkas ini setelah setiap halaman selesai, lalu serahkan sekitar lima halaman sekaligus untuk ditinjau pemilik. Tidak perlu meminta persetujuan di antara halaman. Simpan komit lokal setelah verifikasi. Tunda `git push`, penerbitan Vercel, dan penggabungan ke `main` sampai pemilik secara eksplisit meminta penerbitan bersama. Ini menggantikan aturan penerbitan otomatis di AGENTS.md untuk proyek desain ini.
 - **Satu server lokal dengan Supabase cloud.** Kode berjalan lokal, data terhubung ke produksi. Gunakan pemeriksaan baca saja. Uji simpan, hapus, stok, pembayaran, dan transaksi dengan data tiruan di pengujian terisolasi. Jangan mengubah data produksi untuk menguji tampilan.
 - Selalu tulis **gemiprint** dengan huruf kecil. Gunakan Bahasa Indonesia untuk antarmuka, dokumentasi, dan komentar. Gunakan ikon SVG proyek.
 - Warna merek harus dominan dalam **tema terang dan gelap**. Gambar contoh memberi arah tata letak. Warna, istilah, angka, dan fitur di gambar perlu dicocokkan dengan implementasi dan data sebenarnya.
@@ -14,8 +14,8 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 1. Jalankan `git status -sb`, `git log -5 --oneline`, dan `git worktree list`. Cabang lokal awal untuk mengumpulkan hasil adalah `desain/pembaruan-web`. Lanjutkan dari komit lokal terbaru agar pekerjaan yang belum diterbitkan tetap terbawa. Ikuti alur worktree di AGENTS.md untuk perubahan terencana. Integrasikan hasil terverifikasi ke cabang lokal yang sedang dilayani server.
 2. Cek [Data Barang lokal](http://127.0.0.1:3000/barang). Bila server sudah aktif, gunakan kembali. Jika belum, jalankan `npm run dev:web -- --hostname 127.0.0.1` dari direktori yang memuat perubahan. Gunakan Node.js 22 dan npm. Halaman masuk muncul jika belum ada sesi.
 3. Pada pemeriksaan terakhir, `.env.local` di akar proyek menunjuk ke Supabase cloud dan permintaan HEAD ke tabel barang berhasil. Pastikan tidak ada konfigurasi lain yang menimpanya. Jangan mencetak atau menyimpan kunci di Git. Worktree baru mungkin tidak memiliki berkas lingkungan lokal.
-4. Jika pemilik memberi masukan tentang Data Barang, dahulukan masukan tersebut. Jika belum ada pilihan halaman, **lanjutkan ke [Data Pelanggan](src/app/pelanggan/page.tsx)** di [pratinjau lokal](http://127.0.0.1:3000/pelanggan). Buka [contoh Pelanggan](sample/data-pelanggan.png), periksa fitur yang ada, lalu terapkan pola Data Barang. Pertahankan pencarian, informasi kontak, status, serta aksi tambah, ubah, dan hapus. Ekstrak komponen bersama jika sudah jelas dipakai ulang.
-5. Berikan tautan lokal halaman yang baru dikerjakan kepada pemilik. Perbarui berkas ini dengan hasil, komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
+4. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
+5. Setelah sekitar lima halaman, berikan tautan lokal sekaligus kepada pemilik. Catat komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
 
 ## Acuan desain
 
@@ -30,13 +30,19 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | Tahap | Halaman | Status |
 | --- | --- | --- |
 | 1 | Data Barang | Sudah terbit sebelum keputusan menunda penerbitan. Menunggu masukan pemilik. |
-| 2 | Data Pelanggan, Data Vendor, Karyawan | Berikutnya |
-| 3 | Katalog Extra, Penyesuaian Stok, Opname Stok, Riwayat Mutasi Stok, Pembelian, Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
+| 2 | Data Pelanggan | Siap ditinjau bersama kelompok pertama |
+| 2 | Data Vendor, Karyawan | Dalam pengerjaan |
+| 3 | Katalog Extra, Penyesuaian Stok | Dalam pengerjaan |
+| 3 | Opname Stok, Riwayat Mutasi Stok, Pembelian, Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
 | 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
 | 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
 | 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
 
 Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
+
+## Kelompok pertama — belum disetujui dan belum diterbitkan
+
+- [Data Pelanggan](http://127.0.0.1:3000/pelanggan) (`d6d3183`) — Kontak, perusahaan dan alamat, hitungan Member dan Reguler, pengurutan nama, pemuatan bertahap. Tujuh uji Jest dan ESLint lulus. Chromium memeriksa kedua tema pada lebar 320, 390, 1024 dan 1320 piksel, termasuk tambah, ubah, konfirmasi hapus dan Escape dengan data tiruan.
 
 ## Verifikasi terakhir dan batasan
 
