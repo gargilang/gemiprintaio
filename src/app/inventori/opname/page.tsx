@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useCachedData } from "@/lib/use-cached-data";
+import { useCallback, useMemo, useState } from "react";
+import { useCachedData, useInvalidate } from "@/lib/use-cached-data";
 import { StockOpnameIcon } from "@/components/icons/PageIcons";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
 import {
@@ -13,488 +13,376 @@ import {
   updateStockOpnameCountsAction,
 } from "./actions";
 
-export default function StockOpnamePage() {
-  const {
-    data: sessionsData,
-    isLoading,
-    mutate,
-  } = useCachedData<any[]>("stock-opname-list", getStockOpnamesAction);
-  const sessions = useMemo(() => sessionsData ?? [], [sessionsData]);
-  const loading = isLoading && !sessionsData;
-  const reload = async () => {
-    await mutate();
-  };
-  const [selectedId, setSelectedId] = useState("");
-  const [counts, setCounts] = useState<
-    Record<string, { qty?: number; linear_m?: number }>
-  >({});
-  const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [confirmState, setConfirmState] = useState<{
-    show: boolean;
-    title: string;
-    message: string;
-    type: "warning" | "danger" | "info";
-    onConfirm: () => void;
-  }>({ show: false, title: "", message: "", type: "warning", onConfirm: () => {} });
-  const closeConfirm = () => setConfirmState((s) => ({ ...s, show: false }));
+import { PlusIcon, SearchIcon } from "@/components/icons/ContentIcons";
+import { formatJakartaShortDate } from "@/lib/format-id";
+import BarisOpname, {
+  angka,
+  hitungan,
+  nilaiFisik,
+  tidakValid,
+  type BarangOpname,
+  type Perubahan,
+} from "./BarisOpname";
 
-  useEffect(() => {
-    if (!selectedId && sessions[0]) setSelectedId(sessions[0].id);
-  }, [sessions, selectedId]);
+interface Sesi {
+  id: string;
+  nomor_opname: string;
+  tanggal: string;
+  status: "DRAFT" | "POSTED" | "CANCELLED";
+  items: BarangOpname[];
+}
+const status = { DRAFT: "Draf", POSTED: "Selesai", CANCELLED: "Dibatalkan" };
+const gayaKontrol =
+  "min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]";
+const utama =
+  "flex items-center justify-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2.5 font-semibold text-[var(--navy)] hover:bg-cyan-200 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200";
+type Aksi = "Selesaikan Opname" | "Batalkan Sesi" | "Hapus Sesi";
 
-  const selected = useMemo(
-    () => sessions.find((session) => session.id === selectedId),
-    [sessions, selectedId],
+export default function HalamanOpname() {
+  const { data, isLoading, mutate, error } = useCachedData<Sesi[]>(
+    "stock-opname-list",
+    () => getStockOpnamesAction(),
   );
-
-  useEffect(() => {
-    if (!selected) return;
-    setCounts((prev) => {
-      const next: Record<string, { qty?: number; linear_m?: number }> = {};
-      let differs = false;
-      for (const item of selected.items || []) {
-        const isRoll = !!item.roll_variant_id;
-        const value = isRoll
-          ? {
-              linear_m: Number(
-                item.counted_linear_m ?? item.system_linear_m ?? 0,
-              ),
-            }
-          : { qty: Number(item.counted_qty ?? item.system_qty ?? 0) };
-        next[item.id] = value;
-        if (JSON.stringify(prev[item.id]) !== JSON.stringify(value))
-          differs = true;
+  const segarkan = useInvalidate();
+  const [pilihan, pilih] = useState("");
+  const [cari, setCari] = useState("");
+  const [perubahan, setPerubahan] = useState<Record<string, Perubahan>>({});
+  const [pesan, setPesan] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+  const [konfirmasi, setKonfirmasi] = useState<{
+    aksi: Aksi;
+    id: string;
+  } | null>(null);
+  const sesi = data?.find((s) => s.id === pilihan) ?? data?.[0];
+  const draf = sesi?.status === "DRAFT";
+  const semua = useMemo(() => sesi?.items ?? [], [sesi]);
+  const ubah = useCallback((id: string, nilai: Perubahan) => {
+    setPerubahan((lama) => ({ ...lama, [id]: { ...lama[id], ...nilai } }));
+    setPesan("");
+  }, []);
+  const kelompok = useMemo(() => {
+    const hasil = new Map<string, BarangOpname[]>();
+    const biasa: BarangOpname[] = [];
+    const kata = cari.trim().toLowerCase();
+    for (const item of semua) {
+      if (!(item.barang_nama || item.barang_id).toLowerCase().includes(kata))
+        continue;
+      if (!item.roll_variant_id) {
+        biasa.push(item);
+        continue;
       }
-      const prevKeys = Object.keys(prev);
-      if (!differs && prevKeys.length === Object.keys(next).length) return prev;
-      return next;
-    });
-  }, [selected]);
-
-  async function createSession() {
-    setSaving(true);
-    try {
-      const result = await createStockOpnameAction({});
-      setNotice("Sesi opname dibuat.");
-      setSelectedId(result.id);
-      await reload();
-    } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Gagal membuat opname",
-      );
-    } finally {
-      setSaving(false);
+      const baris = hasil.get(item.barang_id) ?? [];
+      baris.push(item);
+      hasil.set(item.barang_id, baris);
     }
-  }
+    return [...hasil.values(), biasa].filter((baris) => baris.length);
+  }, [semua, cari]);
 
-  async function saveCounts(idOverride?: string) {
-    const id = idOverride || selected?.id;
-    if (!id) return;
-    setSaving(true);
+  const tercatat = semua.filter(
+    (item) => {
+      const isian = draf ? perubahan[item.id]?.fisik : undefined;
+      return isian === undefined ? hitungan(item) != null : !tidakValid(isian);
+    },
+  ).length;
+  const persen = semua.length ? Math.round((tercatat * 100) / semua.length) : 0;
+  const adaKesalahan = semua.some((item) =>
+    tidakValid(nilaiFisik(item, perubahan[item.id])),
+  );
+  const gantiSesi = (id: string) => {
+    pilih(id);
+    setCari("");
+    setPesan("");
+  };
+  async function jalankan(aksi: Aksi | "Sesi Baru" | "Simpan Draf") {
+    if (sibuk) return;
+    setSibuk(true);
+    setPesan("");
     try {
-      await updateStockOpnameCountsAction(
-        id,
-        Object.entries(counts).map(([stock_opname_item_id, val]) => ({
-          stock_opname_item_id,
-          counted_qty: val.qty,
-          counted_linear_m: val.linear_m,
-        })),
-      );
-      setNotice("Hitungan fisik tersimpan.");
-      await reload();
-    } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Gagal simpan hitungan",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function post() {
-    if (!selected) return;
-    setConfirmState({
-      show: true,
-      title: "Posting Stock Opname",
-      message: `Posting stock opname ${selected.nomor_opname}?\nDelta akan menjadi mutasi ADJUSTMENT dan stok di sistem akan diupdate. Item dengan delta nol tidak akan membuat mutasi.`,
-      type: "warning",
-      onConfirm: async () => {
-        setSaving(true);
-        try {
+      if (aksi === "Sesi Baru") {
+        const hasil = await createStockOpnameAction({});
+        gantiSesi(hasil.id);
+        setPesan("Sesi opname dibuat.");
+      } else if (sesi) {
+        if (aksi === "Hapus Sesi") {
+          await deleteStockOpnameAction(sesi.id);
+          gantiSesi("");
+          setPesan("Sesi opname dihapus.");
+        } else if (aksi === "Batalkan Sesi") {
+          await cancelStockOpnameAction(sesi.id);
+          setPesan("Sesi opname dibatalkan.");
+        } else {
+          if (!draf || adaKesalahan) return;
+          // Simpan semua baris, termasuk yang tersembunyi oleh pencarian.
           await updateStockOpnameCountsAction(
-            selected.id,
-            Object.entries(counts).map(([stock_opname_item_id, val]) => ({
-              stock_opname_item_id,
-              counted_qty: val.qty,
-              counted_linear_m: val.linear_m,
-            })),
+            sesi.id,
+            semua.map((item) => {
+              const nilai = Number(nilaiFisik(item, perubahan[item.id]));
+              return {
+                stock_opname_item_id: item.id,
+                ...(item.roll_variant_id
+                  ? { counted_linear_m: nilai }
+                  : { counted_qty: nilai }),
+                catatan: perubahan[item.id]?.catatan ?? item.catatan ?? null,
+              };
+            }),
           );
-          await postStockOpnameAction(selected.id);
-          setNotice("Stock opname diposting.");
-          await reload();
-        } catch (error) {
-          setNotice(error instanceof Error ? error.message : "Gagal posting opname");
-        } finally {
-          setSaving(false);
+          if (aksi === "Selesaikan Opname") {
+            await postStockOpnameAction(sesi.id);
+            segarkan("materials");
+            segarkan("stock-adjustments-init");
+            setPesan("Opname selesai. Stok telah diperbarui.");
+          } else setPesan("Hitungan fisik tersimpan.");
         }
-      },
-    });
+      }
+      await mutate();
+      if (aksi !== "Sesi Baru")
+        setPerubahan((lama) => {
+          const baru = { ...lama };
+          for (const item of semua) delete baru[item.id];
+          return baru;
+        });
+    } catch (e) {
+      setPesan(e instanceof Error ? e.message : "Gagal memproses opname.");
+    } finally {
+      setSibuk(false);
+    }
   }
-
-  function cancel() {
-    if (!selected) return;
-    setConfirmState({
-      show: true,
-      title: "Batalkan Opname",
-      message: `Batalkan opname ${selected.nomor_opname}?`,
-      type: "danger",
-      onConfirm: async () => {
-        setSaving(true);
-        try {
-          await cancelStockOpnameAction(selected.id);
-          setNotice("Sesi opname dibatalkan.");
-          await reload();
-        } catch (error) {
-          setNotice(error instanceof Error ? error.message : "Gagal batal opname");
-        } finally {
-          setSaving(false);
-        }
-      },
-    });
-  }
-
-  function hapus() {
-    if (!selected) return;
-    setConfirmState({
-      show: true,
-      title: "Hapus Opname",
-      message: `Hapus permanen opname ${selected.nomor_opname}? Tindakan ini tidak dapat dibatalkan.`,
-      type: "danger",
-      onConfirm: async () => {
-        setSaving(true);
-        try {
-          await deleteStockOpnameAction(selected.id);
-          setNotice("Opname dihapus.");
-          setSelectedId("");
-          await reload();
-        } catch (error) {
-          setNotice(error instanceof Error ? error.message : "Gagal hapus opname");
-        } finally {
-          setSaving(false);
-        }
-      },
-    });
-  }
-
   return (
     <div className="space-y-6">
-      {/* Kartu judul */}
-      <div className="bg-gradient-to-br from-lime-500 to-emerald-600 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <StockOpnameIcon size={28} className="text-white" />
-            <div>
-              <h2 className="text-2xl font-bold uppercase tracking-wide">
-                Opname Stok
-              </h2>
-              <p className="text-white/90 text-base">
-                Snapshot stok sistem, input fisik, pratinjau selisih, lalu
-                posting penyesuaian.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {notice ? (
-              <div className="rounded-md bg-white/20 px-3 py-2 text-sm text-white">
-                {notice}
-              </div>
-            ) : null}
-            <button
-              disabled={saving}
-              className="rounded-md bg-white/20 hover:bg-white/30 px-4 py-2.5 text-base font-medium text-white disabled:opacity-60 transition-colors"
-              onClick={createSession}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <StockOpnameIcon
+              size={32}
+              className="text-[var(--cyan)] dark:text-[var(--cyan)]"
+            />
+            Opname Stok
+          </h1>
+          <p className="mt-1 text-sm text-blue-50 dark:text-blue-50">
+            Bandingkan stok fisik dengan stok sistem saat sesi dibuat.
+          </p>
+        </div>
+        <button
+          type="button"
+          className={utama}
+          disabled={sibuk}
+          onClick={() => jalankan("Sesi Baru")}
+        >
+          <PlusIcon size={20} />
+          Sesi Baru
+        </button>
+      </div>
+      {error && (
+        <div role="alert">
+          Gagal memuat sesi opname.{" "}
+          <button className="underline" onClick={() => mutate()}>
+            Coba Lagi
+          </button>
+        </div>
+      )}
+      {sesi ? (
+        <>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-blue-100 bg-white p-4 text-[var(--navy)] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <select
+              aria-label="Sesi opname"
+              value={sesi.id}
+              onChange={(e) => gantiSesi(e.target.value)}
+              disabled={sibuk || !!konfirmasi}
+              className={gayaKontrol + " max-w-full max-sm:w-full"}
             >
-              + Sesi Baru
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-sm">
-          <div className="space-y-2">
-            {loading ? (
-              <div className="p-3 text-sm text-slate-500 dark:text-slate-400">
-                Memuat...
+              {data?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nomor_opname} · {status[s.status]} ·{" "}
+                  {formatJakartaShortDate(s.tanggal)}
+                </option>
+              ))}
+            </select>
+            <span className="rounded-md bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-900 dark:bg-blue-950 dark:text-cyan-200">
+              {status[sesi.status]}
+            </span>
+            <div className="flex-1 min-w-40">
+              <div className="flex justify-between gap-2 text-sm font-semibold">
+                <span>
+                  {tercatat} dari {semua.length} baris
+                </span>
+                {persen}%
               </div>
-            ) : sessions.length === 0 ? (
-              <div className="p-3 text-sm text-slate-500 dark:text-slate-400">
-                Belum ada sesi opname.
-              </div>
-            ) : (
-              sessions.map((session) => (
-                <button
-                  key={session.id}
-                  className={`w-full rounded-md border p-3 text-left text-base transition-colors ${
-                    session.id === selectedId
-                      ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 dark:border-emerald-500"
-                      : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-                  }`}
-                  onClick={() => setSelectedId(session.id)}
-                >
-                  <div className="font-semibold text-slate-800 dark:text-slate-100">
-                    {session.nomor_opname}
-                  </div>
-                  <div className="text-slate-500 dark:text-slate-400">
-                    {session.status} - {session.tanggal}
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
-          {selected ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 p-4">
-                <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-100">
-                    {selected.nomor_opname}
-                  </div>
-                  <div className="text-sm text-slate-500 dark:text-slate-400">
-                    Status {selected.status} - delta qty{" "}
-                    {selected.total_delta_qty || 0}
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    disabled={saving || selected.status !== "DRAFT"}
-                    className="rounded border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-base text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
-                    onClick={() => saveCounts()}
-                  >
-                    Simpan
-                  </button>
-                  <button
-                    disabled={saving || selected.status !== "DRAFT"}
-                    className="rounded bg-emerald-600 px-3 py-2.5 text-base text-white disabled:opacity-50 hover:bg-emerald-700 transition-colors"
-                    onClick={post}
-                  >
-                    Posting
-                  </button>
-                  <button
-                    disabled={saving || selected.status !== "DRAFT"}
-                    className="rounded border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-base text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
-                    onClick={cancel}
-                  >
-                    Batal
-                  </button>
-                  <button
-                    disabled={saving || selected.status === "POSTED"}
-                    className="rounded border border-rose-300 dark:border-rose-700 px-3 py-2.5 text-base text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 disabled:opacity-50 transition-colors"
-                    onClick={hapus}
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </div>
-              <div className="max-h-[70vh] overflow-auto">
-                <table className="w-full text-base">
-                  <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 text-left text-slate-600 dark:text-slate-300">
-                    <tr>
-                      <th className="p-3">Barang</th>
-                      <th className="p-3 text-right">Sistem</th>
-                      <th className="p-3 text-right">Fisik (m² atau unit)</th>
-                      <th className="p-3 text-right">Delta</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(() => {
-                      // Kelompokkan: non-roll tampil langsung, roll dikelompokkan per barang_id.
-                      const items: any[] = selected.items || [];
-                      const nonRoll = items.filter(
-                        (item: any) => !item.roll_variant_id,
-                      );
-                      const rollByBarang = new Map<string, any[]>();
-                      for (const item of items.filter(
-                        (i: any) => i.roll_variant_id,
-                      )) {
-                        const list = rollByBarang.get(item.barang_id) || [];
-                        list.push(item);
-                        rollByBarang.set(item.barang_id, list);
-                      }
-
-                      const rows: React.ReactElement[] = [];
-
-                      // Tampilkan barang dimensi dulu (per group)
-                      for (const [barangId, variantItems] of rollByBarang) {
-                        const totalSistem = variantItems.reduce(
-                          (sum: number, i: any) =>
-                            sum + Number(i.system_qty || 0),
-                          0,
-                        );
-                        rows.push(
-                          <tr
-                            key={`group-${barangId}`}
-                            className="bg-emerald-50/50 dark:bg-emerald-900/10 border-t border-slate-200 dark:border-slate-700"
-                          >
-                            <td
-                              className="p-3 font-semibold text-emerald-800 dark:text-emerald-300"
-                              colSpan={4}
-                            >
-                              {variantItems[0].barang_nama || barangId}
-                              <span className="ml-2 text-sm font-normal text-emerald-600 dark:text-emerald-400">
-                                ({totalSistem.toFixed(2)} m² sistem)
-                              </span>
-                            </td>
-                          </tr>,
-                        );
-
-                        for (const item of variantItems) {
-                          const countVal = counts[item.id] ?? {
-                            linear_m: Number(item.system_linear_m ?? 0),
-                          };
-                          const countedLinear = countVal.linear_m ?? 0;
-                          const countedQty =
-                            countedLinear * Number(item.roll_width_m);
-                          const delta =
-                            countedQty - Number(item.system_qty || 0);
-
-                          rows.push(
-                            <tr
-                              key={item.id}
-                              className="border-t border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200"
-                            >
-                              <td className="p-3 pl-8 text-base text-slate-500 dark:text-slate-400">
-                                ↳ Lebar {Number(item.roll_width_m).toFixed(2)} m
-                              </td>
-                              <td className="p-3 text-right tabular-nums text-base">
-                                {Number(item.system_linear_m ?? 0).toFixed(2)} m
-                                <span className="ml-1 text-sm text-slate-400">
-                                  (= {Number(item.system_qty || 0).toFixed(2)}{" "}
-                                  m²)
-                                </span>
-                              </td>
-                              <td className="p-3 text-right">
-                                <input
-                                  disabled={
-                                    saving || selected.status !== "DRAFT"
-                                  }
-                                  className="w-28 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-1 text-right text-base"
-                                  type="number"
-                                  step="0.01"
-                                  value={countedLinear}
-                                  onChange={(e) =>
-                                    setCounts((prev) => ({
-                                      ...prev,
-                                      [item.id]: {
-                                        linear_m: Number(e.target.value),
-                                      },
-                                    }))
-                                  }
-                                />
-                                <span className="ml-1 text-sm text-slate-400">
-                                  m
-                                </span>
-                              </td>
-                              <td
-                                className={`p-3 text-right tabular-nums text-base ${
-                                  delta === 0
-                                    ? "text-slate-400 dark:text-slate-500"
-                                    : delta < 0
-                                      ? "text-rose-600 dark:text-rose-400"
-                                      : "text-emerald-600 dark:text-emerald-400"
-                                }`}
-                              >
-                                {delta === 0
-                                  ? "\u2014"
-                                  : `${delta > 0 ? "+" : ""}${delta.toFixed(2)} m²`}
-                              </td>
-                            </tr>,
-                          );
-                        }
-                      }
-
-                      // Tampilkan barang non-dimensi
-                      for (const item of nonRoll) {
-                        const countVal = counts[item.id] ?? {
-                          qty: Number(item.system_qty || 0),
-                        };
-                        const counted = countVal.qty ?? 0;
-                        const delta = counted - Number(item.system_qty || 0);
-
-                        rows.push(
-                          <tr
-                            key={item.id}
-                            className="border-t border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200"
-                          >
-                            <td className="p-3">
-                              <span>{item.barang_nama || item.barang_id}</span>
-                              {Number(item.butuh_dimensi_status) === 1 &&
-                                !item.roll_variant_id && (
-                                  <span className="ml-1 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-                                    (dimensi)
-                                  </span>
-                                )}
-                            </td>
-                            <td className="p-3 text-right tabular-nums">
-                              {Number(item.butuh_dimensi_status) === 1
-                                ? `${Number(item.system_qty || 0).toFixed(2)} m²`
-                                : String(item.system_qty ?? 0)}
-                            </td>
-                            <td className="p-3 text-right">
-                              <input
-                                disabled={saving || selected.status !== "DRAFT"}
-                                className="w-28 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-1 text-right"
-                                type="number"
-                                value={counted}
-                                onChange={(e) =>
-                                  setCounts((prev) => ({
-                                    ...prev,
-                                    [item.id]: {
-                                      qty: Number(e.target.value),
-                                    },
-                                  }))
-                                }
-                              />
-                            </td>
-                            <td
-                              className={`p-3 text-right tabular-nums ${
-                                delta === 0
-                                  ? "text-slate-400 dark:text-slate-500"
-                                  : delta < 0
-                                    ? "text-rose-600 dark:text-rose-400"
-                                    : "text-emerald-600 dark:text-emerald-400"
-                              }`}
-                            >
-                              {delta}
-                            </td>
-                          </tr>,
-                        );
-                      }
-
-                      return rows;
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : (
-            <div className="p-6 text-sm text-slate-500 dark:text-slate-400">
-              Pilih sesi opname atau klik &ldquo;Sesi Baru&rdquo; untuk memulai.
+              <progress
+                aria-label="Hitungan tersimpan atau diisi"
+                max="100"
+                value={persen}
+                className="block mt-2 h-2 w-full overflow-hidden rounded-full accent-[var(--blue)] dark:accent-[var(--cyan)]"
+              />
             </div>
-          )}
-        </div>
-      </div>
-      <DialogKonfirmasi
-        show={confirmState.show}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmText="Ya, Lanjutkan"
-        cancelText="Batal"
-        onConfirm={() => { confirmState.onConfirm(); closeConfirm(); }}
-        onCancel={closeConfirm}
-        type={confirmState.type}
-      />
+            <label className="relative max-sm:w-full">
+              <SearchIcon
+                size={18}
+                className="absolute top-3 left-3 text-slate-500 dark:text-slate-400"
+              />
+              <input
+                type="search"
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari nama barang..."
+                aria-label="Cari nama barang"
+                className={gayaKontrol + " w-full pl-10 sm:w-60"}
+              />
+            </label>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-[var(--navy)] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <div key={sesi.id} className="max-h-[62vh] overflow-auto">
+              <table className="w-full table-fixed text-left max-lg:block">
+                <thead className="sticky top-0 z-10 bg-[var(--navy)] text-center text-sm text-white dark:bg-[var(--navy)] dark:text-blue-50 max-lg:sr-only">
+                  <tr>
+                    <th className="w-[25%] px-4 py-3 text-left">Barang</th>
+                    <th className="w-[10%]">Satuan</th>
+                    <th className="w-[13%]">Stok Sistem</th>
+                    <th className="w-[15%]">Stok Fisik</th>
+                    <th className="w-[13%]">Selisih</th>
+                    <th className="px-2 text-left">Catatan</th>
+                  </tr>
+                </thead>
+                {kelompok.map((baris) => (
+                  <tbody className="max-lg:block" key={baris[0].id}>
+                    {baris.length > 1 && baris[0].roll_variant_id && (
+                      <tr className="bg-blue-50 dark:bg-blue-950 max-lg:block">
+                        <th
+                          scope="rowgroup"
+                          className="px-4 py-2 text-sm wrap-anywhere max-lg:block"
+                          colSpan={6}
+                        >
+                          {baris[0].barang_nama} · Stok sistem{" "}
+                          {angka.format(
+                            baris.reduce(
+                              (total, i) => total + Number(i.system_qty),
+                              0,
+                            ),
+                          )}{" "}
+                          m²
+                        </th>
+                      </tr>
+                    )}
+                    {baris.map((item) => (
+                      <BarisOpname
+                        key={item.id}
+                        item={item}
+                        perubahan={draf ? perubahan[item.id] : undefined}
+                        ubah={ubah}
+                        terkunci={!draf || sibuk || !!konfirmasi}
+                      />
+                    ))}
+                  </tbody>
+                ))}
+              </table>
+              {!kelompok.length && (
+                <p className="p-8 text-center">
+                  {semua.length
+                    ? "Tidak ada barang yang sesuai"
+                    : "Belum ada barang dalam sesi ini"}
+                </p>
+              )}
+            </div>
+            <div className="space-y-3 p-4">
+              {draf && (
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Kemajuan mencakup hitungan yang diisi atau tersimpan. Semua
+                  baris akan disimpan, termasuk nilai awal dari stok sistem.
+                </p>
+              )}
+              {draf && adaKesalahan && (
+                <p role="alert" className="text-rose-700 dark:text-rose-300">
+                  Periksa stok fisik semua baris. Isi angka nol atau lebih.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {sesi.status !== "POSTED" && (
+                  <button
+                    className="rounded-lg px-3 py-2 text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950"
+                    disabled={sibuk}
+                    onClick={() =>
+                      setKonfirmasi({ aksi: "Hapus Sesi", id: sesi.id })
+                    }
+                  >
+                    Hapus Sesi
+                  </button>
+                )}
+                {draf && (
+                  <>
+                    <button
+                      className="rounded-lg px-3 py-2 hover:bg-blue-50 dark:hover:bg-blue-950"
+                      disabled={sibuk}
+                      onClick={() =>
+                        setKonfirmasi({ aksi: "Batalkan Sesi", id: sesi.id })
+                      }
+                    >
+                      Batalkan Sesi
+                    </button>
+                    <div className="ml-auto flex flex-wrap gap-2 max-sm:w-full">
+                      <button
+                        disabled={sibuk || adaKesalahan}
+                        className={
+                          gayaKontrol +
+                          " font-semibold disabled:opacity-50 max-sm:w-full"
+                        }
+                        onClick={() => jalankan("Simpan Draf")}
+                      >
+                        Simpan Draf
+                      </button>
+                      <button
+                        disabled={sibuk || adaKesalahan}
+                        className={utama + " max-sm:w-full"}
+                        onClick={() =>
+                          setKonfirmasi({
+                            aksi: "Selesaikan Opname",
+                            id: sesi.id,
+                          })
+                        }
+                      >
+                        Selesaikan Opname
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        !error && (
+          <p className="p-6 text-center">
+            {isLoading
+              ? "Memuat sesi..."
+              : "Belum ada sesi opname. Pilih Sesi Baru untuk memulai."}
+          </p>
+        )
+      )}
+      {(pesan || sibuk) && (
+        <p
+          role="status"
+          className="rounded-xl bg-blue-100 p-3 text-blue-900 dark:bg-blue-950 dark:text-blue-100"
+        >
+          {sibuk ? "Memproses..." : pesan}
+        </p>
+      )}
+      {konfirmasi && sesi?.id === konfirmasi.id && (
+        <DialogKonfirmasi
+          show
+          title={konfirmasi.aksi}
+          type={konfirmasi.aksi === "Selesaikan Opname" ? "warning" : "danger"}
+          message={
+            konfirmasi.aksi === "Selesaikan Opname"
+              ? `Selesaikan ${sesi.nomor_opname}? Semua baris akan disimpan, termasuk nilai awal. Selisih akan mengubah stok sistem.`
+              : konfirmasi.aksi === "Hapus Sesi"
+                ? `Hapus permanen ${sesi.nomor_opname}? Tindakan ini tidak dapat dibatalkan.`
+                : `Batalkan ${sesi.nomor_opname}?`
+          }
+          onCancel={() => setKonfirmasi(null)}
+          onConfirm={() => {
+            setKonfirmasi(null);
+            void jalankan(konfirmasi.aksi);
+          }}
+        />
+      )}
     </div>
   );
 }
