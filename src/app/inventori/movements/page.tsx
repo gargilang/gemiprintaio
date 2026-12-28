@@ -6,21 +6,37 @@ import { useCachedData } from "@/lib/use-cached-data";
 import { sembunyikanPlaceholderBarang } from "@/lib/barang-placeholder";
 import { MovementLedgerIcon } from "@/components/icons/PageIcons";
 import { getMovementLedgerAction } from "./actions";
-import { formatQtyMutasi, formatSaldoMutasi } from "@/lib/format-dimensi";
+import { formatQtyMutasi } from "@/lib/format-dimensi";
+import { DocumentIcon, SearchIcon } from "@/components/icons/ContentIcons";
 import type { InventoryMovementType } from "@/lib/services/inventory-service";
 
-const movementTypes: Array<"" | InventoryMovementType> = [
-  "",
-  "OPENING_BALANCE",
-  "PURCHASE_RECEIPT",
-  "SALE_ISSUE",
-  "SALE_VOID",
-  "SALE_RETURN",
-  "PURCHASE_VOID",
-  "PURCHASE_RETURN",
-  "ADJUSTMENT",
-  "WASTE",
-];
+const jenis: Record<InventoryMovementType, string> = {
+  OPENING_BALANCE: "Saldo awal",
+  PURCHASE_RECEIPT: "Pembelian",
+  SALE_ISSUE: "Penjualan",
+  SALE_VOID: "Pembatalan penjualan",
+  SALE_RETURN: "Retur penjualan",
+  PURCHASE_VOID: "Pembatalan pembelian",
+  PURCHASE_RETURN: "Retur pembelian",
+  ADJUSTMENT: "Penyesuaian",
+  WASTE: "Barang rusak",
+  ROLL_CONVERSION_OUT: "Konversi rol keluar",
+  ROLL_CONVERSION_IN: "Konversi rol masuk",
+  PRODUCTION_ISSUE: "Pemakaian produksi",
+  PRODUCTION_WASTE: "Sisa produksi",
+};
+const isian =
+  "w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-cyan-400";
+const tanggal = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const angka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 6 });
+type Mutasi = Awaited<
+  ReturnType<typeof getMovementLedgerAction>
+>["movements"][number] & { running_balance?: number };
 
 const money = (value: number) =>
   new Intl.NumberFormat("id-ID", {
@@ -47,9 +63,7 @@ const initialFilters: Filters = {
   date_to: "",
 };
 
-const initialPayload = { movements: [] as any[], materials: [] as any[] };
-
-function sourceLink(row: any): string | null {
+function sourceLink(row: Mutasi): string | null {
   const id = row.source_id;
   if (!id) return null;
   switch ((row.source_type || "").toUpperCase()) {
@@ -71,6 +85,10 @@ function sourceLink(row: any): string | null {
   }
 }
 
+function satuanMutasi(row: Mutasi) {
+  return Number(row.butuh_dimensi_status) === 1 ? "m²" : row.satuan_dasar?.trim() || "";
+}
+
 export default function MovementLedgerPage() {
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [pendingFilters, setPendingFilters] = useState<Filters>(initialFilters);
@@ -80,7 +98,8 @@ export default function MovementLedgerPage() {
     data: rawData,
     isLoading,
     mutate,
-  } = useCachedData<any>(cacheKey, () =>
+    error,
+  } = useCachedData(cacheKey, () =>
     getMovementLedgerAction({
       ...filters,
       barang_id: filters.barang_id || undefined,
@@ -91,7 +110,23 @@ export default function MovementLedgerPage() {
       date_to: filters.date_to || undefined,
     }),
   );
-  const data = rawData ?? initialPayload;
+  const [cari, setCari] = useState("");
+  const [menaik, setMenaik] = useState(false);
+  const daftar = useMemo<Mutasi[]>(() => {
+    const kata = cari.trim().toLowerCase();
+    return (rawData?.movements ?? [])
+      .filter(
+        (m) => !kata || String(m.barang_nama).toLowerCase().includes(kata),
+      )
+      .sort(
+        (a, b) =>
+          (menaik ? 1 : -1) *
+          (String(a.tanggal).localeCompare(String(b.tanggal)) ||
+            String(a.dibuat_pada ?? "").localeCompare(
+              String(b.dibuat_pada ?? ""),
+            )),
+      );
+  }, [rawData?.movements, cari, menaik]);
   const loading = isLoading && !rawData;
   const reload = async () => {
     await mutate();
@@ -102,29 +137,30 @@ export default function MovementLedgerPage() {
   }
 
   function resetFilters() {
+    setCari("");
     setPendingFilters(initialFilters);
     setFilters(initialFilters);
   }
 
-  const totalDelta = useMemo(
-    () =>
-      data.movements.reduce(
-        (sum: number, row: any) => sum + Number(row.qty_delta || 0),
-        0,
-      ),
-    [data.movements],
-  );
+  const perubahanBersih = useMemo(() => {
+    const jumlah = new Map<string, number>();
+    for (const row of daftar) {
+      const satuan = satuanMutasi(row) || "tanpa satuan";
+      jumlah.set(satuan, (jumlah.get(satuan) ?? 0) + Number(row.qty_delta || 0));
+    }
+    return Array.from(jumlah, ([satuan, nilai]) => angka.format(nilai) + " " + satuan).join(" · ") || "—";
+  }, [daftar]);
   const totalValue = useMemo(
     () =>
-      data.movements.reduce(
-        (sum: number, row: any) => sum + Number(row.value_delta || 0),
+      daftar.reduce(
+        (sum: number, row: Mutasi) => sum + Number(row.value_delta || 0),
         0,
       ),
-    [data.movements],
+    [daftar],
   );
 
   function exportCsv() {
-    if (data.movements.length === 0) return;
+    if (daftar.length === 0) return;
     const header = [
       "tanggal",
       "barang",
@@ -145,7 +181,7 @@ export default function MovementLedgerPage() {
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const lines = [header.join(",")];
-    for (const row of data.movements as any[]) {
+    for (const row of daftar) {
       lines.push(
         [
           row.tanggal,
@@ -181,228 +217,296 @@ export default function MovementLedgerPage() {
 
   return (
     <div className="space-y-6">
-      {/* Kartu judul */}
-      <div className="bg-gradient-to-br from-slate-600 to-slate-800 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <MovementLedgerIcon size={28} className="text-white" />
-            <div>
-              <h2 className="text-2xl font-bold uppercase tracking-wide">
-                Riwayat Mutasi Stok
-              </h2>
-              <p className="text-white/90 text-base">
-                Ledger stok global dengan filter tanggal, barang, tipe mutasi,
-                dan referensi.
-              </p>
-            </div>
-          </div>
-          <button
-            className="rounded bg-emerald-500 hover:bg-emerald-600 px-3 py-1.5 text-white text-base transition-colors"
-            onClick={exportCsv}
-            disabled={data.movements.length === 0}
-          >
-            Ekspor CSV
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <MovementLedgerIcon
+              size={32}
+              className="shrink-0 text-[var(--cyan)] dark:text-[var(--cyan)]"
+            />
+            Riwayat Mutasi Stok
+          </h1>
+          <p className="mt-1 text-sm text-blue-50 dark:text-blue-50">
+            Telusuri barang masuk, barang keluar, dan saldo setiap transaksi.
+          </p>
         </div>
+        <button
+          className="flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2.5 font-semibold text-[var(--navy)] hover:bg-cyan-200 disabled:opacity-60 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+          onClick={exportCsv}
+          disabled={!daftar.length}
+        >
+          <DocumentIcon size={18} /> Ekspor CSV
+        </button>
       </div>
-      <div className="grid gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-sm md:grid-cols-6">
-        <input
-          className="rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-2"
-          type="date"
-          value={pendingFilters.date_from}
-          onChange={(e) =>
-            setPendingFilters((prev) => ({
-              ...prev,
-              date_from: e.target.value,
-            }))
-          }
-        />
-        <input
-          className="rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-2"
-          type="date"
-          value={pendingFilters.date_to}
-          onChange={(e) =>
-            setPendingFilters((prev) => ({ ...prev, date_to: e.target.value }))
-          }
-        />
-        <select
-          className="rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-2"
-          value={pendingFilters.barang_id}
-          onChange={(e) =>
-            setPendingFilters((prev) => ({
-              ...prev,
-              barang_id: e.target.value,
-            }))
-          }
-        >
-          <option value="">Semua barang</option>
-          {sembunyikanPlaceholderBarang(data.materials).map((material: any) => (
-            <option key={material.id} value={material.id}>
-              {material.nama}
-            </option>
-          ))}
-        </select>
-        <select
-          className="rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 p-2"
-          value={pendingFilters.movement_type}
-          onChange={(e) =>
-            setPendingFilters((prev) => ({
-              ...prev,
-              movement_type: e.target.value as "" | InventoryMovementType,
-            }))
-          }
-        >
-          {movementTypes.map((type) => (
-            <option key={type || "all"} value={type}>
-              {type || "Semua tipe"}
-            </option>
-          ))}
-        </select>
-        <input
-          className="rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 p-2"
-          placeholder="Source type"
-          value={pendingFilters.source_type}
-          onChange={(e) =>
-            setPendingFilters((prev) => ({
-              ...prev,
-              source_type: e.target.value,
-            }))
-          }
-        />
-        <div className="flex gap-2">
-          <button
-            className="flex-1 rounded-md bg-slate-900 dark:bg-slate-700 px-4 py-2.5 text-white hover:bg-slate-800 dark:hover:bg-slate-600 transition-colors"
-            onClick={applyFilters}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          applyFilters();
+        }}
+        className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:grid-cols-4"
+      >
+        <label className="min-w-0 space-y-1 max-sm:col-span-2">
+          Dari tanggal
+          <input
+            className={isian}
+            type="date"
+            max={pendingFilters.date_to}
+            value={pendingFilters.date_from}
+            onChange={(e) =>
+              setPendingFilters({
+                ...pendingFilters,
+                date_from: e.target.value,
+              })
+            }
+          />
+        </label>
+        <label className="min-w-0 space-y-1 max-sm:col-span-2">
+          Sampai tanggal
+          <input
+            className={isian}
+            type="date"
+            min={pendingFilters.date_from}
+            value={pendingFilters.date_to}
+            onChange={(e) =>
+              setPendingFilters({ ...pendingFilters, date_to: e.target.value })
+            }
+          />
+        </label>
+        <label className="min-w-0 space-y-1 max-sm:col-span-2">
+          Jenis mutasi
+          <select
+            className={isian}
+            value={pendingFilters.movement_type}
+            onChange={(e) =>
+              setPendingFilters({
+                ...pendingFilters,
+                movement_type: e.target.value as Filters["movement_type"],
+              })
+            }
           >
-            Filter
-          </button>
+            <option value="">Semua jenis mutasi</option>
+            {Object.entries(jenis).map(([kode, nama]) => (
+              <option key={kode} value={kode}>
+                {nama}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-0 space-y-1 max-sm:col-span-2">
+          Barang
+          <select
+            className={isian}
+            value={pendingFilters.barang_id}
+            onChange={(e) =>
+              setPendingFilters({
+                ...pendingFilters,
+                barang_id: e.target.value,
+              })
+            }
+          >
+            <option value="">Semua barang</option>
+            {sembunyikanPlaceholderBarang(rawData?.materials ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nama}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-0 space-y-1 max-lg:col-span-2">
+          Kode sumber
+          <input
+            className={isian}
+            placeholder="Contoh: SALE"
+            value={pendingFilters.source_type}
+            onChange={(e) =>
+              setPendingFilters({
+                ...pendingFilters,
+                source_type: e.target.value,
+              })
+            }
+          />
+        </label>
+        <label className="col-span-2 space-y-1">
+          Referensi
+          <input
+            className={isian}
+            placeholder="ID sumber atau catatan"
+            value={pendingFilters.reference}
+            onChange={(e) =>
+              setPendingFilters({
+                ...pendingFilters,
+                reference: e.target.value,
+              })
+            }
+          />
+        </label>
+        <div className="flex flex-wrap items-end gap-2 max-lg:col-span-2">
           <button
-            className="rounded-md border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            type="button"
+            className="grow rounded-lg border border-slate-300 p-2 font-semibold hover:bg-blue-50 dark:border-slate-600 dark:hover:bg-slate-800"
             onClick={resetFilters}
           >
-            Reset
+            Atur Ulang
           </button>
-        </div>
-        <input
-          className="rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 p-2 md:col-span-6"
-          placeholder="Cari reference, source id, catatan"
-          value={pendingFilters.reference}
-          onChange={(e) =>
-            setPendingFilters((prev) => ({
-              ...prev,
-              reference: e.target.value,
-            }))
-          }
-        />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-base shadow-sm">
-        <div>
-          <span className="text-slate-500 dark:text-slate-400">
-            Total baris
-          </span>{" "}
-          <span className="font-semibold text-slate-800 dark:text-slate-100">
-            {data.movements.length}
-          </span>
-          <span className="mx-3 text-slate-300 dark:text-slate-600">|</span>
-          <span className="text-slate-500 dark:text-slate-400">
-            Net qty
-          </span>{" "}
-          <span
-            className={`font-semibold ${totalDelta < 0 ? "text-rose-600 dark:text-rose-400" : totalDelta > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}
-          >
-            {totalDelta}
-          </span>
-          <span className="mx-3 text-slate-300 dark:text-slate-600">|</span>
-          <span className="text-slate-500 dark:text-slate-400">
-            Net nilai
-          </span>{" "}
-          <span className="font-semibold text-slate-800 dark:text-slate-100">
-            {money(totalValue)}
-          </span>
-        </div>
-        <div className="flex gap-2">
           <button
-            className="rounded border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-            onClick={() => reload()}
+            type="submit"
+            className="grow rounded-lg bg-blue-700 p-2 font-semibold text-white hover:bg-blue-800 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
-            Muat Ulang
+            Terapkan
           </button>
         </div>
+      </form>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--navy)] dark:text-slate-100">
+        <div className="relative max-sm:w-full">
+          <SearchIcon
+            size={18}
+            className="absolute left-3 top-2.5 text-slate-500 dark:text-slate-400"
+          />
+          <input
+            type="search"
+            className={`${isian} pl-10`}
+            aria-label="Cari barang"
+            placeholder="Cari barang..."
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
+          <span>
+            <strong>{daftar.length}</strong> mutasi
+          </span>
+          <span>
+            Perubahan bersih <strong>{perubahanBersih}</strong>
+          </span>
+          <span>
+            Nilai bersih <strong>{money(totalValue)}</strong>
+          </span>
+        </div>
+        <button
+          className="rounded-lg border border-blue-200 bg-white px-3 py-2 font-semibold hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:hover:bg-slate-800"
+          onClick={reload}
+        >
+          Muat Ulang
+        </button>
       </div>
-      <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
-        <table className="w-full text-base">
-          <thead className="bg-slate-50 dark:bg-slate-800 text-left text-slate-600 dark:text-slate-300">
-            <tr>
-              <th className="p-3">Tanggal</th>
-              <th className="p-3">Barang</th>
-              <th className="p-3 text-right">Qty / Delta</th>
-              <th className="p-3 text-right">Saldo</th>
-              <th className="p-3 text-right">Nilai</th>
-              <th className="p-3">Sumber</th>
+      {error && (
+        <p role="alert" className="text-rose-800 dark:text-rose-200">
+          Gagal memuat riwayat mutasi stok. Silakan pilih Muat Ulang.
+        </p>
+      )}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <table className="w-full table-fixed text-left text-sm max-lg:block">
+          <thead className="bg-[var(--navy)] text-white dark:bg-[var(--navy)] dark:text-blue-50 max-lg:block">
+            <tr className="max-lg:block">
+              <th
+                scope="col"
+                className="w-[13%] p-3 max-lg:block max-lg:w-full"
+                aria-sort={menaik ? "ascending" : "descending"}
+              >
+                <button onClick={() => setMenaik(!menaik)}>
+                  Tanggal <span aria-hidden>{menaik ? "↑" : "↓"}</span>
+                </button>
+              </th>
+              {[
+                "Barang",
+                "Jenis Mutasi",
+                "Referensi",
+                "Masuk",
+                "Keluar",
+                "Saldo",
+              ].map((judul, i) => (
+                <th
+                  key={judul}
+                  scope="col"
+                  className={`p-2 max-lg:sr-only ${i >= 3 ? "text-right" : ""}`}
+                  style={{
+                    width: ["18%", "14%", "19%", "10%", "10%", "16%"][i],
+                  }}
+                >
+                  {judul}
+                </th>
+              ))}
             </tr>
           </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td
-                  className="p-4 text-slate-500 dark:text-slate-400"
-                  colSpan={6}
-                >
-                  Memuat...
+          <tbody className="text-slate-800 dark:text-slate-100 max-lg:block">
+            {!daftar.length && !error && (
+              <tr className="max-lg:block">
+                <td colSpan={7} className="p-8 text-center max-lg:block">
+                  {loading
+                    ? "Memuat mutasi..."
+                    : "Tidak ada mutasi yang cocok."}
                 </td>
               </tr>
-            ) : data.movements.length === 0 ? (
-              <tr>
-                <td
-                  className="p-4 text-slate-500 dark:text-slate-400"
-                  colSpan={6}
-                >
-                  Tidak ada mutasi yang cocok.
-                </td>
-              </tr>
-            ) : (
-              (data.movements as any[]).map((row) => {
-                const link = sourceLink(row);
-                return (
-                  <tr
-                    key={row.id}
-                    className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200"
-                  >
-                    <td className="p-3">{row.tanggal}</td>
-                    <td className="p-3">{row.barang_nama}</td>
-                    <td
-                      className={`p-3 text-right tabular-nums ${Number(row.qty_delta || 0) < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}
-                    >
-                      {formatQtyMutasi(row)}
-                    </td>
-                    <td className="p-3 text-right tabular-nums">
-                      {formatSaldoMutasi(
-                        Number(row.running_balance ?? row.qty_after ?? 0),
-                        Number(row.butuh_dimensi_status) === 1,
-                      )}
-                    </td>
-                    <td className="p-3 text-right">{money(row.value_delta)}</td>
-                    <td className="p-3 text-sm">
-                      <div className="font-medium">
-                        {link ? (
-                          <Link
-                            className="text-cyan-600 dark:text-cyan-400 underline-offset-2 hover:underline"
-                            href={link}
-                          >
-                            {row.source_type || "-"}
-                          </Link>
-                        ) : (
-                          row.source_type || "-"
-                        )}
-                      </div>
-                      <div className="text-slate-500 dark:text-slate-400">
-                        {row.source_id}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
             )}
+            {daftar.map((row) => {
+              const link = sourceLink(row);
+              const hari = new Date(String(row.tanggal).slice(0, 10));
+              const satuan = satuanMutasi(row);
+              const delta = Number(row.qty_delta);
+              const saldo = Number(row.running_balance ?? row.qty_after ?? 0);
+              return (
+                <tr
+                  key={row.id}
+                  className="border-t border-slate-200 wrap-anywhere hover:bg-blue-50 dark:border-slate-700 dark:hover:bg-blue-950 max-lg:grid max-lg:grid-cols-3 max-lg:items-center max-lg:gap-y-3 max-lg:p-4 max-lg:[&>td]:p-0"
+                >
+                  <td className="p-3 font-medium max-lg:col-span-3">
+                    {isNaN(hari.getTime()) ? row.tanggal : tanggal.format(hari)}
+                  </td>
+                  <td className="p-2 max-lg:col-span-2">
+                    <div className="text-base font-bold">{row.barang_nama}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      {satuan}
+                    </div>
+                    {Boolean(row.roll_width_m && row.linear_delta_m) && (
+                      <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                        {formatQtyMutasi(row)}
+                      </div>
+                    )}
+                  </td>
+                  <td className="p-2 max-lg:text-right">
+                    <span
+                      className={`inline-block rounded-md px-2 py-1 text-xs font-semibold ${row.movement_type === "ADJUSTMENT" ? "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100" : delta < 0 ? "bg-rose-100 text-rose-900 dark:bg-rose-900 dark:text-rose-100" : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"}`}
+                    >
+                      {jenis[row.movement_type] ?? row.movement_type}
+                    </span>
+                  </td>
+                  <td className="p-2 max-lg:col-span-3">
+                    {link ? (
+                      <Link
+                        prefetch={false}
+                        className="font-semibold text-blue-700 hover:underline dark:text-[var(--cyan)]"
+                        href={link}
+                      >
+                        {row.source_id}
+                      </Link>
+                    ) : (
+                      row.source_id || "—"
+                    )}
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      {row.source_type}
+                      {row.catatan && ` · ${row.catatan}`}
+                    </div>
+                  </td>
+                  <td className="p-2 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 max-lg:text-left">
+                    <span className="block text-xs lg:hidden">Masuk</span>
+                    {delta > 0 ? "+" + angka.format(delta) : "—"}
+                  </td>
+                  <td className="p-2 text-right font-semibold tabular-nums text-rose-700 dark:text-rose-300 max-lg:text-center">
+                    <span className="block text-xs lg:hidden">Keluar</span>
+                    {delta < 0 ? angka.format(delta) : "—"}
+                  </td>
+                  <td className="p-2 text-right tabular-nums">
+                    <span className="block text-xs lg:hidden">Saldo</span>
+                    <strong>
+                      {angka.format(saldo)} {satuan}
+                    </strong>
+                    <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      Nilai mutasi {money(row.value_delta)}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
