@@ -25,6 +25,7 @@ import type {
   SuratJalanStatus,
 } from "@/lib/services/surat-jalan-service";
 import { fetchSessionUser } from "@/lib/client-session";
+import JudulDaftar from "@/components/JudulDaftar";
 import { PurchaseOrderIcon } from "@/components/icons/PageIcons";
 
 export default function SuratJalanPage() {
@@ -86,7 +87,7 @@ export default function SuratJalanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromSaleId]);
 
-  const { data, isLoading, mutate } = useCachedData<SuratJalan[]>(
+  const { data, isLoading, error: galatMuat, mutate } = useCachedData<SuratJalan[]>(
     "surat-jalan-list",
     async () => listSuratJalanAction(200),
   );
@@ -208,46 +209,28 @@ export default function SuratJalanPage() {
   return (
     <>
       <div className="space-y-6">
-        {/* Title Card */}
-        <div className="bg-gradient-to-br from-[#0a1b3d] to-[#00afef] rounded-2xl shadow-lg p-6 mb-2 text-white">
-          <div className="flex items-center gap-3">
-            <PurchaseOrderIcon size={28} className="text-white" />
-            <div>
-              <h2 className="text-2xl font-bold uppercase tracking-wide">
-                Surat Jalan
-              </h2>
-              <p className="text-white/90 text-base">
-                Dokumen pengantar barang dari toko ke pelanggan
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
-            <button
-              onClick={() => {
-                setEditTarget(null);
-                setShowModal(true);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white rounded-lg font-semibold hover:from-[#0099dd] hover:to-[#1955ee] transition-all shadow-md hover:shadow-lg"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              Buat Surat Jalan
+        <JudulDaftar
+          ikon={PurchaseOrderIcon}
+          judul="Surat Jalan"
+          keterangan="Dokumen pengantar barang dari toko ke pelanggan"
+          aksi="Buat Surat Jalan"
+          onClick={() => {
+            setEditTarget(null);
+            setShowModal(true);
+          }}
+        />
+        {galatMuat && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200"
+          >
+            Gagal memuat data surat jalan.{" "}
+            <button type="button" onClick={() => void mutate()} className="font-semibold underline">
+              Coba Lagi
             </button>
           </div>
-
+        )}
+        {(!galatMuat || list.length > 0) && (
           <SuratJalanTable
             data={list}
             loading={isLoading && list.length === 0}
@@ -260,7 +243,7 @@ export default function SuratJalanPage() {
             onDelete={handleDelete}
             onAdvanceStatus={handleAdvanceStatus}
           />
-        </div>
+        )}
       </div>
 
       <SuratJalanModal
