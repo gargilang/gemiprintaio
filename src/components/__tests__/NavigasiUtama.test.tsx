@@ -110,3 +110,25 @@ it("tetap dapat membuka menu jika peramban memblokir penyimpanan", async () => {
     simpan.mockRestore();
   }
 });
+
+it("menampilkan nama akun tanpa peran pengguna", async () => {
+  await tampilkan();
+  expect(screen.getByText("Sari")).toBeVisible();
+  expect(screen.queryByText(/^(· )?admin$/i)).toBeNull();
+  expect(screen.queryByTitle(/· admin/i)).toBeNull();
+});
+
+it("meletakkan akun sebelum menu dan mengakhiri garis di halaman yang aktif", async () => {
+  mockRute = "/penawaran";
+  const menu = await tampilkan();
+  expect(
+    screen.getByText("Sari").compareDocumentPosition(menu) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const baris = (name: string) =>
+    within(menu).getByRole("link", { name }).parentElement;
+  expect(
+    baris("Penawaran")?.querySelector(".rounded-bl-lg"),
+  ).toBeInTheDocument();
+  expect(baris("Piutang")?.querySelector(".rounded-bl-lg")).toBeNull();
+});

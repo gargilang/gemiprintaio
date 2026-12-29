@@ -4,7 +4,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 
 ## Mulai di sini untuk Gemini
 
-**Beranda dan sidebar sudah diperbarui terpisah** dalam komit lokal `6584cb6`. Pertahankan saat melanjutkan halaman lain. Ikon monokrom, sorotan lonjong dan garis lengkung di ujung grup mengikuti gambar pemilik. Navigasi tetap menampilkan ikon anak. Warna kategori pada konfigurasi menu tidak dipakai untuk navigasi utama.
+**Beranda dan sidebar sudah diperbarui terpisah** dalam komit lokal `6584cb6`. Pertahankan saat melanjutkan halaman lain. Ikon monokrom, sorotan lonjong dan garis lengkung menuju halaman aktif mengikuti gambar pemilik. Navigasi tetap menampilkan ikon anak. Warna kategori pada konfigurasi menu tidak dipakai untuk navigasi utama.
 
 **Prioritas berikutnya adalah Kelompok D** (`Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), perbaikan lanjutan masukan pemilik (`2774bbf`), serta Kelompok C (`2ae3c84`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
 
@@ -155,3 +155,7 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 - Beranda memuat pintasan sesuai peran, ringkasan hari ini, tren 7/14/30 hari, komposisi dan daftar SPK aktif, lima faktur terbaru, saran stok dan peringkat produk. Kasir tidak melihat saldo. Operator langsung melihat produksi. Pembuatan draf pembelian hanya untuk admin dan manajer sesuai penjaga akses yang sudah ada.
 - POS memasok paling banyak 100 penjualan terbaru. Saat batas tercapai, ringkasan memberi keterangan dan grafik mengecualikan tanggal yang mungkin terpotong. Persentase disembunyikan jika pembanding tidak lengkap. Batas ini juga memengaruhi piutang. Hitungan produksi berasal dari seluruh daftar SPK aktif yang diterima.
 - Chromium dengan data tiruan pada 1320, 1024, 768, 390 dan 320 piksel dalam tema gelap dan terang. Uji menu, perubahan periode dan perluasan daftar SPK. Pemeriksaan tipe, build terisolasi bersama perubahan lokal, serta 22 tes terkait lulus. ESLint tanpa kesalahan dengan dua peringatan lama pada efek React MainShell. Penanda demo yang belum dikomit tetap terpisah. Tidak menguji mutasi produksi.
+
+### Penyesuaian navigasi dan keterbacaan Beranda
+
+Identitas akun berada di bawah logo sebelum Beranda, tanpa label peran. Tombol tema dan keluar tetap di bawah. Gunakan ikon panel untuk menciutkan dan memperluas menu desktop. [Garis grup aktif](docs/acuan-ui/navigasi-aktif.png) berakhir di tengah baris halaman terpilih. Grup lain yang dibuka tetap memakai garis netral hingga baris terakhir. Pertahankan teks Beranda yang diperbesar, termasuk label grafik dan rincian transaksi. Chromium memeriksa posisi ujung garis pada Penawaran, mode ciut serta dua tema pada lima lebar layar. Pemeriksaan tipe, build dan 24 tes terkait lulus.

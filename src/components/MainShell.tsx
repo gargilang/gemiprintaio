@@ -12,7 +12,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { useFocusTrap } from "./useFocusTrap";
-import { IkonMenu, IkonPanahGrup, IkonTema } from "./icons/IkonNavigasi";
+import { IkonMenu, IkonPanel, IkonPanahGrup, IkonTema } from "./icons/IkonNavigasi";
 import { TutupIcon } from "./icons/ContentIcons";
 import { LogoutIcon } from "./icons/PageIcons";
 import {
@@ -316,9 +316,27 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
               aria-expanded={!sidebarCollapsed}
               className={`grid size-10 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10 ${sidebarCollapsed ? "" : "ml-auto"}`}
             >
-              {menuPonsel ? <TutupIcon size={22} /> : <IkonMenu />}
+              {menuPonsel ? <TutupIcon size={22} /> : <IkonPanel />}
             </button>
           </div>
+            <div className={`flex shrink-0 items-center gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 ${sidebarCollapsed ? "justify-center" : "px-2"}`}>
+              <div
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 font-bold text-blue-800 dark:bg-cyan-400/10 dark:text-cyan-300"
+                title={user.nama_lengkap ? `${user.nama_lengkap} · @${user.nama_pengguna}` : user.nama_pengguna}
+              >
+                {(user.nama_lengkap || user.nama_pengguna).trim().split(/\s+/).slice(0,2).map(kata=>kata.charAt(0)).join("").toUpperCase() || "U"}
+              </div>
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="line-clamp-2 break-words text-base font-bold leading-tight text-slate-900 dark:text-slate-100" title={user.nama_lengkap || user.nama_pengguna}>
+                    {user.nama_lengkap || user.nama_pengguna}
+                  </div>
+                  {user.nama_lengkap && user.nama_lengkap !== user.nama_pengguna && (
+                    <div className="truncate text-sm text-slate-600 dark:text-slate-400">@{user.nama_pengguna}</div>
+                  )}
+                </div>
+              )}
+            </div>
           <nav
             aria-label="Menu aplikasi"
             ref={navRef}
@@ -347,9 +365,11 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
                   );
                   if (!terlihat.length) return null;
                   const terbuka = expandedGroups[entry.id] ?? false;
-                  const aktif = terlihat.some((item) =>
+                  const indeksAktif = terlihat.findIndex((item) =>
                     isRouteActive(item.href),
                   );
+                  const aktif = indeksAktif >= 0;
+                  const ujung = aktif ? indeksAktif : terlihat.length - 1;
                   return (
                     <div key={entry.id}>
                       <button
@@ -372,12 +392,18 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
                         />
                       </button>
                       {terbuka && (
-                        <div className="relative flex flex-col gap-0.5 pl-5">
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-0 bottom-5 left-3 w-2 rounded-bl-lg border-b border-l border-slate-300 dark:border-slate-600"
-                          />
-                          {terlihat.map(tautan)}
+                        <div className="flex flex-col gap-0.5">
+                          {terlihat.map((item, indeks) => (
+                            <div key={item.href} className="relative pl-5">
+                              {indeks <= ujung && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute left-3 w-2 border-l ${indeks === 0 ? "top-0" : "-top-0.5"} ${indeks === ujung ? "bottom-1/2 rounded-bl-lg border-b" : "bottom-0"} ${aktif ? "border-blue-500 dark:border-cyan-400" : "border-slate-300 dark:border-slate-600"}`}
+                                />
+                              )}
+                              {tautan(item)}
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -385,46 +411,29 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
                 })}
           </nav>
 
-          <div
-            className={`flex shrink-0 items-center gap-1 border-t border-slate-200 pt-3 dark:border-slate-800 ${sidebarCollapsed ? "flex-col" : "px-1"}`}
-          >
-            <div
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-100"
-              title={`${user.nama_lengkap || user.nama_pengguna} · @${user.nama_pengguna} · ${user.role}`}
-            >
-              {user.nama_lengkap?.charAt(0) ||
-                user.nama_pengguna?.charAt(0) ||
-                "U"}
+          <div className={`shrink-0 border-t border-slate-200 pt-3 dark:border-slate-800 ${sidebarCollapsed ? "" : "px-1"}`}>
+            <div className={`flex items-center gap-1 text-sm font-semibold ${sidebarCollapsed ? "flex-col" : ""}`}>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={labelTema}
+                aria-label={labelTema}
+                className="flex min-h-10 min-w-10 flex-1 items-center justify-center gap-2 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <IkonTema terang={effective === "dark"} />
+                {!sidebarCollapsed && labelTema}
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Keluar"
+                aria-label="Keluar"
+                className="flex min-h-10 min-w-10 flex-1 items-center justify-center gap-2 rounded-xl text-slate-700 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-950 dark:hover:text-rose-300"
+              >
+                <LogoutIcon size={20} />
+                {!sidebarCollapsed && "Keluar"}
+              </button>
             </div>
-            {!sidebarCollapsed && (
-              <div className="ml-1 min-w-0 flex-1">
-                <div className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {user.nama_lengkap || user.nama_pengguna}
-                </div>
-                <div className="flex gap-1 text-xs text-slate-600 dark:text-slate-400">
-                  <span className="truncate">@{user.nama_pengguna}</span>
-                  <span className="shrink-0">· {user.role}</span>
-                </div>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={labelTema}
-              aria-label={labelTema}
-              className="grid size-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
-            >
-              <IkonTema terang={effective === "dark"} />
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Keluar"
-              aria-label="Keluar"
-              className="grid size-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-950 dark:hover:text-rose-300"
-            >
-              <LogoutIcon size={20} />
-            </button>
           </div>
         </div>
       </aside>

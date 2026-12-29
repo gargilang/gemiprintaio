@@ -49,17 +49,17 @@ function Judul({ user, tanggal }: { user: SessionUser; tanggal?: string }) {
           className="shrink-0 text-[var(--cyan)] dark:text-[var(--cyan)]"
         />
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-bold tracking-tight @3xl:text-2xl">
+          <h2 className="break-words text-xl font-bold leading-tight tracking-tight @3xl:text-2xl">
             Selamat datang, {user.nama_lengkap || user.nama_pengguna}
           </h2>
-          <p className="truncate text-sm text-blue-100 dark:text-blue-100">
+          <p className="truncate text-base text-blue-100 dark:text-blue-100">
             {tanggal || "Ringkasan hari ini"}
           </p>
         </div>
       </div>
       <nav
         aria-label="Pintasan"
-        className="flex flex-wrap items-center gap-1.5 @max-2xl:w-full"
+        className="flex flex-wrap items-center gap-1.5 @max-4xl:w-full @max-md:grid @max-md:grid-cols-2"
       >
         {pintasan
           .filter((p) => canAccessPath(user.role, p.href))
@@ -67,18 +67,18 @@ function Judul({ user, tanggal }: { user: SessionUser; tanggal?: string }) {
             <Link
               key={href}
               href={href}
-              className="flex min-h-10 grow items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2 text-xs font-semibold hover:bg-white/20 dark:bg-white/10 dark:hover:bg-white/20 @2xl:px-3 @2xl:text-sm"
+              className="flex min-h-10 grow items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2 text-sm font-semibold hover:bg-white/20 dark:bg-white/10 dark:hover:bg-white/20 @2xl:px-3 @2xl:text-base"
             >
-              <Ikon size={16} className="@max-md:hidden" />
+              <Ikon size={16} className="@max-sm:hidden" />
               {nama}
             </Link>
           ))}
         {canAccessPath(user.role, tujuan) && (
           <Link
             href={tujuan}
-            className="flex min-h-10 grow items-center justify-center gap-2 rounded-xl bg-[var(--cyan)] px-4 text-sm font-bold text-[var(--navy)] hover:bg-cyan-200 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 @max-sm:w-full"
+            className="flex min-h-10 grow items-center justify-center gap-2 rounded-xl bg-[var(--cyan)] px-4 text-base font-bold text-[var(--navy)] hover:bg-cyan-200 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 @max-md:w-full @max-sm:px-1 @max-sm:text-sm"
           >
-            <Ikon size={19} />
+            <Ikon size={19} className="@max-sm:hidden" />
             {operator ? "Buka SPK" : "Buka Kasir"}
           </Link>
         )}

@@ -62,3 +62,19 @@ export const IkonTema = ({
     />
   </svg>
 );
+
+export const IkonPanel = ({ className = "", size = 20 }: IconProps) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    aria-hidden="true"
+  >
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2" strokeLinejoin="round" />
+    <line x1="9.75" y1="5.25" x2="9.75" y2="18.75" strokeLinecap="round" />
+  </svg>
+);

@@ -21,9 +21,9 @@ import type { DashboardStats, DailySalesTrend } from "./actions";
 
 const kartu =
   "min-w-0 rounded-2xl border border-blue-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900";
-const kecil = "text-xs text-slate-500 dark:text-slate-400";
+const kecil = "text-sm text-slate-600 dark:text-slate-300";
 const tautan =
-  "text-sm font-semibold text-blue-700 hover:underline dark:text-cyan-300";
+  "text-base font-semibold text-blue-700 hover:underline dark:text-cyan-300";
 const formatAngka = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
@@ -112,19 +112,19 @@ export function Ringkasan({
         {daftar.map(({ judul, isi, Ikon, info, href }) => {
           const kelas =
             kartu +
-            " flex flex-col gap-1 p-3 @2xl:p-4 " +
+            " flex flex-col gap-1 p-3 @max-[20rem]:px-2 @2xl:p-4 " +
             (!saldo && judul === "Piutang Aktif"
               ? "col-span-2 @2xl:col-span-1"
               : "");
           const konten = (
             <>
-              <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 @xl:text-sm">
+              <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300 @xl:text-base">
                 <span className="rounded-lg bg-blue-50 p-1.5 text-blue-700 dark:bg-cyan-400/10 dark:text-cyan-300 @max-sm:hidden">
                   <Ikon size={18} />
                 </span>
                 {judul}
               </div>
-              <p className="break-words text-[clamp(1rem,2.35cqw,1.625rem)] font-bold leading-tight tracking-tight tabular-nums">
+              <p className="break-words text-[clamp(1.125rem,2.65cqw,1.875rem)] @max-[20rem]:text-base font-bold leading-tight tracking-tight tabular-nums">
                 {isi}
               </p>
               <div className={kecil + " mt-auto"}>{info}</div>
@@ -148,7 +148,7 @@ export function Ringkasan({
         })}
       </div>
       {data.penjualanTerbatas && (
-        <p className="mt-2 px-1 text-xs font-medium text-slate-800 dark:text-slate-300">
+        <p className="mt-2 px-1 text-sm font-medium text-slate-800 dark:text-slate-300">
           Ringkasan memakai 100 penjualan terbaru. Grafik hanya mencakup tanggal
           yang tersedia secara utuh.
         </p>
@@ -167,7 +167,7 @@ export function TrenPenjualan({ tren }: { tren: DailySalesTrend[] }) {
   return (
     <section className={kartu + " flex flex-col p-4 @2xl:p-5"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">Tren Penjualan</h2>
+        <h2 className="text-xl font-bold">Tren Penjualan</h2>
         <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
           {([7, 14, 30] as const).map((d) => (
             <button
@@ -175,7 +175,7 @@ export function TrenPenjualan({ tren }: { tren: DailySalesTrend[] }) {
               onClick={() => pilih(d)}
               aria-pressed={hari === d}
               className={
-                "rounded-lg px-3 py-2 text-xs font-bold " +
+                "rounded-lg px-3 py-2 text-sm font-bold " +
                 (hari === d
                   ? "bg-blue-600 text-white shadow-sm dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
                   : "text-slate-600 hover:bg-blue-100 dark:text-slate-300 dark:hover:bg-slate-700")
@@ -192,7 +192,7 @@ export function TrenPenjualan({ tren }: { tren: DailySalesTrend[] }) {
       >
         {periode.length > 0 && (
           <>
-            <strong className="text-2xl tracking-tight">{rupiah(total)}</strong>
+            <strong className="text-2xl @xl:text-3xl tracking-tight">{rupiah(total)}</strong>
             <span className={kecil}>
               {jumlah} transaksi{terbatas && " · sejak " + periode[0].date}
             </span>
@@ -235,7 +235,7 @@ export function TrenPenjualan({ tren }: { tren: DailySalesTrend[] }) {
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11, fill: "var(--label-grafik)" }}
+                  tick={{ fontSize: 13, fill: "var(--label-grafik)" }}
                   axisLine={false}
                   tickLine={false}
                   interval="preserveStartEnd"
@@ -243,9 +243,9 @@ export function TrenPenjualan({ tren }: { tren: DailySalesTrend[] }) {
                   tickMargin={9}
                 />
                 <YAxis
-                  width={47}
+                  width={53}
                   tickFormatter={(n) => singkat.format(n)}
-                  tick={{ fontSize: 11, fill: "var(--label-grafik)" }}
+                  tick={{ fontSize: 13, fill: "var(--label-grafik)" }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -256,7 +256,7 @@ export function TrenPenjualan({ tren }: { tren: DailySalesTrend[] }) {
                     return active && titik ? (
                       <div
                         className={
-                          kartu + " p-3 text-sm text-slate-900 dark:text-white"
+                          kartu + " p-3 text-base text-slate-900 dark:text-white"
                         }
                       >
                         <div className={kecil}>
@@ -314,7 +314,7 @@ function Status({ kode }: { kode: string }) {
   return (
     <span
       className={
-        "inline-block rounded-full px-2.5 py-1 text-xs font-semibold " +
+        "inline-block rounded-full px-2.5 py-1 text-sm font-semibold " +
         (gayaStatus[kode] ??
           "bg-amber-50 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300")
       }
@@ -330,22 +330,22 @@ export function Produksi({ data }: { data: DashboardStats }) {
   return (
     <section className={kartu + " p-4 @2xl:p-5"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">Produksi Aktif</h2>
+        <h2 className="text-xl font-bold">Produksi Aktif</h2>
         <Link href="/produksi/spk" className={tautan}>
           Lihat SPK
         </Link>
       </div>
       {aktif === 0 ? (
-        <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+        <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-base text-slate-600 dark:text-slate-300">
           <PrinterIcon size={32} />
           Tidak ada SPK aktif.
         </div>
       ) : (
         <>
           <div className="my-3 flex items-center justify-between gap-2">
-            <b className="text-2xl">{aktif} SPK</b>
+            <b className="text-2xl @xl:text-3xl">{aktif} SPK</b>
             {kilat > 0 && (
-              <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-400/15 dark:text-rose-300">
+              <span className="rounded-full bg-rose-50 px-2.5 py-1 text-sm font-bold text-rose-700 dark:bg-rose-400/15 dark:text-rose-300">
                 {kilat} kilat
               </span>
             )}
@@ -356,7 +356,7 @@ export function Produksi({ data }: { data: DashboardStats }) {
               style={{ width: (100 * diproses) / aktif + "%" }}
             />
           </div>
-          <div className="my-3 flex flex-wrap justify-between gap-2 text-xs font-semibold">
+          <div className="my-3 flex flex-wrap justify-between gap-2 text-sm font-semibold">
             <span className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-blue-600 dark:bg-cyan-400" />
               Diproses {diproses}
@@ -373,7 +373,7 @@ export function Produksi({ data }: { data: DashboardStats }) {
                 className="flex items-center justify-between gap-2 border-t border-slate-100 py-2 dark:border-slate-800"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold">
+                  <div className="truncate text-base font-semibold">
                     {o.nomorSpk}
                   </div>
                   <p className={kecil + " truncate"} title={o.pelangganNama}>
@@ -406,7 +406,7 @@ export function PenjualanHariIni({ data }: { data: DashboardStats }) {
   return (
     <section className={kartu + " @container"}>
       <div className="flex flex-wrap items-center justify-between gap-2 p-4 @2xl:px-5">
-        <h2 className="text-lg font-bold">Penjualan Hari Ini</h2>
+        <h2 className="text-xl font-bold">Penjualan Hari Ini</h2>
         <Link href="/pos?invoice" className={tautan}>
           Riwayat Penjualan
         </Link>
@@ -419,7 +419,7 @@ export function PenjualanHariIni({ data }: { data: DashboardStats }) {
         <>
           <div
             aria-hidden
-            className="hidden grid-cols-[1.3fr_1fr_0.5fr_1fr_1fr] gap-4 bg-slate-50 px-5 py-2.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300 @2xl:grid"
+            className="hidden grid-cols-[1.3fr_1fr_0.5fr_1fr_1fr] gap-4 bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300 @2xl:grid"
           >
             <span>Nomor faktur</span>
             <span>Pelanggan</span>
@@ -431,9 +431,9 @@ export function PenjualanHariIni({ data }: { data: DashboardStats }) {
             {data.recentSales.map((s) => (
               <li
                 key={s.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-3 text-sm dark:border-slate-800 @2xl:grid-cols-[1.3fr_1fr_0.5fr_1fr_1fr] @2xl:gap-4 @2xl:px-5"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-3 text-base dark:border-slate-800 @2xl:grid-cols-[1.3fr_1fr_0.5fr_1fr_1fr] @2xl:gap-4 @2xl:px-5"
               >
-                <span className="break-words font-semibold @max-2xl:text-xs">
+                <span className="break-words font-semibold @max-2xl:text-sm">
                   {s.nomorFaktur}
                 </span>
                 <span className="break-words @max-2xl:col-start-1">

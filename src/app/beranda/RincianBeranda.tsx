@@ -28,10 +28,10 @@ const panel =
 const kepala =
   "flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5";
 const judul =
-  "flex items-center gap-2 text-base font-bold text-[var(--navy)] dark:text-slate-100";
-const redup = "text-xs text-slate-600 dark:text-slate-400";
+  "flex items-center gap-2 text-xl font-bold text-[var(--navy)] dark:text-slate-100";
+const redup = "text-sm text-slate-600 dark:text-slate-300";
 const tautan =
-  "text-sm font-semibold text-blue-700 hover:underline dark:text-cyan-300";
+  "text-base font-semibold text-blue-700 hover:underline dark:text-cyan-300";
 
 export function SaranStok({
   reorderData,
@@ -88,7 +88,7 @@ export function SaranStok({
             type="button"
             onClick={() => void buatDraf()}
             disabled={membuat !== null}
-            className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 dark:bg-cyan-300 dark:text-slate-950 dark:hover:bg-cyan-200"
+            className="rounded-lg bg-blue-700 px-3 py-2 text-base font-semibold text-white hover:bg-blue-800 disabled:opacity-60 dark:bg-cyan-300 dark:text-slate-950 dark:hover:bg-cyan-200"
           >
             {membuat === "semua"
               ? "Membuat…"
@@ -103,7 +103,7 @@ export function SaranStok({
       {galat && (
         <p
           role="alert"
-          className="mx-4 mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+          className="mx-4 mb-3 rounded-lg bg-rose-50 px-3 py-2 text-base text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {galat}
         </p>
@@ -118,7 +118,7 @@ export function SaranStok({
         </p>
       ) : (
         <>
-          <p className="border-y border-blue-100 bg-blue-50/70 px-4 py-2 text-xs font-medium text-blue-900 dark:border-slate-700 dark:bg-slate-800 dark:text-cyan-200 sm:px-5">
+          <p className="border-y border-blue-100 bg-blue-50/70 px-4 py-2 text-sm font-medium text-blue-900 dark:border-slate-700 dark:bg-slate-800 dark:text-cyan-200 sm:px-5">
             {reorderData.total_items} barang di bawah stok minimum
           </p>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -156,7 +156,7 @@ function GrupStok({
           type="button"
           aria-expanded={terbuka}
           onClick={() => setTerbuka(!terbuka)}
-          className="flex min-w-0 flex-1 basis-36 items-center gap-3 text-left text-sm font-semibold hover:text-blue-700 dark:hover:text-cyan-300"
+          className="flex min-w-0 flex-1 basis-36 items-center gap-3 text-left text-base font-semibold hover:text-blue-700 dark:hover:text-cyan-300"
         >
           <IkonPanahGrup
             size={16}
@@ -183,7 +183,7 @@ function GrupStok({
               aria-label={`Buat Draf ${nama}`}
               onClick={() => void buatDraf(id)}
               disabled={membuat !== null}
-              className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60 dark:bg-blue-950 dark:text-cyan-300 dark:hover:bg-blue-900"
+              className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60 dark:bg-blue-950 dark:text-cyan-300 dark:hover:bg-blue-900"
             >
               {membuat === id ? "Membuat…" : "Buat Draf"}
             </button>
@@ -195,7 +195,7 @@ function GrupStok({
           {grup.items.map((b) => (
             <li
               key={b.barang_id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm [overflow-wrap:anywhere]"
+              className="flex flex-wrap items-center justify-between gap-2 py-3 text-base [overflow-wrap:anywhere]"
             >
               <div className="min-w-0 flex-1 basis-48">
                 <p className="font-semibold">{b.barang_nama}</p>
@@ -261,7 +261,7 @@ export function ProdukTerlaris({
               key={v}
               aria-pressed={periodeTerlaku === v}
               onClick={() => setPeriodeTerlaku(v)}
-              className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors ${periodeTerlaku === v ? "bg-blue-700 text-white dark:bg-cyan-300 dark:text-slate-950" : "text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-cyan-300"}`}
+              className={`rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${periodeTerlaku === v ? "bg-blue-700 text-white dark:bg-cyan-300 dark:text-slate-950" : "text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-cyan-300"}`}
             >
               {v === "semua" ? "Semua" : `${v} hari`}
             </button>
@@ -291,7 +291,7 @@ function Peringkat({
 }) {
   return (
     <div className="min-w-0 pb-2">
-      <h3 className="border-y border-blue-100 bg-blue-50/70 px-4 py-2 text-sm font-semibold text-blue-900 dark:border-slate-700 dark:bg-slate-800 dark:text-cyan-200 sm:px-5">
+      <h3 className="border-y border-blue-100 bg-blue-50/70 px-4 py-2 text-base font-semibold text-blue-900 dark:border-slate-700 dark:bg-slate-800 dark:text-cyan-200 sm:px-5">
         {nama}
       </h3>
       {!daftar.length ? (
@@ -303,9 +303,9 @@ function Peringkat({
           {daftar.map((p, i) => (
             <li
               key={`${i}-${p.nama}`}
-              className="flex gap-3 py-3 text-sm tabular-nums"
+              className="flex gap-3 py-3 text-base tabular-nums"
             >
-              <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-950 dark:text-cyan-300">
+              <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-950 dark:text-cyan-300">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
