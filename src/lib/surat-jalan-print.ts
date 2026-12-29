@@ -13,6 +13,8 @@
  */
 
 import { formatJakartaDate } from "@/lib/format-id";
+import { preparePrintHtml } from "@/lib/print-embed-client";
+import { openPrintDocument } from "@/lib/print-fonts";
 
 export interface SuratJalanItem {
   nama_barang: string;
@@ -129,16 +131,20 @@ export function generateSuratJalanHTML(data: SuratJalanData): string {
     @font-face {
       font-family: 'Bauhaus 93';
       src: url('/assets/fonts/BAUHS93.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
     }
     @font-face {
       font-family: 'TW Cen MT';
       src: url('/assets/fonts/Tw Cen MT.ttf') format('truetype');
       font-weight: normal;
+      font-style: normal;
     }
     @font-face {
       font-family: 'TW Cen MT';
       src: url('/assets/fonts/TwCenMTStdBold.otf') format('opentype');
       font-weight: bold;
+      font-style: normal;
     }
 
     @page { size: A4 portrait; margin: 12mm; }
@@ -175,30 +181,45 @@ export function generateSuratJalanHTML(data: SuratJalanData): string {
       gap: 14px;
       min-width: 0;
     }
-    .brand-logo svg {
-      width: 48px;
-      height: 56px;
-      flex-shrink: 0;
+    .brand-identity {
+      display: flex;
+      flex: 0 0 auto;
+      flex-direction: column;
+      align-items: center;
     }
-    .brand-id {
+    .brand-logo {
       display: flex;
       flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .brand-logo svg {
+      width: 44px;
+      height: 52px;
+      flex-shrink: 0;
     }
     .brand-wordmark {
       font-family: 'Bauhaus 93', serif;
-      font-size: 28pt;
+      font-size: 29pt;
       font-style: italic;
       line-height: 1;
       letter-spacing: -1px;
     }
     .brand-wordmark .gemi { color: #00AFEF; }
     .brand-wordmark .print { color: #0a1b3d; }
-    .brand-sub { font-size: 9pt; color: #555; margin-top: 2px; }
+    .brand-sub { font-size: 9.2pt; color: #555; margin-top: 4px; }
     .brand-address {
-      font-size: 9pt;
-      line-height: 1.4;
+      border-left: 1px solid #c8dce8;
+      padding-left: 12px;
+      color: #0a1b3d;
+      font-size: 9.4pt;
+      line-height: 1.42;
+      min-width: 0;
+      align-self: center;
+    }
+    .brand-address span {
+      display: block;
       color: #555;
-      margin-top: 4px;
     }
     .doc-title { text-align: right; }
     .doc-title h1 {
@@ -395,18 +416,19 @@ export function generateSuratJalanHTML(data: SuratJalanData): string {
   <!-- HEADER -->
   <div class="header">
     <div class="brand">
-      <div class="brand-logo">
-        <svg viewBox="0 0 38 45" xmlns="http://www.w3.org/2000/svg">${LOGO_SVG_PATHS}</svg>
-      </div>
-      <div class="brand-id">
-        <div class="brand-wordmark">
-          <span class="gemi">gemi</span><span class="print">print</span>
+      <div class="brand-identity">
+        <div class="brand-logo">
+          <svg viewBox="0 0 38 45" xmlns="http://www.w3.org/2000/svg">${LOGO_SVG_PATHS}</svg>
+          <div class="brand-wordmark">
+            <span class="gemi">gemi</span><span class="print">print</span>
+          </div>
         </div>
         <div class="brand-sub">${escapeHtml(shopInfo.slogan)}</div>
-        <div class="brand-address">
-          ${shopInfo.alamat}<br>
-          Telp: ${escapeHtml(shopInfo.telepon)}${shopInfo.email ? ` &middot; ${escapeHtml(shopInfo.email)}` : ""}
-        </div>
+      </div>
+      <div class="brand-address">
+        ${shopInfo.alamat}
+        <span>Telp: ${escapeHtml(shopInfo.telepon)}${shopInfo.email ? ` &middot; ${escapeHtml(shopInfo.email)}` : ""}</span>
+        ${shopInfo.website ? `<span>${escapeHtml(shopInfo.website)}</span>` : ""}
       </div>
     </div>
     <div class="doc-title">
@@ -514,56 +536,9 @@ export function generateSuratJalanHTML(data: SuratJalanData): string {
 </html>`;
 }
 
-function writeToWindow(target: Window, html: string): void {
-  target.document.open();
-  target.document.write(html);
-  target.document.close();
-  target.focus();
-}
-
-function printAfterAssetsReady(target: Window): void {
-  const print = () => {
-    try {
-      target.focus();
-      target.print();
-    } catch {
-      // print() may be blocked; preview is still available
-    }
-  };
-  const fontsReady = target.document.fonts?.ready ?? Promise.resolve();
-  fontsReady.then(print).catch(print);
-}
-
-/** Returns true if a print preview window or iframe was opened. */
-export function printSuratJalan(data: SuratJalanData): boolean {
+/** Membuka pratinjau/jendela cetak surat jalan dengan font merek ter-embed. */
+export async function printSuratJalan(data: SuratJalanData): Promise<boolean> {
   const html = generateSuratJalanHTML(data);
-
-  const printWindow = window.open("", "_blank");
-  if (printWindow) {
-    writeToWindow(printWindow, html);
-    return true;
-  }
-
-  const iframe = document.createElement("iframe");
-  iframe.setAttribute("title", "Cetak surat jalan");
-  iframe.style.cssText =
-    "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
-  document.body.appendChild(iframe);
-
-  const frameWindow = iframe.contentWindow;
-  if (!frameWindow) {
-    document.body.removeChild(iframe);
-    return false;
-  }
-
-  writeToWindow(frameWindow, html);
-  printAfterAssetsReady(frameWindow);
-
-  window.setTimeout(() => {
-    if (iframe.parentNode) {
-      document.body.removeChild(iframe);
-    }
-  }, 120_000);
-
-  return true;
+  const readyHtml = await preparePrintHtml(html);
+  return openPrintDocument(readyHtml, `Cetak Surat Jalan ${data.nomor_sj}`);
 }

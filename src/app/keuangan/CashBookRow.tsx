@@ -55,16 +55,12 @@ const CashBookRow = memo(function CashBookRow({
       </td>
 
       <td className="px-3 py-3 max-lg:col-span-1 max-lg:justify-self-end">
-        <div className="flex flex-col gap-0.5 max-lg:items-end">
-          <span
-            className={`inline-block w-fit rounded-md border px-2 py-0.5 text-xs font-semibold ${kategoriColor.bg} ${kategoriColor.text} ${kategoriColor.border}`}
-          >
-            {kategoriLabel}
-          </span>
-          <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
-            &ldquo;{cashBook.kategori_transaksi}&rdquo;
-          </span>
-        </div>
+        <span
+          className={`inline-block w-fit rounded-md border px-2 py-0.5 text-xs font-semibold ${kategoriColor.bg} ${kategoriColor.text} ${kategoriColor.border}`}
+          title={cashBook.kategori_transaksi}
+        >
+          {kategoriLabel}
+        </span>
       </td>
 
       <td className="px-3 py-3 text-sm font-semibold tabular-nums lg:text-right max-lg:col-span-2">

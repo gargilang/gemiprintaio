@@ -1,6 +1,9 @@
 "use server";
 
-import { requireOperationalRole } from "@/lib/auth-guard-server";
+import {
+  requireOperationalOrDemo,
+  requireOperationalRole,
+} from "@/lib/auth-guard-server";
 import {
   listPengambilanBelumDiambil,
   listPengambilanSudahDiambil,
@@ -10,12 +13,12 @@ import { payReceivable } from "@/lib/services/pos-mutations";
 import { db } from "@/lib/db-unified";
 
 export async function listPengambilanBelumAction() {
-  await requireOperationalRole();
+  await requireOperationalOrDemo();
   return listPengambilanBelumDiambil();
 }
 
 export async function listPengambilanSudahAction() {
-  await requireOperationalRole();
+  await requireOperationalOrDemo();
   return listPengambilanSudahDiambil();
 }
 
@@ -32,7 +35,7 @@ export async function payReceivablePengambilanAction(
 }
 
 export async function getReceivableForOrderAction(penjualanId: string) {
-  await requireOperationalRole();
+  await requireOperationalOrDemo();
   const res = await db.query("piutang_penjualan", {
     where: { id_penjualan: penjualanId },
   });

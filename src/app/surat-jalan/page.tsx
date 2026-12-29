@@ -186,11 +186,12 @@ export default function SuratJalanPage() {
         shop,
       };
       if (mode === "print") {
-        const ok = printSuratJalan(payload);
+        const ok = await printSuratJalan(payload);
         if (!ok)
           showMsg("error", "Tidak bisa membuka jendela cetak. Izinkan pop-up.");
       } else {
-        const html = generateSuratJalanHTML(payload);
+        const { preparePrintHtml } = await import("@/lib/print-embed-client");
+        const html = await preparePrintHtml(generateSuratJalanHTML(payload));
         window.dispatchEvent(
           new CustomEvent("gemi:preview-faktur", {
             detail: {

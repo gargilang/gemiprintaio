@@ -469,7 +469,7 @@ export default function ProductionPage() {
       </div>
 
       {/* Filters & Search */}
-      <div className="space-y-3 rounded-xl border border-blue-100 bg-white p-4 text-sm text-[var(--navy)] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <div className="space-y-3 rounded-xl border border-blue-100 bg-white p-4 text-base text-[var(--navy)] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Status filter chips */}
           <div role="group" aria-label="Filter status SPK" className="flex flex-wrap gap-2">
@@ -503,7 +503,7 @@ export default function ProductionPage() {
                   type="button"
                   aria-pressed={aktif}
                   onClick={() => setFilterStatus(chip.id)}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                     aktif
                       ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
                       : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
@@ -518,14 +518,14 @@ export default function ProductionPage() {
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {/* Search */}
-            <div className="relative min-w-[200px] flex-1 sm:w-64">
+            <div className="relative min-w-[200px] flex-1 sm:w-72">
               <input
                 type="search"
                 aria-label="Cari SPK, pelanggan, atau barang"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari SPK, pelanggan, barang..."
-                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
               />
               <svg
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -548,7 +548,7 @@ export default function ProductionPage() {
               aria-label="Filter prioritas SPK"
               value={filterPriority}
               onChange={(e) => setFilterPriority(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
             >
               <option value="ALL">Semua Prioritas</option>
               <option value="KILAT">
@@ -565,23 +565,23 @@ export default function ProductionPage() {
         {filteredOrders.length === 0 ? (
           <div className="py-12 text-center">
             <PrinterIcon size={44} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-            <p className="text-base font-semibold text-slate-600 dark:text-slate-300">
+            <p className="text-lg font-semibold text-slate-600 dark:text-slate-300">
               {searchQuery || filterStatus !== "ALL" || filterPriority !== "ALL"
                 ? "Tidak ada SPK yang sesuai filter."
                 : "Belum ada order produksi."}
             </p>
           </div>
         ) : (
-          <table aria-label="Antrean SPK" className="w-full text-left text-sm max-lg:block">
+          <table aria-label="Antrean SPK" className="w-full text-left text-base max-lg:block">
             <thead className="sticky top-0 z-10 bg-[var(--navy)] text-white max-lg:block">
               <tr className="max-lg:flex max-lg:justify-between max-lg:px-3 max-lg:[&>th]:w-auto">
-                <th className="px-4 py-3 font-semibold">SPK</th>
-                <th className="px-3 py-3 font-semibold max-lg:sr-only">Pelanggan</th>
-                <th className="px-3 py-3 text-center font-semibold max-lg:sr-only">Item</th>
-                <th className="px-3 py-3 text-center font-semibold max-lg:sr-only">Prioritas</th>
-                <th className="px-3 py-3 text-center font-semibold">Status</th>
-                <th className="px-3 py-3 text-center font-semibold max-lg:sr-only">Tanggal</th>
-                <th className="px-4 py-3 text-right font-semibold max-lg:sr-only">Aksi</th>
+                <th className="px-4 py-3 text-sm font-semibold uppercase tracking-wide">SPK</th>
+                <th className="px-3 py-3 text-sm font-semibold uppercase tracking-wide max-lg:sr-only">Pelanggan</th>
+                <th className="px-3 py-3 text-center text-sm font-semibold uppercase tracking-wide max-lg:sr-only">Item</th>
+                <th className="px-3 py-3 text-center text-sm font-semibold uppercase tracking-wide max-lg:sr-only">Prioritas</th>
+                <th className="px-3 py-3 text-center text-sm font-semibold uppercase tracking-wide">Status</th>
+                <th className="px-3 py-3 text-center text-sm font-semibold uppercase tracking-wide max-lg:sr-only">Tanggal</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold uppercase tracking-wide max-lg:sr-only">Aksi</th>
               </tr>
             </thead>
             <tbody className="max-lg:block">
@@ -601,26 +601,26 @@ export default function ProductionPage() {
                         setSelectedOrder(order);
                         setShowDetailModal(true);
                       }}
-                      className="text-left font-bold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)] dark:text-cyan-300 dark:focus-visible:outline-[var(--cyan)]"
+                      className="text-left text-base font-bold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)] dark:text-cyan-300 dark:focus-visible:outline-[var(--cyan)]"
                     >
                       {order.nomor_spk}
                     </button>
-                    <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 lg:hidden">
+                    <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-300 lg:hidden">
                       {order.pelanggan_nama || "Pelanggan Umum"} · {order.total_item} item
                     </div>
                   </td>
 
-                  <td className="px-3 py-4 font-medium text-slate-900 dark:text-slate-100 max-lg:hidden">
+                  <td className="px-3 py-4 text-base font-medium text-slate-900 dark:text-slate-100 max-lg:hidden">
                     {order.pelanggan_nama || "Pelanggan Umum"}
                   </td>
                   <td className="px-3 py-4 text-center max-lg:hidden">
-                    <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-blue-100 px-2 text-xs font-bold tabular-nums text-blue-900 dark:bg-blue-950 dark:text-cyan-200">
+                    <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-md bg-blue-100 px-2.5 text-sm font-bold tabular-nums text-blue-900 dark:bg-blue-950 dark:text-cyan-200">
                       {order.total_item}
                     </span>
                   </td>
                   <td className="px-3 py-4 lg:text-center max-lg:col-span-1">
                     <span
-                      className={`inline-block rounded-md px-2.5 py-1 text-xs font-bold ${getPriorityColor(
+                      className={`inline-block rounded-md px-3 py-1 text-sm font-bold ${getPriorityColor(
                         order.prioritas,
                       )}`}
                     >
@@ -629,14 +629,14 @@ export default function ProductionPage() {
                   </td>
                   <td className="px-3 py-4 lg:text-center max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
                     <span
-                      className={`inline-block rounded-md border px-2.5 py-1 text-xs font-semibold ${getStatusColor(
+                      className={`inline-block rounded-md border px-3 py-1 text-sm font-semibold ${getStatusColor(
                         order.status,
                       )}`}
                     >
                       {labelStatus(order.status)}
                     </span>
                   </td>
-                  <td className="px-3 py-4 text-center text-xs text-slate-600 dark:text-slate-300 max-lg:col-span-1 max-lg:text-right max-lg:self-center">
+                  <td className="px-3 py-4 text-center text-base text-slate-600 dark:text-slate-300 max-lg:col-span-1 max-lg:self-center max-lg:text-right">
                     {order.dibuat_pada
                       ? new Date(order.dibuat_pada).toLocaleDateString("id-ID", {
                           day: "2-digit",
@@ -647,23 +647,13 @@ export default function ProductionPage() {
                   </td>
                   <td className="px-4 py-4 max-lg:col-span-2">
                     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedOrder(order);
-                          setShowDetailModal(true);
-                        }}
-                        className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--navy)] transition-colors hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-800 dark:text-cyan-200 dark:hover:bg-slate-700"
-                      >
-                        Rincian
-                      </button>
                       {order.status === "PROSES" && (
                         <button
                           type="button"
                           onClick={() =>
                             handleUpdateStatus(order.id, "SIAP_AMBIL")
                           }
-                          className="rounded-lg bg-[var(--blue)] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+                          className="rounded-lg bg-[var(--blue)] px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
                           title="Tandai siap diambil"
                         >
                           Siap Diambil
@@ -671,9 +661,19 @@ export default function ProductionPage() {
                       )}
                       <button
                         type="button"
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setShowDetailModal(true);
+                        }}
+                        className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-sm font-semibold text-[var(--navy)] transition-colors hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-800 dark:text-cyan-200 dark:hover:bg-slate-700"
+                      >
+                        Rincian
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handlePrintSPK(order)}
                         aria-label={`Cetak ${order.nomor_spk}`}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="rounded-lg border border-slate-200 p-2 text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
                         title="Cetak SPK"
                       >
                         <PrinterIcon size={18} />
