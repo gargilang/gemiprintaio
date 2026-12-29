@@ -4,7 +4,9 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 
 ## Mulai di sini untuk Gemini
 
-**Prioritas berikutnya adalah Kelompok D** (`Beranda`, `Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), perbaikan lanjutan masukan pemilik (`2774bbf`), serta Kelompok C (`2ae3c84`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
+**Beranda dan sidebar sudah diperbarui terpisah** dalam komit lokal `6584cb6`. Pertahankan saat melanjutkan halaman lain. Ikon monokrom, sorotan lonjong dan garis lengkung di ujung grup mengikuti gambar pemilik. Navigasi tetap menampilkan ikon anak. Warna kategori pada konfigurasi menu tidak dipakai untuk navigasi utama.
+
+**Prioritas berikutnya adalah Kelompok D** (`Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), perbaikan lanjutan masukan pemilik (`2774bbf`), serta Kelompok C (`2ae3c84`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
 
 1. Periksa `git status -sb` dan `git log -5 --oneline`. **Perhatian:** di working tree saat ini ada perubahan paralel belum terkomit terkait **isolasi dataset demo** (termasuk `src/app/keuangan/page.tsx`, `src/app/pos/page.tsx`, `src/app/laporan/page.tsx`, `src/app/*/actions.ts`, dll.). Lindungi perubahan itu — jangan reset dan jangan campur ke komit UI.
 2. Ikuti [panduan pelaksanaan dan gambar hasil Chromium](docs/acuan-ui/README.md) serta [petunjuk tiap halaman kelompok D](docs/acuan-ui/HALAMAN.md).
@@ -58,7 +60,8 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 4 | Prompt AI | Siap ditinjau · kelompok B |
 | 5 | Buku Keuangan | Siap ditinjau · kelompok B |
 | 5 | Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Siap ditinjau · kelompok C |
-| 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
+| 6 | Beranda dan navigasi utama | Siap ditinjau · `6584cb6` |
+| 7 | Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
 
 Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
@@ -115,7 +118,7 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
 **Verifikasi kelompok A & B:** Kelompok A lulus `npm run type-check`, `npm run build` (60/60 halaman statis), 14/14 uji Jest, ESLint, `git diff --check`, dan `graphify update .`. Kelompok B + perbaikan `2774bbf` lulus ESLint, `npm run type-check`, Jest terkait (`ModalTambahItemLainnya`, `api/produksi/pengambilan`), `git diff --check`, dan pemeriksaan Chromium data tiruan; **`npm run build` ulang belum dijalankan setelah `2774bbf`.**
 
-**Berikutnya:** Kelompok D (`Beranda`, `Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`).
+**Berikutnya:** Kelompok D (`Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`).
 
 ## Kelompok C — sudah dikomit lokal (`2ae3c84`), belum disetujui dan belum diterbitkan
 
@@ -143,3 +146,12 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 - Data Barang menggunakan lima kolom, harga Umum dan Member, rincian rol dan produk, serta pengurutan HPP satuan terpisah dari nilai stok. Perhitungan dan basis data tidak diubah.
 - Pemeriksaan tipe, kompilasi produksi, ESLint berkas terkait, dan 19 pengujian Jest lulus. Chromium memeriksa lebar 390 dan 1320 piksel dalam kedua tema menggunakan data tiruan. Pemeriksaan server lokal tanpa sesi mencapai halaman masuk. Alur dengan akun produksi belum diuji.
 - Untuk setiap halaman, ikuti verifikasi di AGENTS.md, termasuk `npm run type-check`, `npm run build`, Jest terkait, ESLint, dan `graphify update .` setelah perubahan kode. Jalankan kompilasi di worktree terpisah agar pratinjau lokal tetap berjalan. Periksa kedua tema serta layar sempit dan lebar sebelum menyerahkan hasil.
+
+## Beranda dan navigasi utama · siap ditinjau lokal
+
+[Buka Beranda](http://127.0.0.1:3000/beranda) · [Desktop](docs/acuan-ui/beranda-lebar.png) · [Ponsel](docs/acuan-ui/beranda-sempit.png) · [Menu ponsel](docs/acuan-ui/navigasi-sempit.png)
+
+- Di desktop, coba buka beberapa grup, ciutkan navigasi dan perluas kembali. Pada lebar di bawah 768 piksel, menu dapat dibuka dari kiri atas, lalu ditutup dengan Escape, tombol tutup, klik di luar atau memilih tujuan.
+- Beranda memuat pintasan sesuai peran, ringkasan hari ini, tren 7/14/30 hari, komposisi dan daftar SPK aktif, lima faktur terbaru, saran stok dan peringkat produk. Kasir tidak melihat saldo. Operator langsung melihat produksi. Pembuatan draf pembelian hanya untuk admin dan manajer sesuai penjaga akses yang sudah ada.
+- POS memasok paling banyak 100 penjualan terbaru. Saat batas tercapai, ringkasan memberi keterangan dan grafik mengecualikan tanggal yang mungkin terpotong. Persentase disembunyikan jika pembanding tidak lengkap. Batas ini juga memengaruhi piutang. Hitungan produksi berasal dari seluruh daftar SPK aktif yang diterima.
+- Chromium dengan data tiruan pada 1320, 1024, 768, 390 dan 320 piksel dalam tema gelap dan terang. Uji menu, perubahan periode dan perluasan daftar SPK. Pemeriksaan tipe, build terisolasi bersama perubahan lokal, serta 22 tes terkait lulus. ESLint tanpa kesalahan dengan dua peringatan lama pada efek React MainShell. Penanda demo yang belum dikomit tetap terpisah. Tidak menguji mutasi produksi.
