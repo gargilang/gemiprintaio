@@ -8,8 +8,8 @@ import { PersonIcon } from "@/components/icons/ContentIcons";
 import { IkonSandi, IkonLihatSandi } from "@/components/icons/IkonSandi";
 
 const isian =
-  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none transition placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-950/50 dark:text-slate-50 dark:placeholder:text-slate-400 dark:focus:border-cyan-300 dark:focus:ring-cyan-400/20";
-const label = "mb-1.5 block text-base font-semibold";
+  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none transition placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-950/60 dark:text-slate-50 dark:placeholder:text-slate-400 dark:focus:border-cyan-300 dark:focus:ring-cyan-400/20";
+const label = "mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200";
 const ikon =
   "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300";
 
@@ -24,6 +24,7 @@ export default function Masuk() {
   const [nama, setNama] = useState("");
   const [sandi, setSandi] = useState("");
   const judul = useRef<HTMLHeadingElement>(null);
+
   function gantiMode(baru: boolean) {
     setDaftar(baru);
     setTerlihat(false);
@@ -104,52 +105,117 @@ export default function Masuk() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_24%_60%,#c9efff,transparent_60%)] bg-slate-50 px-4 py-6 text-[var(--navy)] dark:bg-[radial-gradient(ellipse_at_24%_60%,#092745,transparent_60%)] dark:bg-[#050e1b] dark:text-slate-50 sm:p-8">
-      <div className="grid w-full max-w-[28rem] min-w-0 items-center gap-6 lg:max-w-[70rem] lg:grid-cols-[1.28fr_1fr] lg:gap-14 xl:gap-20">
-        <div className="flex flex-col items-center gap-3 lg:gap-8">
-          <div className="flex items-center justify-center gap-2.5 lg:gap-4">
-            <Image
-              src="/assets/images/logo-gemiprint-default.svg"
-              alt=""
-              width={68}
-              height={68}
-              priority
-              className="size-11 lg:size-16"
-            />
-            <span
-              className="font-bauhaus pr-1 text-4xl leading-tight italic lg:text-6xl"
-              aria-label="gemiprint"
-            >
-              <span className="text-sky-600 dark:text-[var(--cyan)]">gemi</span>
-              print
-            </span>
-          </div>
+    <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_20%_20%,#dbeeff,transparent_55%),radial-gradient(ellipse_at_80%_85%,#c9efff,transparent_50%)] bg-slate-100 px-4 py-6 text-[var(--navy)] dark:bg-[radial-gradient(ellipse_at_20%_20%,#0b2848,transparent_55%),radial-gradient(ellipse_at_85%_85%,#071b33,transparent_55%)] dark:bg-[#050e1b] dark:text-slate-50 sm:p-6 lg:p-10">
+      <div className="grid w-full max-w-[28rem] min-w-0 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_70px_-28px_rgba(10,27,61,0.38)] dark:border-slate-800 dark:bg-[#0d1b2e] dark:shadow-black/60 lg:max-w-[66rem] lg:grid-cols-[1.15fr_1fr]">
+        {/* Panel Visual Editorial Studio — gemiprint */}
+        <div
+          className={`relative min-h-[12.5rem] overflow-hidden bg-[#071324] sm:min-h-[14.5rem] lg:min-h-[38rem] ${
+            daftar ? "hidden lg:block" : "block"
+          }`}
+        >
           <Image
-            src="/assets/images/mesin-cetak-asli.png"
-            alt="Mesin cetak large-format gemiprint"
-            width={637}
-            height={450}
+            src="/assets/images/login-hero-gemiprint.jpg"
+            alt="Mesin cetak large-format di studio produksi gemiprint"
+            fill
+            sizes="(min-width: 1024px) 55vw, 100vw"
             unoptimized
             priority
-            className={`h-auto w-full max-w-[14rem] drop-shadow-[0_20px_28px_rgba(10,27,61,0.22)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.65)] lg:block lg:max-w-[34rem] ${daftar ? "hidden" : "max-lg:[@media(max-height:740px)]:hidden"}`}
+            className="object-cover object-center"
           />
+          {/* Vignette gelap lembut atas & bawah agar logo dan teks selalu terbaca tajam */}
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-gradient-to-b from-[#061121]/85 via-[#061121]/20 to-[#061121]/90"
+          />
+
+          <div className="relative z-10 flex h-full flex-col justify-between p-5 text-white sm:p-6 lg:p-9">
+            {/* Identitas Merek */}
+            <div className="flex items-center gap-2.5 lg:gap-3.5">
+              <Image
+                src="/assets/images/logo-gemiprint-default.svg"
+                alt=""
+                width={52}
+                height={52}
+                priority
+                className="size-9 drop-shadow-md lg:size-12"
+              />
+              <span
+                className="font-bauhaus pr-1 text-3xl leading-none italic tracking-tight text-white drop-shadow lg:text-4xl"
+                aria-label="gemiprint"
+              >
+                <span className="text-[var(--cyan)]">gemi</span>print
+              </span>
+            </div>
+
+            {/* Keterangan Studio & Aksen CMYK */}
+            <div className="mt-auto pt-12 lg:pt-0">
+              <div
+                aria-hidden
+                className="mb-3 flex items-center gap-1.5"
+              >
+                <span className="h-1.5 w-7 rounded-full bg-[#00afef]" />
+                <span className="h-1.5 w-4 rounded-full bg-[#ff2f91]" />
+                <span className="h-1.5 w-4 rounded-full bg-[#facc15]" />
+                <span className="h-1.5 w-2.5 rounded-full bg-white/80" />
+              </div>
+              <p className="text-base font-bold tracking-tight text-white sm:text-lg lg:text-2xl">
+                Digital Printing &amp; Advertising
+              </p>
+              <p className="mt-1 hidden max-w-md text-sm leading-relaxed text-slate-200/90 lg:block">
+                Sistem operasional terpadu untuk kasir, antrean produksi SPK,
+                stok bahan rol, hingga laporan keuangan.
+              </p>
+            </div>
+          </div>
         </div>
+
+        {/* Panel Formulir Masuk / Daftar */}
         <section
           aria-labelledby="judul-masuk"
-          className="min-w-0 rounded-3xl border border-blue-100 bg-white p-5 shadow-[0_20px_60px_-28px_#0a346555] dark:border-slate-700 dark:bg-[#0d1b2e] dark:shadow-black/30 sm:p-9 lg:p-10"
+          className="flex min-w-0 flex-col justify-center p-6 sm:p-8 lg:p-11"
         >
-          <h1
-            id="judul-masuk"
-            tabIndex={-1}
-            ref={judul}
-            className="mb-6 text-3xl font-bold tracking-tight outline-none sm:text-4xl"
-          >
-            {daftar ? "Daftar" : "Masuk"}
-          </h1>
+          {/* Header merek ringkas pada ponsel saat mode Daftar (panel foto disembunyikan) */}
+          {daftar && (
+            <div className="mb-5 flex items-center gap-2 lg:hidden">
+              <Image
+                src="/assets/images/logo-gemiprint-default.svg"
+                alt=""
+                width={36}
+                height={36}
+                className="size-8"
+              />
+              <span
+                className="font-bauhaus text-2xl italic"
+                aria-label="gemiprint"
+              >
+                <span className="text-sky-600 dark:text-[var(--cyan)]">
+                  gemi
+                </span>
+                print
+              </span>
+            </div>
+          )}
+
+          <div className="mb-6">
+            <h1
+              id="judul-masuk"
+              tabIndex={-1}
+              ref={judul}
+              className="text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+            >
+              {daftar ? "Buat Akun Baru" : "Selamat Datang"}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {daftar
+                ? "Daftarkan akun untuk menunggu aktivasi administrator."
+                : "Masuk dengan akun Anda untuk mulai bekerja di gemiprint."}
+            </p>
+          </div>
+
           {galat && (
             <p
               role="alert"
-              className="mb-4 rounded-xl bg-rose-50 px-3 py-2.5 text-base text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
             >
               {galat}
             </p>
@@ -157,11 +223,12 @@ export default function Masuk() {
           {pesan && (
             <p
               role="status"
-              className="mb-4 rounded-xl bg-emerald-50 px-3 py-2.5 text-base text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+              className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200"
             >
               {pesan}
             </p>
           )}
+
           <form onSubmit={kirim} aria-busy={sibuk}>
             <fieldset disabled={sibuk} className="min-w-0 space-y-4">
               {daftar && (
@@ -204,7 +271,7 @@ export default function Masuk() {
               {daftar && (
                 <div>
                   <label className={label} htmlFor="surel">
-                    Email{" "}
+                    Surel{" "}
                     <span className="font-normal text-slate-500 dark:text-slate-400">
                       (opsional)
                     </span>
@@ -255,7 +322,7 @@ export default function Masuk() {
               </div>
               <button
                 type="submit"
-                className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-lg font-bold text-white transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-70 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+                className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--blue)] px-4 py-2.5 text-base font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-70 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
               >
                 {sibuk ? (
                   <>
@@ -273,7 +340,8 @@ export default function Masuk() {
               </button>
             </fieldset>
           </form>
-          <p className="mt-4 text-center text-base text-slate-600 dark:text-slate-300">
+
+          <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-300">
             {daftar ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
             <button
               type="button"
