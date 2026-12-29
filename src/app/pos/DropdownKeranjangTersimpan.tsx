@@ -30,6 +30,7 @@ export default function DropdownKeranjangTersimpan({
     openUp: boolean;
   }>({ right: 0, maxH: 384, openUp: false });
   const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const count = parkedCarts.length;
   const showWarning = count > 30;
 
@@ -44,7 +45,11 @@ export default function DropdownKeranjangTersimpan({
   useEffect(() => {
     if (!open || !btnRef.current) return;
     const rect = btnRef.current.getBoundingClientRect();
-    const right = window.innerWidth - rect.right;
+    const lebar = panelRef.current?.offsetWidth ?? 0;
+    const right = Math.max(
+      8,
+      Math.min(window.innerWidth - rect.right, window.innerWidth - lebar - 8),
+    );
     const spaceBelow = window.innerHeight - rect.bottom - 16;
     const spaceAbove = rect.top - 16;
     const POPUP_MAX = 384;
@@ -67,10 +72,20 @@ export default function DropdownKeranjangTersimpan({
   // Tutup saat scroll/resize agar popup tidak menempel di posisi usang.
   useEffect(() => {
     if (!open) return;
-    const close = () => setOpen(false);
+    const close = (e?: Event) => {
+      if (e?.target === panelRef.current) return;
+      setOpen(false);
+    };
+    const tutup = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      close();
+      btnRef.current?.focus();
+    };
+    window.addEventListener("keydown", tutup);
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     return () => {
+      window.removeEventListener("keydown", tutup);
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
     };
@@ -78,7 +93,8 @@ export default function DropdownKeranjangTersimpan({
 
   const popup = (
     <div
-      className="fixed z-[100] w-96 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-2"
+      ref={panelRef}
+      className="fixed z-[100] w-96 max-w-[calc(100vw-1rem)] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-2"
       style={{
         ...(coords.openUp ? { bottom: coords.bottom } : { top: coords.top }),
         right: coords.right,

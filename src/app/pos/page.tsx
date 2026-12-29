@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { CartIcon } from "@/components/icons/PageIcons";
 import {
   getNestedRollBilling,
   getRoundedDimensions,
@@ -13,11 +14,16 @@ import {
   formatRollCartDetailLine,
   allocateCartLineCharges,
   getCartChargeTotal,
-  roundUpToThousand,
 } from "@/lib/money-rounding";
-import BarRingkasKeranjang from "@/components/pos/BarRingkasKeranjang";
+import ModalFormShell from "@/components/ModalFormShell";
+import { ClockIcon, TutupIcon } from "@/components/icons/ContentIcons";
+import KatalogKasir from "./KatalogKasir";
+import PanelKeranjang from "./PanelKeranjang";
+import PelangganKasir from "./PelangganKasir";
 import DropdownFinishing from "@/components/pos/DropdownFinishing";
-import OverlayKeranjang, { type PrintType } from "@/components/pos/OverlayKeranjang";
+import OverlayKeranjang, {
+  type PrintType,
+} from "@/components/pos/OverlayKeranjang";
 import ModalBayarPiutang from "@/components/ModalBayarPiutang";
 import ModalTambahCepatPelanggan from "@/components/ModalTambahCepatPelanggan";
 
@@ -32,7 +38,7 @@ import PpnFakturModal, {
 } from "@/components/PpnFakturModal";
 import TabelRiwayatPenjualan from "@/components/TabelRiwayatPenjualan";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
-import ModalFakturUmum from "./ModalFakturUmum";
+import ModalFakturUmum, { type FakturUmumInput } from "./ModalFakturUmum";
 import ToastNotifikasi, {
   NotificationToastProps,
 } from "@/components/ToastNotifikasi";
@@ -107,6 +113,7 @@ export default function POSPage() {
   const {
     data: posInitData,
     isLoading: posInitLoading,
+    error: galatPos,
     mutate: mutatePosInit,
   } = useCachedData<POSInitData>("pos-init", async () => {
     const data = await getPOSInitDataAction();
@@ -255,6 +262,7 @@ export default function POSPage() {
   const [useRounding, setUseRounding] = useState(false);
   const [selectedRollSize, setSelectedRollSize] = useState<number | null>(null);
   const [editingCartIndex, setEditingCartIndex] = useState<number | null>(null);
+  const [menyimpanTransaksi, setMenyimpanTransaksi] = useState(false);
   const [showOverlayKeranjang, setShowOverlayKeranjang] = useState(false);
   const [rollSizes, setRollSizes] = useState<number[]>(() =>
     getStoredRollSizes(),
@@ -270,17 +278,23 @@ export default function POSPage() {
     BiayaTambahanItem[]
   >([]);
   const [paymentMethod, setPaymentMethod] = useState("CASH");
-   const [jumlahBayar, setJumlahBayar] = useState("");
-   const [prioritas, setPrioritas] = useState<"NORMAL" | "KILAT">("NORMAL");
-   const [printType, setPrintType] = useState<PrintType>("thermal");
-   const [confirmState, setConfirmState] = useState<{
-     show: boolean;
-     title: string;
-     message: string;
-     type: "warning" | "danger" | "info";
-     onConfirm: () => void;
-   }>({ show: false, title: "", message: "", type: "warning", onConfirm: () => {} });
-   const closeConfirm = () => setConfirmState((s) => ({ ...s, show: false }));
+  const [jumlahBayar, setJumlahBayar] = useState("");
+  const [prioritas, setPrioritas] = useState<"NORMAL" | "KILAT">("NORMAL");
+  const [printType, setPrintType] = useState<PrintType>("thermal");
+  const [confirmState, setConfirmState] = useState<{
+    show: boolean;
+    title: string;
+    message: string;
+    type: "warning" | "danger" | "info";
+    onConfirm: () => void;
+  }>({
+    show: false,
+    title: "",
+    message: "",
+    type: "warning",
+    onConfirm: () => {},
+  });
+  const closeConfirm = () => setConfirmState((s) => ({ ...s, show: false }));
   // Info faktur pelanggan umum yang ditangkap saat pengguna pilih faktur tapi belum memilih pelanggan
   const [fakturUmum, setFakturUmum] = useState<{
     nama: string;
@@ -318,11 +332,12 @@ export default function POSPage() {
   const [materialCategoryFilter, setMaterialCategoryFilter] = useState("ALL");
   // C5: toggle sort Populer (bukan filter — item populer didorong ke depan).
   const [sortPopuler, setSortPopuler] = useState(false);
-  const [showDropdownPelanggan, setShowDropdownPelanggan] = useState(false);
-  const [indexPelangganTerpilih, setIndexPelangganTerpilih] = useState(-1);
+  const [riwayat, lihatRiwayat] = useState(false);
 
-  const customerDropdownRef = useRef<HTMLDivElement>(null);
-  const productFormRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("invoice"))
+      lihatRiwayat(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -342,20 +357,6 @@ export default function POSPage() {
       cancelled = true;
     };
   }, [router]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        customerDropdownRef.current &&
-        !customerDropdownRef.current.contains(e.target as Node)
-      ) {
-        setShowDropdownPelanggan(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   useEffect(() => {
     setRollSizes(getStoredRollSizes());
@@ -411,51 +412,7 @@ export default function POSPage() {
     getFinishingOptionsAction()
       .then((opts) => setFinishingOptions(opts.map((o) => o.nama)))
       .catch(() => {});
-  }, []);  
-
-  const rollBillingPreview = useMemo(() => {
-    if (
-      !useRounding ||
-      !hasValidDimensions ||
-      selectedRollSize == null ||
-      !selectedUnit
-    ) {
-      return null;
-    }
-    const pieceCount = Math.max(1, Math.round(parseFloat(quantity) || 1));
-    // Billing nesting-aware: memperhitungkan berapa lembar muat berdampingan di
-    // lebar roll (matematika disembunyikan dari kasir; harga saja yang tampil).
-    const nest = getNestedRollBilling(
-      parsedPanjang,
-      parsedLebar,
-      pieceCount,
-      selectedRollSize,
-    );
-    if (!nest) return null;
-    const hargaPerSatuan = selectedPelanggan?.member_status
-      ? selectedUnit.harga_member || selectedUnit.harga_jual
-      : selectedUnit.harga_jual;
-    const subtotalRaw = nest.totalAreaRoll * hargaPerSatuan;
-    return {
-      nest,
-      panjang: nest.totalPanjangRoll,
-      lebar: selectedRollSize,
-      area: nest.totalAreaRoll,
-      usesRotation: nest.usesRotation,
-      subtotalRaw,
-      hargaPerSatuan,
-      pieceCount,
-    };
-  }, [
-    useRounding,
-    hasValidDimensions,
-    selectedRollSize,
-    parsedPanjang,
-    parsedLebar,
-    selectedUnit,
-    selectedPelanggan,
-    quantity,
-  ]);
+  }, []);
 
   const loadAllData = async () => {
     setRefreshing(true);
@@ -474,24 +431,12 @@ export default function POSPage() {
     setTimeout(() => setNotice(null), 3000);
   };
 
-  const filteredPelanggan = customers.filter((c) =>
-    c.nama.toLowerCase().includes(pencarianPelanggan.toLowerCase()),
+  const cartTotal = useMemo(
+    () =>
+      getCartChargeTotal(cart, roundCartPrices) +
+      getCartBiayaTambahanTotal(cart),
+    [cart, roundCartPrices],
   );
-
-  /** Total akhir keranjang (subtotal item + biaya tambahan), untuk bar ringkas. */
-  const cartTotal = useMemo(() => {
-    const charges = allocateCartLineCharges(cart, roundCartPrices);
-    const subtotalItems = charges.reduce((s, n) => s + n, 0);
-    const biaya = cart.reduce(
-      (s, it) =>
-        s +
-        (it.biaya_tambahan || [])
-          .filter((b) => b.label.trim() && b.nominal > 0)
-          .reduce((a, b) => a + b.nominal, 0),
-      0,
-    );
-    return subtotalItems + biaya;
-  }, [cart, roundCartPrices]);
 
   const materialCategories = useMemo(() => {
     const names = new Set<string>();
@@ -579,7 +524,13 @@ export default function POSPage() {
     });
     // C5: sort Populer — stable sort, item populer didorong ke depan tanpa
     // mengubah urutan relatif item non-populer.
-    if (!sortPopuler || !popularData) return filtered;
+    if (
+      !sortPopuler ||
+      !popularData ||
+      !(popularData.katalogMaklonIds instanceof Set) ||
+      !(popularData.barangUnitPriceIds instanceof Set)
+    )
+      return filtered;
     const isPopular = (p: ProdukJualFlat): boolean => {
       if (p.sumber === "KATALOG_MAKLON")
         return (
@@ -599,45 +550,10 @@ export default function POSPage() {
     popularData,
   ]);
 
-  const handlePilihPelanggan = (customer: Customer) => {
-    setSelectedPelanggan(customer);
-    setPencarianPelanggan(customer.nama);
-    setShowDropdownPelanggan(false);
-    setIndexPelangganTerpilih(-1);
-  };
-
-  const handlePelangganKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!showDropdownPelanggan || filteredPelanggan.length === 0) return;
-
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        setIndexPelangganTerpilih((prev) =>
-          prev < filteredPelanggan.length - 1 ? prev + 1 : prev,
-        );
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        setIndexPelangganTerpilih((prev) => (prev > 0 ? prev - 1 : -1));
-        break;
-      case "Enter":
-        e.preventDefault();
-        if (indexPelangganTerpilih >= 0) {
-          handlePilihPelanggan(filteredPelanggan[indexPelangganTerpilih]);
-        }
-        break;
-      case "Escape":
-        setShowDropdownPelanggan(false);
-        setIndexPelangganTerpilih(-1);
-        break;
-    }
-  };
-
   const resetProductForm = () => {
     setEditingCartIndex(null);
     setSelectedMaterial(null);
     setSelectedUnit(null);
-    setMaterialSearch("");
     setQuantity("1");
     setPanjang("");
     setLebar("");
@@ -653,9 +569,10 @@ export default function POSPage() {
     resetProductForm();
   };
 
-  const buildCartItemFromForm = (): CartItem | null => {
+  const buildCartItemFromForm = (pratinjau = false): CartItem | null => {
     if (!selectedMaterial || !selectedUnit) {
-      showMsg("error", "Pilih barang dan satuan terlebih dahulu");
+      if (!pratinjau)
+        showMsg("error", "Pilih barang dan satuan terlebih dahulu");
       return null;
     }
 
@@ -674,7 +591,8 @@ export default function POSPage() {
       const p = parseFloat(panjang);
       const l = parseFloat(lebar);
       if (isNaN(p) || isNaN(l) || p <= 0 || l <= 0) {
-        showMsg("error", "Masukkan panjang dan lebar yang valid");
+        if (!pratinjau)
+          showMsg("error", "Masukkan panjang dan lebar yang valid");
         return null;
       }
 
@@ -686,13 +604,13 @@ export default function POSPage() {
 
       jumlahRoll = Math.max(1, Math.round(finalQuantity) || 1);
       if (isNaN(finalQuantity) || finalQuantity <= 0) {
-        showMsg("error", "Masukkan jumlah yang valid");
+        if (!pratinjau) showMsg("error", "Masukkan jumlah yang valid");
         return null;
       }
 
       if (useRounding) {
         if (selectedRollSize == null) {
-          showMsg("error", "Pilih ukuran roll yang dipakai");
+          if (!pratinjau) showMsg("error", "Pilih ukuran rol yang dipakai");
           return null;
         }
         // Billing nesting-aware: hitung berapa lembar muat berdampingan di lebar
@@ -701,10 +619,11 @@ export default function POSPage() {
         // dari kasir — hanya total m² yang ditagihkan.
         const nest = getNestedRollBilling(p, l, jumlahRoll, selectedRollSize);
         if (!nest) {
-          showMsg(
-            "error",
-            "Roll terlalu kecil untuk ukuran ini (coba roll lebih besar)",
-          );
+          if (!pratinjau)
+            showMsg(
+              "error",
+              "Rol terlalu kecil untuk ukuran ini. Pilih rol lebih besar.",
+            );
           return null;
         }
         // Dimensi tampilan tetap dari rumus roll-aligned lama (per lembar).
@@ -725,7 +644,7 @@ export default function POSPage() {
       }
     } else {
       if (isNaN(finalQuantity) || finalQuantity <= 0) {
-        showMsg("error", "Masukkan jumlah yang valid");
+        if (!pratinjau) showMsg("error", "Masukkan jumlah yang valid");
         return null;
       }
     }
@@ -842,7 +761,8 @@ export default function POSPage() {
           frekuensi_terjual: 0,
           _isKatalogMaklon: true,
           _katalogMaklonId: produk.katalog_maklon_id,
-          _vendorSubkontrakIdDefault: produk.vendor_subkontrak_id_default ?? null,
+          _vendorSubkontrakIdDefault:
+            produk.vendor_subkontrak_id_default ?? null,
           _biayaSubkontrakDefault: produk.biaya_subkontrak_default ?? null,
           _metodeBayarVendorDefault: produk.metode_bayar_vendor_default ?? null,
           unit_prices: [],
@@ -874,17 +794,6 @@ export default function POSPage() {
       const unit = material.unit_prices.find((u) => u.id === produk.id);
       if (!unit) return;
 
-      // Klik produk yang sama saat bukan mode edit → batalkan pilihan
-      if (
-        selectedMaterial?.id === material.id &&
-        selectedUnit?.id === unit.id &&
-        editingCartIndex === null
-      ) {
-        setSelectedMaterial(null);
-        setSelectedUnit(null);
-        return;
-      }
-
       setEditingCartIndex(null);
       setSelectedMaterial(material);
       setSelectedUnit(unit);
@@ -898,7 +807,7 @@ export default function POSPage() {
       setFormBiayaTambahan([]);
       setFormCatatanItem("");
     },
-    [materials, selectedMaterial, selectedUnit, editingCartIndex],
+    [materials],
   );
 
   const handleEditCartItem = (index: number) => {
@@ -919,7 +828,7 @@ export default function POSPage() {
       setSelectedMaterial({
         id: ID_BARANG_PLACEHOLDER_MAKLON,
         nama: item.barang_nama,
-        butuh_dimensi_status: 0,
+        butuh_dimensi_status: item.butuh_dimensi ? 1 : 0,
         frekuensi_terjual: 0,
         _isKatalogMaklon: true,
         _katalogMaklonId: item.katalog_maklon_id,
@@ -944,10 +853,11 @@ export default function POSPage() {
         default_status: 1,
       });
       setEditingCartIndex(index);
-      setMaterialSearch("");
-      setPanjang("");
-      setLebar("");
-      setQuantity(String(item.jumlah));
+      setPanjang(String(item.panjang ?? ""));
+      setLebar(String(item.lebar ?? ""));
+      setQuantity(
+        String(item.butuh_dimensi ? (item.jumlah_roll ?? 1) : item.jumlah),
+      );
       setUseRounding(false);
       setSelectedRollSize(null);
       setFormFinishing(item.finishing ? [...item.finishing] : []);
@@ -980,7 +890,6 @@ export default function POSPage() {
     setEditingCartIndex(index);
     setSelectedMaterial(material);
     setSelectedUnit(unit);
-    setMaterialSearch(material.nama);
 
     if (item.butuh_dimensi && item.panjang != null && item.lebar != null) {
       setPanjang(String(item.panjang));
@@ -1023,13 +932,6 @@ export default function POSPage() {
     } else {
       setFormHargaSatuan(null);
     }
-
-    requestAnimationFrame(() => {
-      productFormRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    });
   };
 
   const handleAddToCart = () => {
@@ -1171,6 +1073,14 @@ export default function POSPage() {
     void refreshParked();
   }, [refreshParked]);
 
+  const kosongkanPembayaran = () => {
+    setCatatan("");
+    setPaymentMethod("CASH");
+    setJumlahBayar("");
+    setPrioritas("NORMAL");
+    setRoundCartPrices(true);
+  };
+
   const handlePark = async (label: string) => {
     await parkCartAction({
       label,
@@ -1186,6 +1096,7 @@ export default function POSPage() {
       cart_snapshot: cart,
     });
     setCart([]);
+    kosongkanPembayaran();
     setFakturUmum(null);
     setPpnFaktur(null);
     setPencarianPelanggan("");
@@ -1199,6 +1110,7 @@ export default function POSPage() {
   const doLoadParked = async (id: string) => {
     const p = await loadParkedCartAction(id);
     if (!p) return;
+    kosongkanPembayaran();
     setCart(p.cart_snapshot as CartItem[]);
     // Restore pelanggan: jika ada pelanggan_id, cari dari daftar customers;
     // jika hanya nama teks (pelanggan umum), restore ke fakturUmum.
@@ -1230,7 +1142,8 @@ export default function POSPage() {
       setConfirmState({
         show: true,
         title: "Ganti Keranjang",
-        message: "Ganti keranjang saat ini? Keranjang yang belum diparkir akan hilang.",
+        message:
+          "Ganti keranjang saat ini? Keranjang yang belum diparkir akan hilang.",
         type: "warning",
         onConfirm: () => doLoadParked(id),
       });
@@ -1274,18 +1187,18 @@ export default function POSPage() {
     await refreshParked();
   };
 
-   const handleDeleteParked = (id: string) => {
-     setConfirmState({
-       show: true,
-       title: "Hapus Keranjang Tersimpan",
-       message: "Hapus keranjang tersimpan ini?",
-       type: "danger",
-       onConfirm: async () => {
-         await deleteParkedCartAction(id);
-         await refreshParked();
-       },
-     });
-   };
+  const handleDeleteParked = (id: string) => {
+    setConfirmState({
+      show: true,
+      title: "Hapus Keranjang Tersimpan",
+      message: "Hapus keranjang tersimpan ini?",
+      type: "danger",
+      onConfirm: async () => {
+        await deleteParkedCartAction(id);
+        await refreshParked();
+      },
+    });
+  };
 
   const handleDeleteSale = async (saleId: string) => {
     try {
@@ -1346,24 +1259,19 @@ export default function POSPage() {
     });
   };
 
-  const handleCheckout = async () => {
+  const handleCheckout = (identitas?: FakturUmumInput) => {
     if (cart.length === 0) {
       showMsg("error", "Keranjang kosong");
       return;
     }
 
-    // Jika pengguna mengetik nama di kotak pencarian tapi tidak memilih dari dropdown,
-    // anggap sebagai nama pelanggan umum dan simpan otomatis — tidak perlu modal.
     const typedName = pencarianPelanggan.trim();
-    if (!selectedPelanggan && typedName && !fakturUmum) {
-      setFakturUmum({ nama: typedName, kota: "Bekasi" });
-    }
-
-    // Jika pengguna mau cetak faktur tapi pelanggan umum (belum dipilih) dan
-    // belum mengisi kota, minta kota saja.
     const wantsFaktur = printType === "faktur" || printType === "both";
-    const resolvedFakturUmum =
-      fakturUmum ?? (typedName ? { nama: typedName, kota: "Bekasi" } : null);
+    const resolvedFakturUmum = selectedPelanggan
+      ? null
+      : (identitas ??
+        fakturUmum ??
+        (typedName ? { nama: typedName, kota: "Bekasi" } : null));
     if (wantsFaktur && !selectedPelanggan && !resolvedFakturUmum) {
       setFakturUmumInput({ nama: "", kota: "Bekasi" });
       setShowFakturUmumModal(true);
@@ -1408,7 +1316,7 @@ export default function POSPage() {
       message: confirmMsg,
       onConfirm: async () => {
         setConfirmDialog(null);
-        await processCheckout(total, bayar, kembalian);
+        await processCheckout(total, bayar, kembalian, resolvedFakturUmum);
       },
     });
   };
@@ -1417,8 +1325,9 @@ export default function POSPage() {
     total: number,
     bayar: number,
     kembalian: number,
+    identitasFaktur: FakturUmumInput | null,
   ) => {
-    setRefreshing(true);
+    setMenyimpanTransaksi(true);
     try {
       const lineCharges = allocateCartLineCharges(cart, roundCartPrices);
       const checkoutBiayaTambahan = getCartBiayaTambahanRows(cart).map((b) => ({
@@ -1468,20 +1377,15 @@ export default function POSPage() {
       const result = await createSaleAction({
         pelanggan_id: selectedPelanggan?.id,
         pelanggan_nama_snapshot: !selectedPelanggan
-          ? fakturUmum?.nama || pencarianPelanggan.trim() || undefined
+          ? identitasFaktur?.nama || pencarianPelanggan.trim() || undefined
           : undefined,
-        pelanggan_kota: fakturUmum?.kota || undefined,
+        pelanggan_kota: identitasFaktur?.kota || undefined,
         items: saleItems,
         total_jumlah: total,
         jumlah_dibayar: paymentMethod === "NET30" ? 0 : bayar,
         jumlah_kembalian: kembalian,
         metode_pembayaran: paymentMethod as
-          | "CASH"
-          | "TRANSFER"
-          | "QRIS"
-          | "DEBIT"
-          | "DOWN_PAYMENT"
-          | "NET30",
+          "CASH" | "TRANSFER" | "QRIS" | "DEBIT" | "DOWN_PAYMENT" | "NET30",
         catatan: catatan.trim() || undefined,
         kasir_id: currentUser?.id,
         prioritas: prioritas,
@@ -1560,7 +1464,7 @@ export default function POSPage() {
           shop: shopSettings,
           pelanggan_nama:
             selectedPelanggan?.nama ||
-            fakturUmum?.nama ||
+            identitasFaktur?.nama ||
             pencarianPelanggan.trim() ||
             undefined,
           pelanggan_telepon: selectedPelanggan?.telepon,
@@ -1660,7 +1564,7 @@ export default function POSPage() {
             tanggal: tanggalIso,
             pelanggan_nama:
               selectedPelanggan?.nama ||
-              fakturUmum?.nama ||
+              identitasFaktur?.nama ||
               pencarianPelanggan.trim() ||
               "",
             pelanggan_detail: [
@@ -1675,7 +1579,7 @@ export default function POSPage() {
                 : "",
               selectedPelanggan?.alamat || "",
             ].filter(Boolean),
-            kota: fakturUmum?.kota || "Bekasi",
+            kota: identitasFaktur?.kota || "Bekasi",
             items: cart.map((item, index) => {
               const lineTotal = lineCharges[index];
               return mapPenjualanItemKeFaktur({
@@ -1744,14 +1648,10 @@ export default function POSPage() {
       setCart([]);
       setSelectedPelanggan(null);
       setPencarianPelanggan("");
-      setCatatan("");
-      setPaymentMethod("CASH");
-      setJumlahBayar("");
-      setPrioritas("NORMAL");
+      kosongkanPembayaran();
       setUseRounding(false);
       setSelectedRollSize(null);
       setPpnFaktur(null);
-      setRoundCartPrices(true);
       setFakturUmum(null);
 
       if (loadedParkedId) {
@@ -1769,9 +1669,22 @@ export default function POSPage() {
         error?.message || "Terjadi kesalahan saat memproses transaksi",
       );
     } finally {
-      setRefreshing(false);
+      setMenyimpanTransaksi(false);
     }
   };
+
+  // Pakai alokasi pembulatan yang sama dengan tagihan akhir, termasuk saat mengubah baris.
+  const rancangan = selectedMaterial ? buildCartItemFromForm(true) : null;
+  const subtotalProduk = useMemo(() => {
+    if (!rancangan) return null;
+    const baris = [...cart];
+    const indeks = editingCartIndex ?? baris.length;
+    baris[indeks] = rancangan;
+    return (
+      allocateCartLineCharges(baris, roundCartPrices)[indeks] +
+      getCartBiayaTambahanTotal([rancangan])
+    );
+  }, [rancangan, cart, editingCartIndex, roundCartPrices]);
 
   if (!currentUser) {
     return (
@@ -1783,17 +1696,561 @@ export default function POSPage() {
 
   return (
     <>
-      <div className="space-y-6">
-        {/* POS Interface */}
-        {/* Area kerja lebar penuh: Pelanggan + Pilih Barang + Bar Ringkas Keranjang */}
-        <div className="space-y-4 pb-20">
-          <div className="space-y-4">
-            {/* Customer Selection */}
-            <div className="bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-slate-800 dark:to-slate-900 rounded-xl shadow-lg p-4 sm:p-5 border border-[#00afef]/30">
-              <div className="flex items-center gap-2">
-                {/* Ikon pelanggan */}
+      {menyimpanTransaksi && (
+        <div
+          role="status"
+          className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/60 text-white font-bold dark:bg-black/70 dark:text-white"
+        >
+          Menyimpan transaksi…
+        </div>
+      )}
+      <div inert={menyimpanTransaksi} className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] px-4 py-3 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white sm:px-5">
+          <h1 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
+            <CartIcon
+              size={28}
+              className="text-[var(--cyan)] dark:text-[var(--cyan)]"
+            />
+            POS / Kasir
+          </h1>
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="size-2 shrink-0 rounded-full bg-[var(--cyan)] dark:bg-[var(--cyan)]" />
+            <span className="max-w-44 truncate">
+              {currentUser.nama_pengguna || "Kasir"}
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label="Tampilan POS"
+            className="flex rounded-xl bg-black/20 p-1 dark:bg-black/30 max-sm:w-full sm:ml-auto"
+          >
+            {["Kasir", "Riwayat Penjualan"].map((nama, i) => (
+              <button
+                key={nama}
+                type="button"
+                aria-pressed={riwayat === (i === 1)}
+                onClick={() => lihatRiwayat(i === 1)}
+                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-sm font-semibold hover:bg-white/10 aria-pressed:bg-[var(--cyan)] aria-pressed:text-[var(--navy)] dark:hover:bg-white/10 dark:aria-pressed:bg-[var(--cyan)] dark:aria-pressed:text-[var(--navy)] max-sm:flex-1 sm:px-4"
+              >
+                {i === 1 && <ClockIcon />}
+                {nama}
+              </button>
+            ))}
+          </div>
+        </div>
+        {galatPos && (
+          <p
+            role="alert"
+            className="rounded-lg bg-rose-50 p-3 text-rose-800 dark:bg-rose-950 dark:text-rose-200"
+          >
+            Gagal memuat data kasir.{" "}
+            <button type="button" onClick={loadAllData} className="underline">
+              Coba Lagi
+            </button>
+          </p>
+        )}
+        {!riwayat && (
+          <div className="grid grid-cols-1 gap-4 pb-24 lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)] lg:pb-0">
+            <PanelKeranjang
+              pelanggan={
+                <PelangganKasir
+                  daftar={customers}
+                  nama={pencarianPelanggan}
+                  pilihan={selectedPelanggan}
+                  onCari={(nama) => {
+                    setFakturUmum(null);
+                    setPencarianPelanggan(nama);
+                  }}
+                  onTambah={() => setShowCustomerModal(true)}
+                  onPilih={(pelanggan) => {
+                    setFakturUmum(null);
+                    setSelectedPelanggan(pelanggan);
+                    setPencarianPelanggan(pelanggan?.nama ?? "");
+                  }}
+                />
+              }
+              cart={cart}
+              total={cartTotal}
+              roundCartPrices={roundCartPrices}
+              onEdit={handleEditCartItem}
+              onRemove={handleRemoveFromCart}
+              onOpenOverlay={() => setShowOverlayKeranjang(true)}
+              onParkClick={() => setShowParkirModal(true)}
+              parkedCarts={parkedCarts}
+              onLoadParked={handleLoadParked}
+              onJadikanPenawaran={handleJadikanPenawaran}
+              onDeleteParked={handleDeleteParked}
+            />
+            <KatalogKasir
+              produk={filteredProdukJual}
+              kategori={materialCategories}
+              kategoriAktif={materialCategoryFilter}
+              pencarian={materialSearch}
+              populer={sortPopuler}
+              member={!!selectedPelanggan?.member_status}
+              memuat={posInitLoading && !posInitData}
+              onCari={setMaterialSearch}
+              onKategori={setMaterialCategoryFilter}
+              onPopuler={() => setSortPopuler((v) => !v)}
+              onPilih={handleProdukJualClick}
+              onKhusus={() => setShowTambahItemLainnya(true)}
+            />
+          </div>
+        )}
+
+        {selectedMaterial && (
+          <ModalFormShell
+            open={!showFormHargaModal}
+            onClose={handleCancelEdit}
+            maxWidthClass="max-w-3xl"
+            header={
+              <div className="flex items-center justify-between gap-3 rounded-t-2xl bg-[var(--navy)] px-5 py-4 text-white dark:bg-[var(--navy)] dark:text-white">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--cyan)] dark:text-[var(--cyan)]">
+                    {editingCartIndex === null
+                      ? "Atur produk"
+                      : "Ubah item keranjang"}
+                  </p>
+                  <h2 className="text-lg font-bold wrap-anywhere">
+                    {selectedUnit?.nama_produk_jual || selectedMaterial.nama}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup pengaturan produk"
+                  className="rounded-lg p-2 hover:bg-white/15 dark:hover:bg-white/15"
+                  onClick={handleCancelEdit}
+                >
+                  <TutupIcon size={20} />
+                </button>
+              </div>
+            }
+            footer={
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 p-4 dark:border-slate-700">
+                <div className="mr-auto text-sm text-slate-600 dark:text-slate-300 max-sm:w-full">
+                  Subtotal produk
+                  <output
+                    aria-label="Subtotal produk"
+                    className="ml-2 text-lg font-bold tabular-nums text-[var(--navy)] dark:text-cyan-300"
+                  >
+                    {subtotalProduk === null
+                      ? "—"
+                      : "Rp " + formatPosUnitPrice(subtotalProduk)}
+                  </output>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 dark:text-slate-200"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className="min-w-0 rounded-lg bg-blue-700 px-3 py-2.5 text-sm font-bold text-white hover:bg-blue-800 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 max-sm:flex-1"
+                >
+                  {editingCartIndex !== null
+                    ? "Simpan Perubahan"
+                    : "Tambah ke Keranjang"}
+                </button>
+              </div>
+            }
+          >
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:gap-6 sm:p-5">
+              {/* Satuan, ukuran dan finishing */}
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+                    Satuan & Harga
+                  </label>
+                  {selectedMaterial._isKatalogMaklon ? (
+                    <div className="px-3 py-2 text-sm text-gray-700 dark:text-slate-200 border-2 border-[#00afef]/30 rounded-lg bg-gray-50 dark:bg-slate-800">
+                      {selectedUnit?.nama_satuan} - Rp{" "}
+                      {(selectedPelanggan?.member_status
+                        ? selectedUnit?.harga_member || selectedUnit?.harga_jual
+                        : selectedUnit?.harga_jual
+                      )?.toLocaleString("id-ID")}
+                    </div>
+                  ) : (
+                    <select
+                      aria-label="Satuan dan harga"
+                      value={selectedUnit?.id || ""}
+                      onChange={(e) => {
+                        const unit = selectedMaterial.unit_prices.find(
+                          (u) => u.id === e.target.value,
+                        );
+                        setSelectedUnit(unit || null);
+                      }}
+                      className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
+                    >
+                      {selectedMaterial.unit_prices.map((unit) => (
+                        <option key={unit.id} value={unit.id}>
+                          {unit.nama_satuan} - Rp{" "}
+                          {(selectedPelanggan?.member_status
+                            ? unit.harga_member || unit.harga_jual
+                            : unit.harga_jual
+                          ).toLocaleString("id-ID")}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {/* Dimensi untuk barang/maklon yang butuh luas. */}
+                {selectedMaterial.butuh_dimensi_status === 1 && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+                      Ukuran (Lebar × Panjang, m)
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={lebar}
+                          onChange={(e) => setLebar(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddToCart();
+                            }
+                          }}
+                          className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
+                          aria-label="Lebar (m)"
+                          placeholder="Lebar"
+                        />
+                      </div>
+                      <div>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={panjang}
+                          onChange={(e) => setPanjang(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddToCart();
+                            }
+                          }}
+                          className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
+                          aria-label="Panjang (m)"
+                          placeholder="Panjang"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Pembulatan ukuran roll — hanya barang cetak,
+                                  bukan maklon (maklon: luas sederhana). */}
+                    {!selectedMaterial._isKatalogMaklon && panjang && lebar && (
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={useRounding}
+                            onChange={(e) => setUseRounding(e.target.checked)}
+                            className="w-4 h-4 text-blue-600 dark:text-blue-300 border-gray-300 rounded focus:ring-blue-500"
+                          />
+                          <span className="font-medium">
+                            Gunakan Pembulatan Ukuran Roll
+                          </span>
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Finishing (dropdown popover), ubah harga, biaya tambahan */}
+                <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <DropdownFinishing
+                      options={finishingOptions}
+                      selected={formFinishing}
+                      onChange={setFormFinishing}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowFormHargaModal(true)}
+                      className={`w-full py-1.5 rounded-lg text-sm font-semibold transition-all border-2 flex items-center justify-center gap-1 ${
+                        formHargaSatuan !== null
+                          ? "border-[#2266ff] bg-blue-50 dark:bg-blue-900/30 text-[#2266ff] dark:text-blue-300"
+                          : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 hover:border-[#2266ff]/50"
+                      }`}
+                    >
+                      <svg
+                        className="w-3 h-3 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                        />
+                      </svg>
+                      {formHargaSatuan !== null ? "Harga Ubah" : "Ubah Harga"}
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-slate-400">
+                        Biaya Tambahan
+                        {formBiayaTambahan.length > 0 && (
+                          <span className="ml-1 text-[#00afef]">
+                            ({formBiayaTambahan.length})
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormBiayaTambahan([
+                            ...formBiayaTambahan,
+                            { label: "", nominal: 0, modal: 0 },
+                          ])
+                        }
+                        className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[#00afef]/10 hover:bg-[#00afef]/20 text-[#00afef] transition-colors"
+                      >
+                        + Tambah
+                      </button>
+                    </div>
+                    {formBiayaTambahan.length === 0 ? (
+                      <p className="text-xs text-gray-400 dark:text-slate-500">
+                        Ongkir atau biaya pemasangan (opsional)
+                      </p>
+                    ) : (
+                      <div className="space-y-1">
+                        {formBiayaTambahan.map((biaya, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-[1fr_1fr_auto] gap-1"
+                          >
+                            <input
+                              type="text"
+                              style={{ gridColumn: "1 / -1" }}
+                              value={biaya.label}
+                              onChange={(e) => {
+                                const next = [...formBiayaTambahan];
+                                next[idx] = {
+                                  ...next[idx],
+                                  label: e.target.value,
+                                };
+                                setFormBiayaTambahan(next);
+                              }}
+                              aria-label="Nama biaya"
+                              placeholder="Ongkir, pasang, dll"
+                              className="flex-1 min-w-0 px-2 py-1 text-xs bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:border-[#00afef]"
+                            />
+                            <input
+                              type="number"
+                              step="1000"
+                              min="0"
+                              aria-label="Nominal biaya"
+                              value={biaya.nominal || ""}
+                              onChange={(e) => {
+                                const next = [...formBiayaTambahan];
+                                next[idx] = {
+                                  ...next[idx],
+                                  nominal: parseFloat(e.target.value) || 0,
+                                };
+                                setFormBiayaTambahan(next);
+                              }}
+                              placeholder="0"
+                              className="min-w-0 w-full px-1.5 py-1 text-xs text-right bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:border-[#00afef] font-semibold"
+                            />
+                            <input
+                              type="number"
+                              step="1000"
+                              min="0"
+                              aria-label="Modal biaya"
+                              value={biaya.modal || ""}
+                              onChange={(e) => {
+                                const next = [...formBiayaTambahan];
+                                next[idx] = {
+                                  ...next[idx],
+                                  modal: parseFloat(e.target.value) || 0,
+                                };
+                                setFormBiayaTambahan(next);
+                              }}
+                              placeholder="Modal"
+                              title="Modal / biaya pihak ketiga (opsional). Porsi ini jadi pengeluaran, sisanya omzet."
+                              className="min-w-0 w-full px-1.5 py-1 text-xs text-right bg-amber-50 dark:bg-amber-950/20 text-gray-900 dark:text-slate-100 border border-amber-300 dark:border-amber-800 rounded focus:outline-none focus:border-amber-500 font-semibold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormBiayaTambahan(
+                                  formBiayaTambahan.filter((_, i) => i !== idx),
+                                )
+                              }
+                              className="p-0.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
+                              aria-label="Hapus biaya"
+                            >
+                              <svg
+                                className="w-3.5 h-3.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth={2}
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M6 18L18 6M6 6l12 12"
+                                />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Jumlah, rol dan catatan */}
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+                    {selectedMaterial.butuh_dimensi_status === 1
+                      ? "Jumlah lembar"
+                      : "Jumlah"}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        const current = parseFloat(quantity) || 0;
+                        if (current > 0.01) {
+                          setQuantity((current - 1).toString());
+                        }
+                      }}
+                      className="w-10 h-10 flex items-center justify-center bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-lg border-2 border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 font-bold transition-colors"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      step="1"
+                      aria-label="Jumlah"
+                      value={quantity}
+                      onChange={(e) => setQuantity(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddToCart();
+                        }
+                      }}
+                      className="min-w-0 flex-1 px-3 py-2 text-base text-center border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] font-semibold dark:bg-slate-800 dark:text-slate-100"
+                      placeholder="1"
+                    />
+                    <button
+                      onClick={() => {
+                        const current = parseFloat(quantity) || 0;
+                        setQuantity((current + 1).toString());
+                      }}
+                      className="w-10 h-10 flex items-center justify-center bg-[#00afef] hover:bg-[#0099dd] rounded-lg border-2 border-[#00afef] text-white font-bold transition-colors"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {selectedMaterial.butuh_dimensi_status === 1 &&
+                  useRounding &&
+                  hasValidDimensions && (
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300">
+                        Rol yang dipakai
+                      </label>
+                      <select
+                        aria-label="Rol yang dipakai"
+                        value={selectedRollSize ?? ""}
+                        onChange={(e) =>
+                          setSelectedRollSize(parseFloat(e.target.value))
+                        }
+                        className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] bg-white dark:bg-slate-900"
+                      >
+                        {rollSizes.map((size) => {
+                          // Harga nesting-aware per roll (jumlah lembar
+                          // diperhitungkan). Matematika disembunyikan;
+                          // kasir hanya melihat total m² + harga.
+                          const pieceCount = Math.max(
+                            1,
+                            Math.round(parseFloat(quantity) || 1),
+                          );
+                          const nest = getNestedRollBilling(
+                            parsedPanjang,
+                            parsedLebar,
+                            pieceCount,
+                            size,
+                          );
+                          if (!nest) return null;
+                          const area = nest.totalAreaRoll;
+                          const harga = selectedPelanggan?.member_status
+                            ? selectedUnit?.harga_member ||
+                              selectedUnit?.harga_jual ||
+                              0
+                            : selectedUnit?.harga_jual || 0;
+                          const subRaw = area * (formHargaSatuan ?? harga);
+                          return (
+                            <option key={size} value={size}>
+                              {size} m{" — "}
+                              {nest.totalPanjangRoll.toFixed(2)} × Rol{" "}
+                              {size.toFixed(2)} m = {area.toFixed(2)} m² @ Rp{" "}
+                              {formatPosUnitPrice(formHargaSatuan ?? harga)} ·
+                              Rp {subRaw.toLocaleString("id-ID")}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
+                {/* Catatan item — label kustom untuk identifikasi pengambilan barang */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-slate-400 shrink-0">
+                    Catatan
+                  </span>
+                  <input
+                    type="text"
+                    value={formCatatanItem}
+                    onChange={(e) => setFormCatatanItem(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddToCart();
+                      }
+                    }}
+                    placeholder='mis. "Banner Pecel Lele"'
+                    className="flex-1 min-w-0 px-2 py-1 text-xs bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:border-[#00afef]"
+                  />
+                </div>
+              </div>
+            </div>
+          </ModalFormShell>
+        )}
+
+        {riwayat && (
+          <div className="rounded-xl border border-blue-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="mb-1 text-xl font-bold text-slate-900 dark:text-slate-100">
+                  Riwayat Penjualan
+                </h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Riwayat semua transaksi penjualan
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReceivableModal(true)}
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2 text-sm font-semibold text-[var(--navy)] shadow-sm transition-colors hover:bg-cyan-200"
+              >
                 <svg
-                  className="w-5 h-5 text-[#00afef] shrink-0"
+                  className="w-5 h-5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -1802,842 +2259,24 @@ export default function POSPage() {
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth={2}
-                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
                   />
                 </svg>
-
-                {/* Input pencarian — tersembunyi saat pelanggan sudah terpilih */}
-                {!selectedPelanggan && (
-                  <div
-                    className="relative flex-1 min-w-0"
-                    ref={customerDropdownRef}
-                  >
-                    <input
-                      type="text"
-                      value={pencarianPelanggan}
-                      onChange={(e) => {
-                        setPencarianPelanggan(e.target.value);
-                        setShowDropdownPelanggan(true);
-                        setIndexPelangganTerpilih(-1);
-                      }}
-                      onFocus={() => setShowDropdownPelanggan(true)}
-                      onKeyDown={handlePelangganKeyDown}
-                      placeholder="Cari pelanggan atau ketik nama pelanggan umum..."
-                      className="w-full pl-4 pr-36 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
-                    />
-
-                    {showDropdownPelanggan && filteredPelanggan.length > 0 && (
-                      <div className="absolute z-10 w-full mt-2 bg-white dark:bg-slate-900 border-2 border-[#00afef]/30 rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                        {filteredPelanggan.map((customer, index) => (
-                          <div
-                            key={customer.id}
-                            onClick={() => handlePilihPelanggan(customer)}
-                            className={`px-4 py-3 cursor-pointer border-b border-gray-100 dark:border-slate-800 last:border-0 transition-colors ${
-                              index === indexPelangganTerpilih
-                                ? "bg-[#00afef] text-white"
-                                : "hover:bg-slate-50 dark:hover:bg-white/5"
-                            }`}
-                          >
-                            <div
-                              className={`font-semibold ${
-                                index === indexPelangganTerpilih
-                                  ? "text-white"
-                                  : "text-gray-800 dark:text-slate-100"
-                              }`}
-                            >
-                              {customer.nama}
-                            </div>
-                            {customer.member_status === 1 && (
-                              <span
-                                className={`text-sm px-2 py-1 rounded ${
-                                  index === indexPelangganTerpilih
-                                    ? "bg-white dark:bg-slate-900 text-[#00afef]"
-                                    : "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
-                                }`}
-                              >
-                                MEMBER
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <button
-                      onClick={() => setShowCustomerModal(true)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-gradient-to-r from-[#14b8a6] to-[#06b6d4] text-white rounded-md text-sm font-semibold hover:from-[#0d9488] hover:to-[#0891b2] transition-all shadow-md"
-                    >
-                      + Pelanggan Baru
-                    </button>
-                  </div>
-                )}
-
-                {/* Chip pelanggan terpilih — tampil inline menggantikan input */}
-                {selectedPelanggan && (
-                  <div className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 rounded-lg border-2 border-[#00afef]/50">
-                    <div className="min-w-0">
-                      <span className="font-bold text-gray-800 dark:text-slate-100 truncate">
-                        {selectedPelanggan.nama}
-                      </span>
-                      {selectedPelanggan.telepon && (
-                        <span className="ml-2 text-sm text-gray-500 dark:text-slate-400">
-                          {selectedPelanggan.telepon}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => {
-                        setSelectedPelanggan(null);
-                        setPencarianPelanggan("");
-                      }}
-                      className="shrink-0 text-red-400 hover:text-red-600 transition-colors"
-                      aria-label="Hapus pilihan pelanggan"
-                    >
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                    </button>
-                  </div>
-                )}
-              </div>
+                Terima Piutang
+              </button>
             </div>
-
-            {/* Material Selection */}
-            <div className="bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-slate-800 dark:to-slate-900 rounded-xl shadow-lg p-4 sm:p-5 border border-[#00afef]/30">
-              <div className="flex items-center gap-3 mb-3">
-                <h3 className="shrink-0 text-base font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2 whitespace-nowrap">
-                  <svg
-                    className="w-5 h-5 text-[#00afef]"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                    />
-                  </svg>
-                  Pilih Barang
-                </h3>
-
-                <div className="relative flex-1 min-w-0">
-                  <svg
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
-                  <input
-                    type="text"
-                    value={materialSearch}
-                    onChange={(e) => setMaterialSearch(e.target.value)}
-                    placeholder="Filter barang..."
-                    className="w-full pl-9 pr-8 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
-                  />
-                  {materialSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setMaterialSearch("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    >
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowTambahItemLainnya(true)}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-violet-600 to-purple-700 text-white rounded-lg text-sm font-bold hover:from-violet-700 hover:to-purple-800 transition-all shadow-sm"
-                  title="Tambah item khusus tanpa katalog"
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                  Tambah Item Lainnya
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSortPopuler((v) => !v)}
-                  aria-pressed={sortPopuler}
-                  title="Urutkan item populer ke depan"
-                  className={`shrink-0 inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
-                    sortPopuler
-                      ? "bg-cyan-500 text-white"
-                      : "text-gray-500 dark:text-slate-400 bg-cyan-50 dark:bg-slate-800 hover:bg-cyan-100 dark:hover:bg-slate-700"
-                  }`}
-                >
-                  <svg
-                    className="w-3 h-3"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                  </svg>
-                  Populer {sortPopuler ? "ON" : "OFF"}
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {/* Filter kategori cepat — horizontal scroll saat banyak kategori */}
-                {materialCategories.length > 0 && (
-                  <div
-                    className="overflow-x-auto pb-1 -mx-1 px-1 scroll-smooth [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#00afef]/40"
-                    role="group"
-                    aria-label="Filter kategori barang"
-                  >
-                    <div className="flex flex-nowrap gap-2 w-max">
-                      <button
-                        type="button"
-                        onClick={() => setMaterialCategoryFilter("ALL")}
-                        className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-sm font-semibold border-2 transition-all ${
-                          materialCategoryFilter === "ALL"
-                            ? "border-[#00afef] bg-[#00afef] text-white shadow-sm"
-                            : "border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 hover:border-[#00afef]/50 hover:bg-slate-50 dark:hover:bg-white/5"
-                        }`}
-                      >
-                        Semua
-                      </button>
-                      {materialCategories.map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => setMaterialCategoryFilter(cat)}
-                          className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-sm font-semibold border-2 transition-all ${
-                            materialCategoryFilter === cat
-                              ? "border-[#00afef] bg-[#00afef] text-white shadow-sm"
-                              : "border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 hover:border-[#00afef]/50 hover:bg-slate-50 dark:hover:bg-white/5"
-                          }`}
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Dua kolom: grid produk (kiri) + form edit (kanan) */}
-                <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-4">
-                  {/* Kiri: Grid produk — tinggi tetap, tidak menyusut saat produk dipilih */}
-                  <div>
-                <div
-                  className="overflow-y-auto border-2 border-[#00afef]/30 rounded-lg p-2 max-h-[calc(100vh-380px)] min-h-[240px]"
-                >
-                  <div className="grid grid-cols-2 gap-2">
-                    {filteredProdukJual.map((produk) => (
-                      <button
-                        key={produk.id}
-                        type="button"
-                        title="Klik untuk memilih produk; klik lagi untuk membatalkan pilihan"
-                        onClick={() => handleProdukJualClick(produk)}
-                        className={`cursor-pointer p-3 rounded-lg border-2 transition-all text-left select-none ${
-                          selectedMaterial?.id === produk.barang_id &&
-                          selectedUnit?.id === produk.id
-                            ? "border-[#00afef] bg-cyan-50 dark:bg-slate-800 shadow-md scale-[1.02] ring-2 ring-[#00afef]/30"
-                            : "border-gray-200 dark:border-slate-700 hover:border-[#00afef]/50 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-slate-700/50 hover:shadow-sm active:scale-[0.98]"
-                        }`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div
-                            className={`font-bold text-base truncate ${
-                              selectedMaterial?.id === produk.barang_id &&
-                              selectedUnit?.id === produk.id
-                                ? "text-[#00afef]"
-                                : "text-gray-800 dark:text-slate-100"
-                            }`}
-                          >
-                            {produk.nama}
-                          </div>
-                          <div className="text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
-                            {produk.barang_nama}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                  {filteredProdukJual.length === 0 && (
-                    <div className="text-center py-8 text-gray-500 dark:text-slate-400">
-                      <svg
-                        className="w-12 h-12 mx-auto mb-2 opacity-50"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
-                      </svg>
-                      <p className="font-semibold">Tidak ada produk jual</p>
-                      <p className="text-sm">
-                        Coba ubah pencarian atau pilih kategori lain
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                  </div>{/* /kiri grid produk */}
-
-                  {/* Kanan: form edit barang terpilih atau empty state */}
-                  <div>
-                {selectedMaterial ? (
-                  <div
-                    ref={productFormRef}
-                    className={`p-3 bg-white dark:bg-slate-900 rounded-lg border-2 shadow-sm ${
-                      editingCartIndex !== null
-                        ? "border-amber-400 ring-2 ring-amber-200/60"
-                        : "border-[#00afef]/30"
-                    }`}
-                  >
-                    {editingCartIndex !== null && (
-                      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-amber-200 dark:border-amber-800/50">
-                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-                          Mengedit item keranjang
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleCancelEdit}
-                          className="text-sm font-semibold text-gray-500 dark:text-slate-400 hover:text-gray-800 px-2 py-0.5 rounded hover:bg-gray-100"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    )}
-                    <div className="font-bold text-gray-800 dark:text-slate-100 text-base mb-3">
-                      {selectedMaterial.nama}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      {/* Left: Material Details & Unit */}
-                      <div className="space-y-3">
-                        <div>
-                          <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                            Satuan & Harga
-                          </label>
-                          {selectedMaterial._isKatalogMaklon ? (
-                            <div className="px-3 py-2 text-sm text-gray-700 dark:text-slate-200 border-2 border-[#00afef]/30 rounded-lg bg-gray-50 dark:bg-slate-800">
-                              {selectedUnit?.nama_satuan} - Rp{" "}
-                              {(selectedPelanggan?.member_status
-                                ? selectedUnit?.harga_member ||
-                                  selectedUnit?.harga_jual
-                                : selectedUnit?.harga_jual
-                              )?.toLocaleString("id-ID")}
-                            </div>
-                          ) : (
-                            <select
-                              value={selectedUnit?.id || ""}
-                              onChange={(e) => {
-                                const unit = selectedMaterial.unit_prices.find(
-                                  (u) => u.id === e.target.value,
-                                );
-                                setSelectedUnit(unit || null);
-                              }}
-                              className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
-                            >
-                              {selectedMaterial.unit_prices.map((unit) => (
-                                <option key={unit.id} value={unit.id}>
-                                  {unit.nama_satuan} - Rp{" "}
-                                  {(selectedPelanggan?.member_status
-                                    ? unit.harga_member || unit.harga_jual
-                                    : unit.harga_jual
-                                  ).toLocaleString("id-ID")}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                        </div>
-
-                        {/* Dimensi untuk barang/maklon yang butuh luas. */}
-                        {selectedMaterial.butuh_dimensi_status === 1 && (
-                            <div className="space-y-2">
-                              <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                                Ukuran (Lebar × Panjang, m)
-                              </label>
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <input
-                                    type="number"
-                                    step="0.01"
-                                    value={lebar}
-                                    onChange={(e) => setLebar(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        handleAddToCart();
-                                      }
-                                    }}
-                                    className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
-                                    placeholder="Lebar"
-                                  />
-                                </div>
-                                <div>
-                                  <input
-                                    type="number"
-                                    step="0.01"
-                                    value={panjang}
-                                    onChange={(e) => setPanjang(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        handleAddToCart();
-                                      }
-                                    }}
-                                    className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] dark:bg-slate-800 dark:text-slate-100"
-                                    placeholder="Panjang"
-                                  />
-                                </div>
-                              </div>
-
-                              {/* Pembulatan ukuran roll — hanya barang cetak,
-                                  bukan maklon (maklon: luas sederhana). */}
-                              {!selectedMaterial._isKatalogMaklon &&
-                                panjang &&
-                                lebar && (
-                                <div className="space-y-2">
-                                  <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-slate-300 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={useRounding}
-                                      onChange={(e) =>
-                                        setUseRounding(e.target.checked)
-                                      }
-                                      className="w-4 h-4 text-blue-600 dark:text-blue-300 border-gray-300 rounded focus:ring-blue-500"
-                                    />
-                                    <span className="font-medium">
-                                      Gunakan Pembulatan Ukuran Roll
-                                    </span>
-                                  </label>
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                        {/* Finishing (dropdown popover), ubah harga, biaya tambahan */}
-                        <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <DropdownFinishing
-                              options={finishingOptions}
-                              selected={formFinishing}
-                              onChange={setFormFinishing}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowFormHargaModal(true)}
-                              className={`w-full py-1.5 rounded-lg text-sm font-semibold transition-all border-2 flex items-center justify-center gap-1 ${
-                                formHargaSatuan !== null
-                                  ? "border-[#2266ff] bg-blue-50 dark:bg-blue-900/30 text-[#2266ff] dark:text-blue-300"
-                                  : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 hover:border-[#2266ff]/50"
-                              }`}
-                            >
-                              <svg
-                                className="w-3 h-3 shrink-0"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                                />
-                              </svg>
-                              {formHargaSatuan !== null ? "Harga Ubah" : "Ubah Harga"}
-                            </button>
-                          </div>
-
-                          <div>
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-slate-400">
-                                Biaya Tambahan
-                                {formBiayaTambahan.length > 0 && (
-                                  <span className="ml-1 text-[#00afef]">
-                                    ({formBiayaTambahan.length})
-                                  </span>
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setFormBiayaTambahan([
-                                    ...formBiayaTambahan,
-                                    { label: "", nominal: 0, modal: 0 },
-                                  ])
-                                }
-                                className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[#00afef]/10 hover:bg-[#00afef]/20 text-[#00afef] transition-colors"
-                              >
-                                + Tambah
-                              </button>
-                            </div>
-                            {formBiayaTambahan.length === 0 ? (
-                              <p className="text-xs text-gray-400 dark:text-slate-500">
-                                Ongkir, biaya pasang, dll (opsional)
-                              </p>
-                            ) : (
-                              <div className="space-y-1">
-                                {formBiayaTambahan.map((biaya, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="flex items-center gap-1"
-                                  >
-                                    <input
-                                      type="text"
-                                      value={biaya.label}
-                                      onChange={(e) => {
-                                        const next = [...formBiayaTambahan];
-                                        next[idx] = {
-                                          ...next[idx],
-                                          label: e.target.value,
-                                        };
-                                        setFormBiayaTambahan(next);
-                                      }}
-                                      placeholder="Ongkir, pasang, dll"
-                                      className="flex-1 min-w-0 px-2 py-1 text-xs bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:border-[#00afef]"
-                                    />
-                                    <input
-                                      type="number"
-                                      step="1000"
-                                      min="0"
-                                      value={biaya.nominal || ""}
-                                      onChange={(e) => {
-                                        const next = [...formBiayaTambahan];
-                                        next[idx] = {
-                                          ...next[idx],
-                                          nominal:
-                                            parseFloat(e.target.value) || 0,
-                                        };
-                                        setFormBiayaTambahan(next);
-                                      }}
-                                       placeholder="0"
-                                       className="w-20 px-1.5 py-1 text-xs text-right bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:border-[#00afef] font-semibold"
-                                     />
-                                     <input
-                                       type="number"
-                                       step="1000"
-                                       min="0"
-                                       value={biaya.modal || ""}
-                                       onChange={(e) => {
-                                         const next = [...formBiayaTambahan];
-                                         next[idx] = {
-                                           ...next[idx],
-                                           modal:
-                                             parseFloat(e.target.value) || 0,
-                                         };
-                                         setFormBiayaTambahan(next);
-                                       }}
-                                       placeholder="Modal"
-                                       title="Modal / biaya pihak ketiga (opsional). Porsi ini jadi pengeluaran, sisanya omzet."
-                                       className="w-20 px-1.5 py-1 text-xs text-right bg-amber-50 dark:bg-amber-950/20 text-gray-900 dark:text-slate-100 border border-amber-300 dark:border-amber-800 rounded focus:outline-none focus:border-amber-500 font-semibold"
-                                     />
-                                     <button
-                                       type="button"
-                                       onClick={() =>
-                                         setFormBiayaTambahan(
-                                           formBiayaTambahan.filter(
-                                             (_, i) => i !== idx,
-                                           ),
-                                         )
-                                       }
-                                       className="p-0.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
-                                       aria-label="Hapus biaya"
-                                     >
-                                      <svg
-                                        className="w-3.5 h-3.5"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={2}
-                                      >
-                                        <path
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          d="M6 18L18 6M6 6l12 12"
-                                        />
-                                      </svg>
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right: quantity, roll, add button */}
-                      <div className="space-y-3">
-                        <div>
-                          <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                            {selectedMaterial.butuh_dimensi_status === 1
-                              ? "Jumlah lembar"
-                              : "Jumlah"}
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => {
-                                const current = parseFloat(quantity) || 0;
-                                if (current > 0.01) {
-                                  setQuantity((current - 1).toString());
-                                }
-                              }}
-                              className="w-10 h-10 flex items-center justify-center bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-lg border-2 border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 font-bold transition-colors"
-                            >
-                              −
-                            </button>
-                            <input
-                              type="number"
-                              step="1"
-                              value={quantity}
-                              onChange={(e) => setQuantity(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddToCart();
-                                }
-                              }}
-                              className="flex-1 px-3 py-2 text-base text-center border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] font-semibold dark:bg-slate-800 dark:text-slate-100"
-                              placeholder="1"
-                            />
-                            <button
-                              onClick={() => {
-                                const current = parseFloat(quantity) || 0;
-                                setQuantity((current + 1).toString());
-                              }}
-                              className="w-10 h-10 flex items-center justify-center bg-[#00afef] hover:bg-[#0099dd] rounded-lg border-2 border-[#00afef] text-white font-bold transition-colors"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-
-                        {selectedMaterial.butuh_dimensi_status === 1 &&
-                          useRounding &&
-                          hasValidDimensions && (
-                            <div className="space-y-1.5">
-                              <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300">
-                                Roll yang dipakai
-                              </label>
-                              <select
-                                value={selectedRollSize ?? ""}
-                                onChange={(e) =>
-                                  setSelectedRollSize(
-                                    parseFloat(e.target.value),
-                                  )
-                                }
-                                className="w-full px-3 py-2 text-base border-2 border-[#00afef]/30 rounded-lg focus:outline-none focus:border-[#00afef] bg-white dark:bg-slate-900"
-                              >
-                                {rollSizes
-                                  .map((size) => {
-                                    // Harga nesting-aware per roll (jumlah lembar
-                                    // diperhitungkan). Matematika disembunyikan;
-                                    // kasir hanya melihat total m² + harga.
-                                    const pieceCount = Math.max(
-                                      1,
-                                      Math.round(parseFloat(quantity) || 1),
-                                    );
-                                    const nest = getNestedRollBilling(
-                                      parsedPanjang,
-                                      parsedLebar,
-                                      pieceCount,
-                                      size,
-                                    );
-                                    if (!nest) return null;
-                                    const area = nest.totalAreaRoll;
-                                    const harga =
-                                      selectedPelanggan?.member_status
-                                        ? selectedUnit?.harga_member ||
-                                          selectedUnit?.harga_jual ||
-                                          0
-                                        : selectedUnit?.harga_jual || 0;
-                                    const subRaw = area * harga;
-                                    return (
-                                      <option key={size} value={size}>
-                                        {size} m{" — "}
-                                        {nest.totalPanjangRoll.toFixed(2)} × Roll{" "}
-                                        {size.toFixed(2)} m = {area.toFixed(2)}{" "}
-                                        m² @ Rp {formatPosUnitPrice(harga)} · Rp{" "}
-                                        {subRaw.toLocaleString("id-ID")}
-                                      </option>
-                                    );
-                                  })}
-                              </select>
-                              {rollBillingPreview &&
-                                selectedRollSize != null && (
-                                  <p className="text-sm text-gray-500 dark:text-slate-400 leading-snug">
-                                    Tagih:{" "}
-                                    <span className="font-semibold text-[#00afef]">
-                                      Rp{" "}
-                                      {roundUpToThousand(
-                                        rollBillingPreview.subtotalRaw,
-                                      ).toLocaleString("id-ID")}
-                                    </span>
-                                  </p>
-                                )}
-                            </div>
-                          )}
-
-                        {/* Catatan item — label kustom untuk identifikasi pengambilan barang */}
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-slate-400 shrink-0">
-                            Catatan
-                          </span>
-                          <input
-                            type="text"
-                            value={formCatatanItem}
-                            onChange={(e) => setFormCatatanItem(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleAddToCart();
-                              }
-                            }}
-                            placeholder='mis. "Banner Pecel Lele"'
-                            className="flex-1 min-w-0 px-2 py-1 text-xs bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:border-[#00afef]"
-                          />
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleAddToCart}
-                          className={`w-full py-3 text-white rounded-lg font-bold transition-all shadow-md text-base ${
-                            editingCartIndex !== null
-                              ? "bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
-                              : "bg-gradient-to-r from-[#00afef] to-[#0088cc] hover:from-[#0099dd] hover:to-[#0077bb]"
-                          }`}
-                        >
-                           {editingCartIndex !== null
-                            ? "Simpan perubahan"
-                            : "Tambah ke Keranjang"}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  /* Empty state saat belum ada produk dipilih */
-                  <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg p-6 text-gray-400 dark:text-slate-500">
-                    <svg
-                      className="w-10 h-10 mb-2 opacity-50"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"
-                      />
-                    </svg>
-                    <p className="font-semibold">Pilih barang di kiri</p>
-                    <p className="text-sm mt-1">
-                      Detail &amp; harga akan muncul di sini
-                    </p>
-                  </div>
-                )}
-                  </div>{/* /kanan form edit */}
-                </div>{/* /grid dua kolom */}
-              </div>
-            </div>
+            <TabelRiwayatPenjualan
+              sales={sales}
+              loading={historyLoading}
+              onDelete={handleDeleteSale}
+              onRevert={handleRevertSale}
+              onError={(msg) => showMsg("error", msg)}
+            />
           </div>
-
-          {/* Bar ringkas keranjang — sticky di bawah area kerja */}
-          <BarRingkasKeranjang
-            itemCount={cart.length}
-            total={cartTotal}
-            onOpenOverlay={() => setShowOverlayKeranjang(true)}
-            onParkClick={() => setShowParkirModal(true)}
-            parkedCarts={parkedCarts}
-            onLoadParked={handleLoadParked}
-            onJadikanPenawaran={handleJadikanPenawaran}
-            onDeleteParked={handleDeleteParked}
-          />
-        </div>
-
-        {/* Sales History */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100 mb-1">
-                Riwayat Penjualan
-              </h2>
-              <p className="text-base text-gray-500 dark:text-slate-400">
-                Riwayat semua transaksi penjualan
-              </p>
-            </div>
-            <button
-              onClick={() => setShowReceivableModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white rounded-lg font-semibold hover:from-[#0099dd] hover:to-[#1955ee] transition-all shadow-md hover:shadow-lg"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                />
-              </svg>
-              Terima Piutang
-            </button>
-          </div>
-          <TabelRiwayatPenjualan
-            sales={sales}
-            loading={historyLoading}
-            onDelete={handleDeleteSale}
-            onRevert={handleRevertSale}
-            onError={(msg) => showMsg("error", msg)}
-          />
-        </div>
+        )}
       </div>
 
-      {/* Modals */}
+      {/* Dialog transaksi */}
       <ModalTambahCepatPelanggan
         show={showCustomerModal}
         onClose={() => setShowCustomerModal(false)}
@@ -2651,7 +2290,13 @@ export default function POSPage() {
 
       {/* Overlay keranjang penuh (detail item + pembayaran) */}
       <OverlayKeranjang
-        open={showOverlayKeranjang}
+        open={
+          showOverlayKeranjang &&
+          !showFakturUmumModal &&
+          !confirmDialog &&
+          !confirmState.show &&
+          !menyimpanTransaksi
+        }
         onClose={() => setShowOverlayKeranjang(false)}
         cart={cart}
         roundCartPrices={roundCartPrices}
@@ -2672,7 +2317,7 @@ export default function POSPage() {
         onCatatanChange={setCatatan}
         onPrioritasChange={setPrioritas}
         onPrintTypeChange={setPrintType}
-        onCheckout={handleCheckout}
+        onCheckout={() => handleCheckout()}
         customerName={
           selectedPelanggan?.nama || pencarianPelanggan.trim() || undefined
         }
@@ -2794,7 +2439,10 @@ export default function POSPage() {
         message={confirmState.message}
         confirmText="Ya, Lanjutkan"
         cancelText="Batal"
-        onConfirm={() => { confirmState.onConfirm(); closeConfirm(); }}
+        onConfirm={() => {
+          confirmState.onConfirm();
+          closeConfirm();
+        }}
         onCancel={closeConfirm}
         type={confirmState.type}
       />
@@ -2805,16 +2453,16 @@ export default function POSPage() {
         onChange={setFakturUmumInput}
         onClose={() => setShowFakturUmumModal(false)}
         onConfirm={() => {
-          setFakturUmum({
+          const data = {
             nama: fakturUmumInput.nama.trim(),
             kota: fakturUmumInput.kota.trim() || "Bekasi",
-          });
+          };
+          setFakturUmum(data);
+          setPencarianPelanggan(data.nama);
           setShowFakturUmumModal(false);
-          // re-trigger checkout now that the info is captured
-          setTimeout(() => handleCheckout(), 0);
+          handleCheckout(data);
         }}
       />
-
 
       {showFormHargaModal && selectedMaterial && selectedUnit && (
         <ModalEditHarga
@@ -2850,7 +2498,9 @@ export default function POSPage() {
       )}
 
       {notice && (
-        <ToastNotifikasi type={notice.type} message={notice.message} />
+        <div className="relative z-[110]">
+          <ToastNotifikasi type={notice.type} message={notice.message} />
+        </div>
       )}
     </>
   );

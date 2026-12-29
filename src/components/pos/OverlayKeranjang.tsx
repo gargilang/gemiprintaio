@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CartIcon } from "../icons/PageIcons";
 import { createPortal } from "react-dom";
 import { previewNomorFakturAction } from "@/app/pos/preview-faktur-actions";
 import DropdownKeranjangTersimpan from "@/app/pos/DropdownKeranjangTersimpan";
 import type { ParkedCart } from "@/lib/services/keranjang-tersimpan-service";
 import {
   CashIcon,
+  CheckIcon,
+  TutupIcon,
   TransferIcon,
   QRISIcon,
   CardIcon,
@@ -155,10 +158,8 @@ function getCartItemNamaTampil(item: CartItem): string {
 }
 
 /**
- * Overlay keranjang penuh (portal) dua kolom.
- * Kolom kiri: daftar item keranjang.
- * Kolom kanan: ringkasan total + metode pembayaran + proses bayar.
- * Dipanggil dari BarRingkasKeranjang di halaman POS.
+ * Dialog keranjang dan pembayaran. Pada ponsel kedua bagian ditumpuk
+ * dengan total dan tombol proses tetap terlihat di bawah.
  */
 export default function OverlayKeranjang({
   open,
@@ -292,34 +293,34 @@ export default function OverlayKeranjang({
   const paymentMethods = [
     {
       value: "CASH",
-      label: "Cash",
-      icon: <CashIcon size={16} className="text-black" />,
+      label: "Tunai",
+      icon: <CashIcon size={16} />,
     },
     {
       value: "TRANSFER",
       label: "Transfer",
-      icon: <TransferIcon size={16} className="text-black" />,
+      icon: <TransferIcon size={16} />,
     },
     {
       value: "QRIS",
       label: "QRIS",
-      icon: <QRISIcon size={16} className="text-black" />,
+      icon: <QRISIcon size={16} />,
     },
     {
       value: "DEBIT",
       label: "Debit",
-      icon: <CardIcon size={16} className="text-black" />,
+      icon: <CardIcon size={16} />,
     },
     {
       value: "NET30",
       label: "NET30",
-      icon: <CalendarIcon size={16} className="text-black" />,
+      icon: <CalendarIcon size={16} />,
     },
   ];
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -329,34 +330,16 @@ export default function OverlayKeranjang({
         role="dialog"
         aria-modal="true"
         aria-label="Keranjang"
-        className="w-full max-w-5xl max-h-[90vh] rounded-2xl bg-gradient-to-br from-slate-50 to-gray-100 dark:from-slate-900 dark:to-slate-900 shadow-2xl border-2 border-gray-200 dark:border-slate-800 flex flex-col overflow-hidden"
+        className="w-full min-w-0 max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] rounded-2xl bg-white dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* ===== HEADER ===== */}
-        <div className="shrink-0 flex items-center gap-2 px-5 pt-4 pb-3 border-b border-gray-200 dark:border-slate-800">
-          <div className="bg-gradient-to-br from-[#00afef] to-[#0088cc] p-2 rounded-lg shadow-sm">
-            <svg
-              className="w-5 h-5 text-white"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <h3 className="text-xl font-bold text-gray-800 dark:text-slate-100 leading-tight">
-              Keranjang
+        {/* Judul dan tindakan keranjang */}
+        <div className="shrink-0 flex items-center gap-2 px-3 py-3 sm:px-5 bg-[var(--navy)] text-white dark:bg-[var(--navy)] dark:text-white">
+          <CartIcon size={24} className="hidden sm:block text-[var(--cyan)] dark:text-[var(--cyan)]" />
+          <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="text-lg font-bold leading-tight">
+              Keranjang ({cart.length})
             </h3>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <p className="text-sm text-gray-500 dark:text-slate-400">
-                {cart.length} item
-              </p>
+            <div className="flex items-center gap-2 flex-wrap">
               {onParkClick && (
                 <button
                   type="button"
@@ -401,42 +384,20 @@ export default function OverlayKeranjang({
             </div>
           </div>
 
-          <div className="text-right shrink-0">
-            <p className="text-sm font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">
-              Total
-            </p>
-            <p className="text-xl font-bold text-[#00afef] leading-tight">
-              Rp {total.toLocaleString("id-ID")}
-            </p>
-          </div>
-
-          {/* Tombol tutup */}
           <button
             type="button"
             onClick={onClose}
-            className="ml-2 p-1.5 rounded-lg text-gray-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-800 transition-colors"
+            className="shrink-0 p-2 rounded-lg hover:bg-white/15 dark:hover:bg-white/15"
             aria-label="Tutup keranjang"
           >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+            <TutupIcon size={20} />
           </button>
         </div>
 
-        {/* ===== BODY DUA KOLOM ===== */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
-          {/* ---- KIRI: Daftar item ---- */}
-          <div className="overflow-y-auto px-4 py-3 space-y-2 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-slate-800">
+        {/* Pada ponsel daftar dan pembayaran berbagi satu area gulir. */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-2 lg:overflow-hidden">
+          {/* Daftar barang */}
+          <div className="min-w-0 wrap-anywhere lg:overflow-y-auto px-3 sm:px-4 py-3 space-y-2 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-slate-800">
             {cart.length === 0 ? (
               <div className="text-center py-12 text-gray-500 dark:text-slate-400">
                 <svg
@@ -470,11 +431,11 @@ export default function OverlayKeranjang({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-base text-gray-800 dark:text-slate-100 truncate">
+                        <div className="font-semibold text-base text-gray-800 dark:text-slate-100">
                           {getCartItemNamaTampil(item)}
                         </div>
                         {item.catatan_item && (
-                          <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5 truncate">
+                          <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">
                             {item.catatan_item}
                           </div>
                         )}
@@ -515,7 +476,7 @@ export default function OverlayKeranjang({
                               </span>
                             )}
                         </div>
-                        <div className="text-base font-bold text-[#00afef] mt-1">
+                        <div className="text-base font-bold tabular-nums text-blue-700 dark:text-[var(--cyan)] mt-1">
                           Rp {lineTotal.toLocaleString("id-ID")}
                         </div>
                         {itemBiayaTotal > 0 && (
@@ -649,12 +610,12 @@ export default function OverlayKeranjang({
             )}
           </div>
 
-          {/* ---- KANAN: Pembayaran ---- */}
-          <div className="overflow-y-auto flex flex-col">
+          {/* Pembayaran */}
+          <div className="min-w-0 lg:overflow-y-auto flex flex-col">
             {/* Baris bulatkan + Lihat Faktur */}
             {cart.length > 0 && (
               <div className="shrink-0 px-4 py-2.5 border-b border-gray-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   {hasRoundingChoice ? (
                     <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-slate-300 cursor-pointer">
                       <input
@@ -702,15 +663,14 @@ export default function OverlayKeranjang({
             )}
 
             {/* Panel pembayaran */}
-            <div className="flex-1 px-4 pb-4 pt-3 space-y-2.5 bg-gradient-to-br from-slate-50 to-gray-100 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex-1 px-3 sm:px-4 py-3 space-y-3 bg-slate-50 dark:bg-slate-900">
               {biayaTambahanTotal > 0 && (
-                <div className="flex items-center justify-between text-xs px-2 py-1.5 rounded-lg bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800/50">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs px-2 py-1.5 rounded-lg bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800/50">
                   <span className="text-gray-600 dark:text-slate-400">
-                    Subtotal barang Rp {subtotalItems.toLocaleString("id-ID")}
-                    {" + biaya tambahan"}
+                    Barang Rp {subtotalItems.toLocaleString("id-ID")}
                   </span>
-                  <span className="font-bold text-[#00afef]">
-                    Rp {biayaTambahanTotal.toLocaleString("id-ID")}
+                  <span className="font-semibold text-blue-800 dark:text-[var(--cyan)]">
+                    + Biaya Rp {biayaTambahanTotal.toLocaleString("id-ID")}
                   </span>
                 </div>
               )}
@@ -721,7 +681,7 @@ export default function OverlayKeranjang({
                   Metode Pembayaran
                 </label>
                 <div
-                  className="flex gap-1.5 overflow-x-auto pb-0.5 scroll-smooth [scrollbar-width:thin]"
+                  className="grid grid-cols-2 min-[390px]:grid-cols-3 sm:grid-cols-5 gap-1.5"
                   role="group"
                   aria-label="Metode pembayaran"
                 >
@@ -729,22 +689,15 @@ export default function OverlayKeranjang({
                     <button
                       key={method.value}
                       type="button"
+                      aria-pressed={paymentMethod === method.value}
                       onClick={() => onPaymentMethodChange(method.value)}
-                      className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-all border-2 ${
+                      className={`flex items-center justify-center gap-1 px-1 py-2 rounded-lg text-sm font-semibold transition-all border-2 ${
                         paymentMethod === method.value
-                          ? "bg-[#00afef] text-white border-[#00afef] shadow-sm"
+                          ? "bg-blue-700 text-white border-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:border-[var(--cyan)] shadow-sm"
                           : "bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-slate-800 hover:border-[#00afef]/50"
                       }`}
                     >
-                      <div
-                        className={
-                          paymentMethod === method.value
-                            ? "brightness-0 invert"
-                            : ""
-                        }
-                      >
-                        {method.icon}
-                      </div>
+                      {method.icon}
                       {method.label}
                     </button>
                   ))}
@@ -752,13 +705,14 @@ export default function OverlayKeranjang({
               </div>
 
               {/* Jumlah bayar + uang pas + kilat */}
-              <div className="flex items-end gap-2">
-                <div className="flex-1 min-w-0">
-                  <label className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="basis-full sm:flex-1 min-w-0">
+                  <label htmlFor="jumlah-dibayar-pos" className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1">
                     Jumlah Dibayar (Rp)
                   </label>
                   <input
                     type="number"
+                    id="jumlah-dibayar-pos"
                     step="1000"
                     value={jumlahBayar}
                     onChange={(e) => onJumlahBayarChange(e.target.value)}
@@ -776,7 +730,7 @@ export default function OverlayKeranjang({
                 <button
                   type="button"
                   onClick={() => onJumlahBayarChange(String(total))}
-                  className="shrink-0 flex items-center justify-center px-3 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg border-2 border-emerald-600 hover:border-emerald-700 transition-colors h-[42px] cursor-pointer whitespace-nowrap"
+                  className="max-sm:grow shrink-0 flex items-center justify-center px-3 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg border-2 border-emerald-600 hover:border-emerald-700 transition-colors h-[42px] cursor-pointer whitespace-nowrap"
                   title="Isi jumlah bayar dengan total (uang pas)"
                 >
                   <span className="text-xs font-bold uppercase tracking-wide">Uang Pas</span>
@@ -824,7 +778,7 @@ export default function OverlayKeranjang({
                         : "bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-700"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
                       className={`text-sm font-bold ${
                         kembalian > 0
@@ -851,7 +805,7 @@ export default function OverlayKeranjang({
                     >
                       {kembalian > 0 || kurang > 0
                         ? `Rp ${(kembalian || kurang).toLocaleString("id-ID")}`
-                        : "✓"}
+                        : <CheckIcon size={18} />}
                     </span>
                   </div>
                   {kembalian > 0 && changeBreakdown.length > 0 && (
@@ -886,7 +840,7 @@ export default function OverlayKeranjang({
                 </div>
               )}
 
-              {/* Catatan — collapsible */}
+              {/* Catatan opsional */}
               <div>
                 <button
                   type="button"
@@ -913,7 +867,7 @@ export default function OverlayKeranjang({
                 <label className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1">
                   Cetak setelah transaksi
                 </label>
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {(
                     [
                       { value: "thermal", label: "Struk", hint: "80mm" },
@@ -925,10 +879,11 @@ export default function OverlayKeranjang({
                     <button
                       key={opt.value}
                       type="button"
+                      aria-pressed={printType === opt.value}
                       onClick={() => onPrintTypeChange(opt.value)}
                       className={`py-2 px-1 rounded-lg border-2 text-sm font-semibold transition-all flex flex-col items-center justify-center leading-tight ${
                         printType === opt.value
-                          ? "bg-[#00afef] text-white border-[#00afef]"
+                          ? "bg-blue-700 text-white border-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:border-[var(--cyan)]"
                           : "bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 border-gray-300 hover:border-[#00afef]"
                       }`}
                     >
@@ -937,7 +892,7 @@ export default function OverlayKeranjang({
                         <span
                           className={`text-xs ${
                             printType === opt.value
-                              ? "text-white/80"
+                              ? "text-white dark:text-[var(--navy)]"
                               : "text-gray-500 dark:text-slate-400"
                           }`}
                         >
@@ -949,30 +904,29 @@ export default function OverlayKeranjang({
                 </div>
               </div>
 
-              {/* Tombol proses pembayaran */}
-              <button
-                type="button"
-                onClick={onCheckout}
-                disabled={cart.length === 0}
-                className="w-full py-3 bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white rounded-lg font-bold text-base hover:from-[#0099dd] hover:to-[#1955ee] transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                Proses Pembayaran
-              </button>
             </div>
           </div>
+        </div>
+
+        {/* Total dan tombol selalu terlihat meskipun daftar panjang. */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-900 sm:px-5">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:gap-4">
+            <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+              Total
+            </span>
+            <strong className="text-xl tabular-nums text-[var(--navy)] dark:text-white">
+              Rp {total.toLocaleString("id-ID")}
+            </strong>
+          </div>
+          <button
+            type="button"
+            onClick={onCheckout}
+            disabled={cart.length === 0}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-base font-bold text-white hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 sm:w-auto sm:min-w-64"
+          >
+            <CheckIcon size={20} />
+            Proses Pembayaran
+          </button>
         </div>
       </div>
     </div>,
