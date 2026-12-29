@@ -125,13 +125,13 @@ export default function Masuk() {
             </span>
           </div>
           <Image
-            src="/assets/images/mesin-cetak.svg"
-            alt=""
-            width={700}
-            height={500}
+            src="/assets/images/mesin-cetak-asli.png"
+            alt="Mesin cetak large-format gemiprint"
+            width={637}
+            height={450}
             unoptimized
             priority
-            className={`h-auto w-full max-w-[12rem] lg:block lg:max-w-none ${daftar ? "hidden" : "max-lg:[@media(max-height:740px)]:hidden"}`}
+            className={`h-auto w-full max-w-[14rem] drop-shadow-[0_20px_28px_rgba(10,27,61,0.22)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.65)] lg:block lg:max-w-[34rem] ${daftar ? "hidden" : "max-lg:[@media(max-height:740px)]:hidden"}`}
           />
         </div>
         <section
