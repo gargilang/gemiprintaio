@@ -113,7 +113,7 @@ export default function ModalLaporanBulanan({ onClose, showNotification }: Props
         allowDismiss={!generating}
         maxWidthClass="max-w-2xl"
         header={
-          <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 px-6 py-4 flex items-center justify-between shrink-0">
+          <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white">
             <h3 className="text-xl font-bold text-white">
               Laporan Manajemen Bulanan
             </h3>
@@ -121,7 +121,7 @@ export default function ModalLaporanBulanan({ onClose, showNotification }: Props
               type="button"
               onClick={onClose}
               disabled={generating}
-              className="p-2 hover:bg-white/20 rounded-lg transition-colors shrink-0 disabled:opacity-50"
+              className="shrink-0 rounded-lg p-2 transition-colors hover:bg-white/20 disabled:opacity-50"
               aria-label="Tutup"
             >
               <svg
@@ -155,7 +155,7 @@ export default function ModalLaporanBulanan({ onClose, showNotification }: Props
               type="button"
               onClick={() => handleGenerate("preview")}
               disabled={generating || !selectedPeriodId}
-              className="px-4 py-2 rounded-lg border border-indigo-400 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-slate-700 disabled:opacity-50"
+              className="rounded-lg border border-[var(--blue)] px-4 py-2 text-sm font-semibold text-[var(--blue)] hover:bg-blue-50 disabled:opacity-50 dark:border-[var(--cyan)] dark:text-[var(--cyan)] dark:hover:bg-slate-700"
             >
               {generating ? "Memuat..." : "Pratinjau"}
             </button>
@@ -163,7 +163,7 @@ export default function ModalLaporanBulanan({ onClose, showNotification }: Props
               type="button"
               onClick={() => handleGenerate("print")}
               disabled={generating || !selectedPeriodId}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2 text-sm font-bold text-[var(--navy)] hover:bg-cyan-200 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             >
               <PrinterIcon size={16} />
               {generating ? "Memuat..." : "Cetak / PDF"}
@@ -226,7 +226,7 @@ export default function ModalLaporanBulanan({ onClose, showNotification }: Props
                 />
               </div>
 
-              <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-700 rounded-lg px-4 py-3 text-sm text-indigo-800 dark:text-indigo-200">
+              <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-slate-800 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-100">
                 Laporan untuk: <strong>{periodeLabel}</strong>. Dokumen akan
                 memuat ringkasan KPI, posisi hutang/piutang, dan riwayat buku
                 kas selengkapnya.

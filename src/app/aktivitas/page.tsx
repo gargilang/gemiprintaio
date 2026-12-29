@@ -1,30 +1,15 @@
 "use client";
 
 /**
- * Halaman Log Audit — audit log view-only.
- *
- * Menampilkan timeline event yang sensitive untuk owner percetakan:
- *   - Pembelian dibatalkan (siapa, kapan, alasan)
- *   - Penjualan dibatalkan
- *   - Adjustment stok manual
- *   - Barang rusak
- *   - NSFP yang dibatalkan
- *
- * Tidak ada tombol edit/delete — audit log harus immutable.
+ * Halaman Log Audit — catatan permanen hanya-baca dan tab Laporan PPN.
  */
 
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import LaporanPpnPanel from "@/components/LaporanPpnPanel";
 import { getAuditLogAction } from "./actions";
-import {
-  ShoppingCartIcon,
-  CardIcon,
-  TrashIcon,
-  ClipboardIcon,
-} from "@/components/icons/ContentIcons";
-import { StockAdjustmentIcon } from "@/components/icons/PageIcons";
+import { SearchIcon } from "@/components/icons/ContentIcons";
+import { AuditLogIcon } from "@/components/icons/PageIcons";
 
 interface AuditEvent {
   id: string;
@@ -40,36 +25,41 @@ interface AuditEvent {
 
 const KIND_META: Record<
   AuditEvent["kind"],
-  { label: string; color: string; icon: ReactNode }
+  { label: string; badgeClass: string }
 > = {
   PURCHASE_VOID: {
     label: "Pembelian dibatalkan",
-    color: "bg-rose-100 text-rose-800",
-    icon: <ShoppingCartIcon size={24} />,
+    badgeClass:
+      "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200",
   },
   SALE_VOID: {
     label: "Penjualan dibatalkan",
-    color:
-      "bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200",
-    icon: <CardIcon size={24} />,
+    badgeClass:
+      "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
   },
   ADJUSTMENT: {
-    label: "Adjustment stok",
-    color:
-      "bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200",
-    icon: <StockAdjustmentIcon size={24} />,
+    label: "Penyesuaian stok",
+    badgeClass:
+      "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
   },
   WASTE: {
     label: "Barang rusak",
-    color: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200",
-    icon: <TrashIcon size={24} />,
+    badgeClass: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
   },
   NSFP_CANCEL: {
     label: "NSFP batal",
-    color: "bg-gray-200 text-gray-700 dark:text-slate-300",
-    icon: <ClipboardIcon size={24} />,
+    badgeClass:
+      "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100",
   },
 };
+
+const KIND_ORDER: AuditEvent["kind"][] = [
+  "PURCHASE_VOID",
+  "SALE_VOID",
+  "ADJUSTMENT",
+  "WASTE",
+  "NSFP_CANCEL",
+];
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
@@ -80,7 +70,19 @@ function formatDateTime(iso: string): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
   });
+}
+
+function formatAmountSummary(event: AuditEvent): string | null {
+  if (!event.amount_label) return null;
+  if (
+    event.amount != null &&
+    (event.kind === "PURCHASE_VOID" || event.kind === "SALE_VOID")
+  ) {
+    return `${event.amount_label}: Rp ${Number(event.amount).toLocaleString("id-ID")}`;
+  }
+  return event.amount_label;
 }
 
 type AuditTab = "activity" | "ppn";
@@ -88,49 +90,101 @@ type AuditTab = "activity" | "ppn";
 export default function AktivitasPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<AuditTab>(
-    searchParams.get("tab") === "ppn" ? "ppn" : "activity",
-  );
+  const tabFromUrl: AuditTab =
+    searchParams.get("tab") === "ppn" ? "ppn" : "activity";
+  const [activeTab, setActiveTab] = useState<AuditTab>(tabFromUrl);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filterKind, setFilterKind] = useState<"ALL" | AuditEvent["kind"]>(
     "ALL",
   );
+  const [cari, setCari] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [appliedRange, setAppliedRange] = useState<{
+    from: string;
+    to: string;
+  }>({ from: "", to: "" });
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const load = async () => {
+  const load = async (rangeFrom = from, rangeTo = to) => {
     setLoading(true);
+    setError(null);
     try {
       const rows = await getAuditLogAction({
-        from: from || undefined,
-        to: to || undefined,
+        from: rangeFrom || undefined,
+        to: rangeTo || undefined,
         limit: 500,
       });
       setEvents(rows as AuditEvent[]);
-    } catch (e) {
-      console.error(e);
+      setAppliedRange({ from: rangeFrom, to: rangeTo });
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Gagal memuat log aktivitas.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    load();
+    void load("", "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    setActiveTab(searchParams.get("tab") === "ppn" ? "ppn" : "activity");
-  }, [searchParams]);
+    setActiveTab(tabFromUrl);
+  }, [tabFromUrl]);
 
-  const filtered =
-    filterKind === "ALL" ? events : events.filter((e) => e.kind === filterKind);
+  const toggleExpand = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
-  const tabs: Array<{ id: AuditTab; label: string }> = [
-    { id: "activity", label: "Aktivitas Audit" },
-    { id: "ppn", label: "Laporan PPN" },
-  ];
+  // 1) Filter pencarian sebelum hitung jumlah per jenis
+  const eventsBySearch = useMemo(() => {
+    const q = cari.trim().toLowerCase();
+    if (!q) return events;
+    return events.filter((e) => {
+      const hay = `${e.title} ${e.reason || ""} ${e.actor_id || ""} ${e.ref_id || ""} ${KIND_META[e.kind].label}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [events, cari]);
+
+  const hitunganJenis = useMemo(() => {
+    const counts: Record<"ALL" | AuditEvent["kind"], number> = {
+      ALL: eventsBySearch.length,
+      PURCHASE_VOID: 0,
+      SALE_VOID: 0,
+      ADJUSTMENT: 0,
+      WASTE: 0,
+      NSFP_CANCEL: 0,
+    };
+    for (const e of eventsBySearch) {
+      counts[e.kind] += 1;
+    }
+    return counts;
+  }, [eventsBySearch]);
+
+  // 2) Filter jenis
+  const filtered = useMemo(() => {
+    if (filterKind === "ALL") return eventsBySearch;
+    return eventsBySearch.filter((e) => e.kind === filterKind);
+  }, [eventsBySearch, filterKind]);
+
+  const rangeChanged = appliedRange.from !== from || appliedRange.to !== to;
+
+  const handleReset = () => {
+    setCari("");
+    setFilterKind("ALL");
+    setFrom("");
+    setTo("");
+    void load("", "");
+  };
 
   const handleTabChange = (tabId: AuditTab) => {
     setActiveTab(tabId);
@@ -141,178 +195,431 @@ export default function AktivitasPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-2">
-        <div className="flex gap-2">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleTabChange(tab.id)}
-              className={`flex-1 px-4 h-12 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 whitespace-nowrap text-base ${
-                activeTab === tab.id
-                  ? "bg-gradient-to-r from-slate-600 to-slate-700 text-white shadow-md"
-                  : "bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* Header merek gemiprint */}
+      <div className="space-y-4 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+              <AuditLogIcon size={32} className="shrink-0 text-[var(--cyan)]" />
+              {activeTab === "ppn" ? "Laporan PPN" : "Log Audit"}
+            </h1>
+            <p className="mt-1 text-sm text-blue-50">
+              {activeTab === "ppn"
+                ? "Rekap PPN Keluaran (penjualan) dan PPN Masukan (pembelian) per Masa Pajak untuk cross-check Coretax DJP."
+                : "Catatan permanen hanya-baca atas pembatalan transaksi, penyesuaian stok, barang rusak, dan pembatalan NSFP."}
+            </p>
+          </div>
+        </div>
+
+        {/* Tab navigasi */}
+        <div
+          role="tablist"
+          aria-label="Bagian log audit"
+          className="flex flex-wrap gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "activity"}
+            onClick={() => handleTabChange("activity")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "activity"
+                ? "bg-[var(--cyan)] text-[var(--navy)] shadow-sm"
+                : "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+            }`}
+          >
+            Aktivitas Audit
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "ppn"}
+            onClick={() => handleTabChange("ppn")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "ppn"
+                ? "bg-[var(--cyan)] text-[var(--navy)] shadow-sm"
+                : "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+            }`}
+          >
+            Laporan PPN
+          </button>
         </div>
       </div>
 
       {activeTab === "ppn" ? (
-        <LaporanPpnPanel />
+        <LaporanPpnPanel embedded />
       ) : (
         <>
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-gradient-to-br from-slate-600 to-slate-700 rounded-xl">
-              <svg
-                className="w-8 h-8 text-white"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-                />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">
-                Aktivitas Audit
-              </h1>
-              <p className="text-base text-gray-500 dark:text-slate-400">
-                Catatan permanen pembatalan transaksi, penyesuaian stok, barang
-                rusak, dan pembatalan NSFP.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          {/* Filter rentang tanggal & pencarian */}
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Jenis
-                </label>
-                <select
-                  value={filterKind}
-                  onChange={(e) => setFilterKind(e.target.value as any)}
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg"
+                <label
+                  htmlFor="audit-dari"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
                 >
-                  <option value="ALL">Semua</option>
-                  <option value="PURCHASE_VOID">Pembelian dibatalkan</option>
-                  <option value="SALE_VOID">Penjualan dibatalkan</option>
-                  <option value="ADJUSTMENT">Penyesuaian stok</option>
-                  <option value="WASTE">Barang rusak</option>
-                  <option value="NSFP_CANCEL">NSFP batal</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Dari tanggal
+                  Dari Tanggal
                 </label>
                 <input
+                  id="audit-dari"
                   type="date"
                   value={from}
                   onChange={(e) => setFrom(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg"
+                  className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Sampai tanggal
+                <label
+                  htmlFor="audit-sampai"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
+                >
+                  Sampai Tanggal
                 </label>
                 <input
+                  id="audit-sampai"
                   type="date"
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg"
+                  className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
                 />
               </div>
-              <div className="flex items-end">
+              <div>
+                <label
+                  htmlFor="audit-cari"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
+                >
+                  Pencarian
+                </label>
+                <div className="relative">
+                  <SearchIcon
+                    size={16}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    id="audit-cari"
+                    type="search"
+                    placeholder="Pelaku, referensi, atau keterangan..."
+                    value={cari}
+                    onChange={(e) => setCari(e.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-[var(--cyan)]"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={load}
-                  className="px-4 py-2.5 bg-slate-700 text-white rounded-lg hover:bg-slate-800 w-full"
+                  onClick={() => load()}
+                  disabled={loading}
+                  className="flex-1 rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
                 >
-                  Terapkan filter
+                  {loading ? "Memuat..." : "Terapkan"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  disabled={loading}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  Atur Ulang
                 </button>
               </div>
             </div>
-            <p className="text-sm text-gray-500 dark:text-slate-400">
-              {filtered.length} event
-              {from || to ? " dalam rentang tanggal" : ""}
-            </p>
+
+            {/* Filter jenis berhitungan aktual */}
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Filter jenis aktivitas"
+            >
+              {(["ALL", ...KIND_ORDER] as const).map((k) => {
+                const aktif = filterKind === k;
+                const label = k === "ALL" ? "Semua" : KIND_META[k].label;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={aktif}
+                    onClick={() => setFilterKind(k)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      aktif
+                        ? "border-[var(--navy)] bg-[var(--navy)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
+                        aktif
+                          ? "bg-white/20 text-white dark:bg-[var(--navy)]/15 dark:text-[var(--navy)]"
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {hitunganJenis[k]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                Menampilkan{" "}
+                <strong className="tabular-nums text-slate-700 dark:text-slate-200">
+                  {filtered.length}
+                </strong>{" "}
+                aktivitas
+                {appliedRange.from || appliedRange.to
+                  ? ` (rentang ${appliedRange.from || "awal"} s.d. ${appliedRange.to || "sekarang"})`
+                  : " (hingga 500 terbaru)"}
+              </span>
+              {rangeChanged && (
+                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  Rentang tanggal berubah — klik Terapkan
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800">
+          {error && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => load()}
+                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
+          {/* Tabel / daftar aktivitas */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             {loading ? (
-              <div className="text-gray-500 dark:text-slate-400 py-12 text-center">
-                Memuat aktivitas...
+              <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                Memuat log aktivitas...
               </div>
             ) : filtered.length === 0 ? (
-              <div className="text-gray-400 py-12 text-center">
-                Tidak ada event dalam rentang ini.
+              <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                Tidak ada catatan aktivitas yang cocok dengan filter ini.
               </div>
             ) : (
-              <ul className="divide-y divide-gray-100">
-                {filtered.map((event) => {
-                  const meta = KIND_META[event.kind];
-                  return (
-                    <li
-                      key={event.id}
-                      className="p-4 hover:bg-gray-50 dark:hover:bg-slate-800"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className="text-slate-600 dark:text-slate-300 flex-shrink-0"
-                          aria-hidden
-                        >
-                          {meta.icon}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded text-sm font-medium ${meta.color}`}
-                            >
-                              {meta.label}
-                            </span>
-                            <span className="text-sm text-gray-500 dark:text-slate-400">
-                              {formatDateTime(event.occurred_at)}
-                            </span>
-                            {event.actor_id && (
-                              <span className="text-sm text-gray-400">
-                                oleh {event.actor_id}
-                              </span>
+              <>
+                {/* Desktop table */}
+                <div className="hidden overflow-x-auto lg:block">
+                  <table className="w-full text-sm">
+                    <thead className="bg-[var(--navy)] text-left text-xs font-semibold uppercase tracking-wide text-white">
+                      <tr>
+                        <th className="px-4 py-3">Waktu ↓</th>
+                        <th className="px-4 py-3">Pelaku</th>
+                        <th className="px-4 py-3">Tindakan</th>
+                        <th className="px-4 py-3">Referensi / Nilai</th>
+                        <th className="px-4 py-3">Keterangan</th>
+                        <th className="px-4 py-3 text-right">Rincian</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-800 dark:divide-slate-800 dark:text-slate-200">
+                      {filtered.map((event) => {
+                        const meta = KIND_META[event.kind];
+                        const isExpanded = expanded.has(event.id);
+                        const detailId = `audit-detail-${event.id}`;
+                        const amountText = formatAmountSummary(event);
+                        return (
+                          <Fragment key={event.id}>
+                            <tr className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                              <td className="px-4 py-3 whitespace-nowrap text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                                {formatDateTime(event.occurred_at)}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
+                                {event.actor_id ? (
+                                  <span className="font-mono break-all">
+                                    {event.actor_id}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 dark:text-slate-500">
+                                    Tidak tercatat
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
+                                >
+                                  {meta.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-xs">
+                                <div className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                  {event.ref_id || "—"}
+                                </div>
+                                {amountText && (
+                                  <div className="mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">
+                                    {amountText}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="max-w-sm px-4 py-3">
+                                <p className="font-semibold text-slate-900 dark:text-white line-clamp-1">
+                                  {event.title}
+                                </p>
+                                {event.reason && (
+                                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                                    {event.reason}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  aria-controls={detailId}
+                                  onClick={() => toggleExpand(event.id)}
+                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus:ring-[var(--cyan)]"
+                                >
+                                  {isExpanded ? "Tutup" : "Rincian"}
+                                </button>
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr className="bg-slate-50/80 dark:bg-slate-950/60">
+                                <td colSpan={6} className="px-4 py-3">
+                                  <div
+                                    id={detailId}
+                                    className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                                  >
+                                    <div>
+                                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                        Objek / Judul Lengkap
+                                      </p>
+                                      <p className="mt-0.5 break-words font-semibold text-slate-900 dark:text-white">
+                                        {event.title}
+                                      </p>
+                                    </div>
+                                    {event.reason && (
+                                      <div>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                          Alasan / Catatan Lengkap
+                                        </p>
+                                        <p className="mt-0.5 whitespace-pre-wrap break-words rounded-lg border-l-4 border-[var(--gemi)] bg-slate-50 px-3 py-2 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                                          {event.reason}
+                                        </p>
+                                      </div>
+                                    )}
+                                    <div className="grid grid-cols-1 gap-2 text-xs text-slate-600 dark:text-slate-400 sm:grid-cols-3">
+                                      <div>
+                                        <span className="font-semibold">
+                                          ID Entri:{" "}
+                                        </span>
+                                        <span className="font-mono break-all">
+                                          {event.id}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="font-semibold">
+                                          Referensi:{" "}
+                                        </span>
+                                        <span className="font-mono break-all">
+                                          {event.ref_id || "—"}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="font-semibold">
+                                          Waktu ISO:{" "}
+                                        </span>
+                                        <span className="font-mono break-all">
+                                          {event.occurred_at}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
                             )}
-                          </div>
-                          <p className="font-medium text-gray-800 dark:text-slate-100 mt-1 truncate">
-                            {event.title}
-                          </p>
-                          {event.amount_label && (
-                            <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-                              {event.amount_label}
-                              {event.amount != null &&
-                              (event.kind === "PURCHASE_VOID" ||
-                                event.kind === "SALE_VOID")
-                                ? `: Rp ${Number(event.amount).toLocaleString("id-ID")}`
-                                : ""}
-                            </p>
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Kartu responsif ponsel / tablet */}
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 lg:hidden">
+                  {filtered.map((event) => {
+                    const meta = KIND_META[event.kind];
+                    const isExpanded = expanded.has(event.id);
+                    const detailId = `audit-detail-mob-${event.id}`;
+                    const amountText = formatAmountSummary(event);
+                    return (
+                      <div key={event.id} className="space-y-2 p-4 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
+                          >
+                            {meta.label}
+                          </span>
+                          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                            {formatDateTime(event.occurred_at)}
+                          </span>
+                        </div>
+                        <p className="break-words font-bold text-slate-900 dark:text-white">
+                          {event.title}
+                        </p>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                          <span>
+                            Pelaku:{" "}
+                            <span className="font-mono text-slate-800 dark:text-slate-200">
+                              {event.actor_id || "Tidak tercatat"}
+                            </span>
+                          </span>
+                          {event.ref_id && (
+                            <span>
+                              Ref:{" "}
+                              <span className="font-mono text-slate-800 dark:text-slate-200">
+                                {event.ref_id}
+                              </span>
+                            </span>
                           )}
-                          {event.reason && (
-                            <p className="text-base text-gray-600 dark:text-slate-300 mt-1 italic border-l-4 border-gray-200 dark:border-slate-800 pl-3">
-                              “{event.reason}”
-                            </p>
+                          {amountText && (
+                            <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                              {amountText}
+                            </span>
                           )}
                         </div>
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={detailId}
+                          onClick={() => toggleExpand(event.id)}
+                          className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          {isExpanded ? "Tutup Rincian" : "Lihat Rincian"}
+                        </button>
+                        {isExpanded && (
+                          <div
+                            id={detailId}
+                            className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/70"
+                          >
+                            {event.reason && (
+                              <p className="whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200">
+                                {event.reason}
+                              </p>
+                            )}
+                            <p className="font-mono break-all text-slate-500 dark:text-slate-400">
+                              ID: {event.id}
+                            </p>
+                            <p className="font-mono break-all text-slate-500 dark:text-slate-400">
+                              ISO: {event.occurred_at}
+                            </p>
+                          </div>
+                        )}
                       </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         </>
