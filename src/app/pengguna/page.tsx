@@ -1,32 +1,26 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import ModalFormShell from "@/components/ModalFormShell";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
-import FormPenggunaModal from "./FormPenggunaModal";
+import FormPenggunaModal, { type AppRole } from "./FormPenggunaModal";
 import MenuAksi from "@/components/MenuAksi";
+import JudulDaftar from "@/components/JudulDaftar";
 import ToastNotifikasi, {
   NotificationToastProps,
 } from "@/components/ToastNotifikasi";
 import {
   UsersIcon,
-  CheckIcon,
-  CrownIcon,
   KeyIcon,
+  SearchIcon,
+  PencilIcon,
+  TrashIcon,
+  CheckIcon,
 } from "@/components/icons/ContentIcons";
 import { getUsersAction, updateUserAction, deleteUserAction } from "./actions";
 import { fetchSessionUser, getCachedSessionUser } from "@/lib/client-session";
 import { useCachedData } from "@/lib/use-cached-data";
-
-type AppRole =
-  | "admin"
-  | "manager"
-  | "staff"
-  | "kasir"
-  | "operator"
-  | "user"
-  | "demo";
 
 interface User {
   id: string;
@@ -40,6 +34,54 @@ interface User {
   updated_at?: string;
 }
 
+interface Credential {
+  id: string;
+  pemilik_id: string;
+  nama_layanan: string;
+  nama_pengguna_akun: string;
+  catatan: string;
+  privat_status: boolean;
+  dapat_melihat_password: boolean;
+}
+
+type SectionTab = "users" | "passwords";
+type StatusFilter = "Semua" | "Aktif" | "Nonaktif";
+type CredFilter = "Semua" | "Pribadi" | "Tim";
+
+const ROLE_LABEL: Record<AppRole, string> = {
+  admin: "Admin",
+  manager: "Manajer",
+  staff: "Staf",
+  kasir: "Kasir",
+  operator: "Operator",
+  user: "Pengguna",
+  demo: "Demo",
+};
+
+const ROLE_BADGE_CLASS: Record<AppRole, string> = {
+  admin:
+    "bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200",
+  manager: "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-200",
+  staff: "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200",
+  kasir:
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
+  operator: "bg-cyan-100 text-cyan-900 dark:bg-cyan-900/50 dark:text-cyan-200",
+  demo: "bg-orange-100 text-orange-900 dark:bg-orange-900/50 dark:text-orange-200",
+  user: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+};
+
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => Array.from(part)[0])
+      .join("")
+      .toUpperCase() || "?"
+  );
+}
+
 export default function UsersPage() {
   const router = useRouter();
   const initialUser =
@@ -47,52 +89,46 @@ export default function UsersPage() {
       ? (getCachedSessionUser() as User | null)
       : null;
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser);
-  const isPrivileged =
-    initialUser?.role === "admin" ||
-    initialUser?.role === "manager" ||
-    initialUser?.role === "demo";
+
+  const canViewUsers =
+    currentUser?.role === "admin" ||
+    currentUser?.role === "manager" ||
+    currentUser?.role === "demo";
+  const canManageUsers =
+    currentUser?.role === "admin" || currentUser?.role === "manager";
+  const isDemo = currentUser?.role === "demo";
+
+  const [activeTab, setActiveTab] = useState<SectionTab>("users");
+
   const {
     data: usersData,
     isLoading: usersLoading,
+    error: usersError,
     mutate: mutateUsers,
-  } = useCachedData<User[]>(isPrivileged ? "users" : null, async () => {
+  } = useCachedData<User[]>(canViewUsers ? "users" : null, async () => {
     const u = await getUsersAction();
     return (u as User[]) || [];
   });
-  const users = usersData ?? [];
-  const setUsers = useCallback<
-    (next: User[] | ((prev: User[]) => User[])) => void
-  >(
-    (next) => {
-      void mutateUsers(
-        (prev) => {
-          const base = (prev as User[] | undefined) ?? [];
-          return typeof next === "function"
-            ? (next as (p: User[]) => User[])(base)
-            : next;
-        },
-        { revalidate: false },
-      );
-    },
-    [mutateUsers],
-  );
-  const loading = currentUser === null && usersLoading;
+  const users = useMemo(() => usersData ?? [], [usersData]);
+
+  // Filter & pencarian pengguna
+  const [userSearch, setUserSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("Semua");
+  const [sortAsc, setSortAsc] = useState(true);
+
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
-  // Password Manager state
-  interface Credential {
-    id: string;
-    pemilik_id: string;
-    nama_layanan: string;
-    nama_pengguna_akun: string;
-    catatan: string;
-    privat_status: boolean;
-    dapat_melihat_password: boolean;
-  }
+  // Pengelola Kata Sandi state
   const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [credLoading, setCredLoading] = useState(false);
+  const [credError, setCredError] = useState<string | null>(null);
+  const [credSearch, setCredSearch] = useState("");
+  const [credFilter, setCredFilter] = useState<CredFilter>("Semua");
   const [showCredModal, setShowCredModal] = useState(false);
   const [editingCred, setEditingCred] = useState<Credential | null>(null);
+  const [credSaving, setCredSaving] = useState(false);
+  const [credModalError, setCredModalError] = useState<string | null>(null);
   const [credForm, setCredForm] = useState({
     nama_layanan: "",
     nama_pengguna_akun: "",
@@ -100,14 +136,15 @@ export default function UsersPage() {
     catatan: "",
     privat_status: true,
   });
-  const [notice, setNotice] = useState<NotificationToastProps | null>(null);
-  const [visiblePasswords, setVisiblePasswords] = useState<{
-    [key: string]: string;
-  }>({});
+  const [visiblePasswords, setVisiblePasswords] = useState<
+    Record<string, string>
+  >({});
   const [showingPasswordId, setShowingPasswordId] = useState<string | null>(
     null,
   );
   const [showCredPassword, setShowCredPassword] = useState(false);
+
+  const [notice, setNotice] = useState<NotificationToastProps | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     show: boolean;
     title: string;
@@ -118,7 +155,38 @@ export default function UsersPage() {
     onConfirm: () => void;
   } | null>(null);
 
-  // Click outside to close modals
+  const showMsg = useCallback((type: "success" | "error", message: string) => {
+    setNotice({ type, message });
+    setTimeout(() => setNotice(null), 3000);
+  }, []);
+
+  const loadCredentials = useCallback(
+    async (viewer?: User | null) => {
+      const v = viewer ?? currentUser;
+      if (!v) return;
+      setCredLoading(true);
+      setCredError(null);
+      try {
+        const res = await fetch("/api/passwords", {
+          cache: "no-store",
+          credentials: "include",
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || "Gagal memuat kredensial");
+        setCredentials(data.kredensial || []);
+      } catch (err) {
+        setCredError(
+          err instanceof Error
+            ? err.message
+            : "Tidak dapat memuat daftar kredensial",
+        );
+      } finally {
+        setCredLoading(false);
+      }
+    },
+    [currentUser],
+  );
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -128,128 +196,160 @@ export default function UsersPage() {
         router.push("/auth/login");
         return;
       }
-      setCurrentUser(user as User);
-      const isAllowed =
-        user.role === "admin" ||
-        user.role === "manager" ||
-        user.role === "demo";
-      if (isAllowed) {
+      const typedUser = user as User;
+      setCurrentUser(typedUser);
+      const allowed =
+        typedUser.role === "admin" ||
+        typedUser.role === "manager" ||
+        typedUser.role === "demo";
+      if (!allowed) {
+        setActiveTab("passwords");
+      } else {
         await mutateUsers();
       }
-      await loadCredentials(user as User);
+      await loadCredentials(typedUser);
     })();
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, mutateUsers]);
 
-  // Handle ESC key to close modals
-  useEffect(() => {
-    const handleEscKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (showModal) {
-          handleCloseModal();
-        } else if (showCredModal) {
-          setShowCredModal(false);
-          setEditingCred(null);
-          setShowCredPassword(false);
-          setCredForm({
+  // Daftar pengguna: pencarian terlebih dahulu, lalu hitung status, lalu filter status & urutkan.
+  const searchedUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      [u.nama_lengkap, u.nama_pengguna, u.email, ROLE_LABEL[u.role]].some(
+        (val) => val?.toLowerCase().includes(q),
+      ),
+    );
+  }, [users, userSearch]);
+
+  const userCounts = useMemo(() => {
+    const aktif = searchedUsers.filter((u) => u.aktif_status === 1).length;
+    return {
+      Semua: searchedUsers.length,
+      Aktif: aktif,
+      Nonaktif: searchedUsers.length - aktif,
+    };
+  }, [searchedUsers]);
+
+  const filteredUsers = useMemo(() => {
+    const base = searchedUsers.filter((u) => {
+      if (statusFilter === "Aktif") return u.aktif_status === 1;
+      if (statusFilter === "Nonaktif") return u.aktif_status !== 1;
+      return true;
+    });
+    const collator = new Intl.Collator("id", {
+      numeric: true,
+      sensitivity: "base",
+    });
+    return [...base].sort((a, b) => {
+      const nameA = a.nama_lengkap || a.nama_pengguna;
+      const nameB = b.nama_lengkap || b.nama_pengguna;
+      return (sortAsc ? 1 : -1) * collator.compare(nameA, nameB);
+    });
+  }, [searchedUsers, statusFilter, sortAsc]);
+
+  // Daftar kredensial: pencarian lalu filter visibilitas.
+  const searchedCreds = useMemo(() => {
+    const q = credSearch.trim().toLowerCase();
+    if (!q) return credentials;
+    return credentials.filter((c) =>
+      [c.nama_layanan, c.nama_pengguna_akun, c.catatan].some((val) =>
+        val?.toLowerCase().includes(q),
+      ),
+    );
+  }, [credentials, credSearch]);
+
+  const credCounts = useMemo(() => {
+    const pribadi = searchedCreds.filter((c) => c.privat_status).length;
+    return {
+      Semua: searchedCreds.length,
+      Pribadi: pribadi,
+      Tim: searchedCreds.length - pribadi,
+    };
+  }, [searchedCreds]);
+
+  const filteredCreds = useMemo(() => {
+    if (credFilter === "Pribadi")
+      return searchedCreds.filter((c) => c.privat_status);
+    if (credFilter === "Tim")
+      return searchedCreds.filter((c) => !c.privat_status);
+    return searchedCreds;
+  }, [searchedCreds, credFilter]);
+
+  const loadUsers = async () => {
+    if (!canViewUsers) return;
+    try {
+      await mutateUsers();
+    } catch {
+      showMsg("error", "Tidak dapat memuat data pengguna");
+    }
+  };
+
+  const handleOpenUserModal = (user?: User) => {
+    if (!canManageUsers) return;
+    setEditingUser(user ?? null);
+    setShowModal(true);
+  };
+
+  const handleCloseUserModal = () => {
+    setShowModal(false);
+    setEditingUser(null);
+  };
+
+  const handleOpenCredModal = (cred?: Credential) => {
+    setEditingCred(cred ?? null);
+    setShowCredPassword(false);
+    setCredModalError(null);
+    setCredForm(
+      cred
+        ? {
+            nama_layanan: cred.nama_layanan,
+            nama_pengguna_akun: cred.nama_pengguna_akun,
+            password: "",
+            catatan: cred.catatan || "",
+            privat_status: cred.privat_status,
+          }
+        : {
             nama_layanan: "",
             nama_pengguna_akun: "",
             password: "",
             catatan: "",
             privat_status: true,
-          });
-        } else if (confirmDialog?.show) {
-          setConfirmDialog(null);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleEscKey);
-    return () => window.removeEventListener("keydown", handleEscKey);
-  }, [showModal, showCredModal, confirmDialog]);
-
-  const showMsg = (type: "success" | "error", message: string) => {
-    setNotice({ type, message });
-    setTimeout(() => setNotice(null), 2500);
-  };
-
-  const loadUsers = async (viewer?: User) => {
-    if (
-      viewer &&
-      viewer.role !== "admin" &&
-      viewer.role !== "manager" &&
-      viewer.role !== "demo"
-    ) {
-      setUsers([]);
-      return;
-    }
-    try {
-      await mutateUsers();
-    } catch (err) {
-      console.error("Gagal memuat users:", err);
-      showMsg("error", "Tidak bisa memuat data users dari database.");
-    }
-  };
-
-  const loadCredentials = async (viewer?: User) => {
-    const v = viewer || currentUser;
-    if (!v) return;
-    try {
-      const res = await fetch(`/api/passwords`, {
-        cache: "no-store",
-        credentials: "include",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Gagal memuat kredensial");
-      setCredentials(data.kredensial || []);
-    } catch (err) {
-      console.error(err);
-      showMsg("error", "Tidak bisa memuat kredensial.");
-    }
-  };
-
-  const handleOpenModal = (user?: User) => {
-    setEditingUser(user ?? null);
-    setShowModal(true);
-  };
-
-  const handleCloseModal = () => {
-    setShowModal(false);
-    setEditingUser(null);
+          },
+    );
+    setShowCredModal(true);
   };
 
   const handleCloseCredModal = () => {
+    if (credSaving) return;
     setShowCredModal(false);
     setEditingCred(null);
     setShowCredPassword(false);
-    setCredForm({
-      nama_layanan: "",
-      nama_pengguna_akun: "",
-      password: "",
-      catatan: "",
-      privat_status: true,
-    });
+    setCredModalError(null);
   };
 
   const handleCredSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
+    setCredSaving(true);
+    setCredModalError(null);
     try {
       if (editingCred) {
         const res = await fetch(`/api/passwords/${editingCred.id}`, {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify(credForm),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data?.error || "Gagal update kredensial");
+        if (!res.ok)
+          throw new Error(data?.error || "Gagal memperbarui kredensial");
 
-        if (credForm.password && credForm.password.trim() !== "") {
+        if (credForm.password.trim() !== "") {
           setVisiblePasswords((prev) => {
             const updated = { ...prev };
             delete updated[editingCred.id];
@@ -259,684 +359,842 @@ export default function UsersPage() {
             setShowingPasswordId(null);
           }
         }
-
-        showMsg("success", "Kredensial berhasil diupdate!");
+        showMsg("success", "Kredensial berhasil diperbarui");
       } else {
-        const res = await fetch(`/api/passwords`, {
+        const res = await fetch("/api/passwords", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify(credForm),
         });
         const data = await res.json();
         if (!res.ok)
-          throw new Error(data?.error || "Gagal menambah kredensial");
-        showMsg("success", "Kredensial berhasil ditambahkan!");
+          throw new Error(data?.error || "Gagal menambahkan kredensial");
+        showMsg("success", "Kredensial berhasil ditambahkan");
       }
-      handleCloseCredModal();
+      setShowCredModal(false);
+      setEditingCred(null);
       await loadCredentials();
     } catch (err) {
-      console.error(err);
-      showMsg(
-        "error",
-        `Terjadi kesalahan: ${err instanceof Error ? err.message : "Unknown"}`,
-      );
+      const pesan =
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menyimpan kredensial";
+      setCredModalError(pesan);
+      showMsg("error", pesan);
+    } finally {
+      setCredSaving(false);
     }
   };
 
-  const handleDelete = async (userToDelete: User) => {
-    const userId = userToDelete.id;
-    if (userId === currentUser?.id) {
-      showMsg("error", "Tidak bisa menghapus user yang sedang login!");
+  const handleDeleteUser = (userToDelete: User) => {
+    if (userToDelete.id === currentUser?.id) {
+      showMsg("error", "Tidak dapat menghapus akun yang sedang masuk");
       return;
     }
 
     setConfirmDialog({
       show: true,
-      title: "Hapus User",
-      message: `Yakin ingin menghapus user berikut?\n\nNama: ${userToDelete.nama_lengkap}\nUsername: @${userToDelete.nama_pengguna}\nEmail: ${userToDelete.email}\n\nTindakan ini tidak dapat dibatalkan!`,
+      title: "Hapus Pengguna",
+      message: `Yakin ingin menghapus pengguna "${userToDelete.nama_lengkap || userToDelete.nama_pengguna}" (@${userToDelete.nama_pengguna})?\n\nSurel: ${userToDelete.email || "—"}\nPeran: ${ROLE_LABEL[userToDelete.role]}\n\nTindakan ini tidak dapat dibatalkan.`,
       confirmText: "Ya, Hapus",
       cancelText: "Batal",
       type: "danger",
       onConfirm: async () => {
         setConfirmDialog(null);
         try {
-          await deleteUserAction(userId);
-          showMsg("success", "User berhasil dihapus!");
-          await loadUsers(currentUser!);
+          await deleteUserAction(userToDelete.id);
+          showMsg("success", "Pengguna berhasil dihapus");
+          await loadUsers();
         } catch (err) {
-          console.error(err);
           showMsg(
             "error",
-            `Terjadi kesalahan saat menghapus user: ${
-              err instanceof Error ? err.message : "Unknown"
-            }`,
+            err instanceof Error
+              ? err.message
+              : "Gagal menghapus pengguna",
           );
         }
       },
     });
   };
 
-  const handleToggleActive = async (userId: string) => {
-    if (userId === currentUser?.id) {
-      showMsg("error", "Tidak bisa menonaktifkan user yang sedang login!");
+  const handleToggleActive = (userTarget: User) => {
+    if (userTarget.id === currentUser?.id) {
+      showMsg("error", "Tidak dapat menonaktifkan akun yang sedang masuk");
       return;
     }
 
-    const target = users.find((u) => u.id === userId);
-    if (!target) return;
+    const nextStatus = userTarget.aktif_status ? 0 : 1;
+    const actionLabel = nextStatus ? "Aktifkan" : "Nonaktifkan";
 
-    try {
-      await updateUserAction(userId, {
-        aktif_status: target.aktif_status ? 0 : 1,
-      });
-      await loadUsers(currentUser!);
-    } catch (err) {
-      console.error(err);
-      showMsg(
-        "error",
-        `Terjadi kesalahan saat mengubah status: ${
-          err instanceof Error ? err.message : "Unknown"
-        }`,
-      );
-    }
+    setConfirmDialog({
+      show: true,
+      title: `${actionLabel} Pengguna`,
+      message: `${actionLabel} akses masuk untuk "${userTarget.nama_lengkap || userTarget.nama_pengguna}" (@${userTarget.nama_pengguna})?`,
+      confirmText: `Ya, ${actionLabel}`,
+      cancelText: "Batal",
+      type: nextStatus ? "info" : "warning",
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await updateUserAction(userTarget.id, { aktif_status: nextStatus });
+          showMsg(
+            "success",
+            nextStatus
+              ? "Pengguna berhasil diaktifkan"
+              : "Pengguna berhasil dinonaktifkan",
+          );
+          await loadUsers();
+        } catch (err) {
+          showMsg(
+            "error",
+            err instanceof Error
+              ? err.message
+              : "Gagal mengubah status pengguna",
+          );
+        }
+      },
+    });
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("user");
-    router.push("/auth/login");
-  };
+  const showingUsersTab = canViewUsers && activeTab === "users";
 
-  if (loading && users.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent"></div>
-          <p className="mt-4 text-[#0a1b3d] dark:text-slate-100 font-semibold">
-            Memuat...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const credInputClass =
+    "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30";
 
   return (
-    <>
-      {/* Main Content */}
-      {currentUser?.role === "admin" && (
-        <>
-          <div className="bg-gradient-to-br from-[#0a1b3d] to-[#00afef] rounded-2xl shadow-lg p-6 mb-6 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-2xl font-bold mb-1 font-twcenmt uppercase tracking-wide">
-                  Kelola Pengguna
-                </h2>
-                <p className="text-white/90 text-base">
-                  Tambah, edit, atau hapus pengguna sistem
-                </p>
-              </div>
-              <button
-                onClick={() => handleOpenModal()}
-                className="px-6 py-3 bg-white dark:bg-slate-900 text-[#0a1b3d] dark:text-slate-100 rounded-xl font-semibold hover:shadow-xl transition-all flex items-center gap-2"
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                  />
-                </svg>
-                Tambah Pengguna
-              </button>
-            </div>
-          </div>
-
-          {/* Users Table */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gradient-to-r from-[#0a1b3d]/10 to-[#00afef]/10">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                      User
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                      Email
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                      Role
-                    </th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                      Status
-                    </th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {users.map((user) => (
-                    <tr
-                      key={user.id}
-                      className="hover:bg-sky-50/50 transition-colors"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0a1b3d] to-[#00afef] flex items-center justify-center text-white font-bold">
-                            {user.nama_lengkap?.charAt(0) ||
-                              user.nama_pengguna.charAt(0)}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-[#0a1b3d] dark:text-slate-100">
-                              {user.nama_lengkap || user.nama_pengguna}
-                            </div>
-                            <div className="text-base text-[#6b7280] dark:text-slate-400">
-                              @{user.nama_pengguna}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-base text-[#6b7280] dark:text-slate-400">
-                        {user.email}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`px-3 py-1 rounded-full text-sm font-semibold ${
-                            user.role === "admin"
-                              ? "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300"
-                              : user.role === "manager"
-                                ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                                : user.role === "staff"
-                                  ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
-                                  : user.role === "kasir"
-                                    ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300"
-                                    : user.role === "operator"
-                                      ? "bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700"
-                                      : user.role === "demo"
-                                        ? "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
-                                        : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {user.role}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <button
-                          onClick={() => handleToggleActive(user.id)}
-                          className={`px-3 py-1 rounded-full text-sm font-semibold transition-all ${
-                            user.aktif_status
-                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 hover:bg-green-200"
-                              : "bg-red-100 dark:bg-red-900/30 text-red-700 hover:bg-red-200"
-                          }`}
-                        >
-                          {user.aktif_status ? "Aktif" : "Nonaktif"}
-                        </button>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleOpenModal(user)}
-                            className="p-2 text-blue-600 dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-white/10 dark:bg-slate-800 rounded-lg transition-colors"
-                            title="Edit"
-                          >
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                              />
-                            </svg>
-                          </button>
-                          <button
-                            onClick={() => handleDelete(user)}
-                            className="p-2 text-red-600 hover:bg-red-50 dark:bg-red-950/40 rounded-lg transition-colors"
-                            title="Hapus"
-                          >
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                              />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {users.length === 0 && (
-              <div className="text-center py-12 text-[#6b7280] dark:text-slate-400">
-                <p>Belum ada user.</p>
-              </div>
-            )}
-          </div>
-
-          {/* Stats */}
-          <div className="flex flex-wrap gap-3 mt-4">
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg px-4 py-2.5 border-l-4 border-l-[#00afef] shadow-sm">
-              <UsersIcon size={16} className="text-[#00afef] shrink-0" />
-              <span className="text-base text-slate-500 dark:text-slate-400">
-                Total Pengguna
-              </span>
-              <span className="text-base font-bold text-slate-800 dark:text-slate-100">
-                {users.length}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg px-4 py-2.5 border-l-4 border-l-green-500 shadow-sm">
-              <CheckIcon size={16} className="text-green-600 shrink-0" />
-              <span className="text-base text-slate-500 dark:text-slate-400">
-                Aktif
-              </span>
-              <span className="text-base font-bold text-slate-800 dark:text-slate-100">
-                {users.filter((u) => u.aktif_status).length}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg px-4 py-2.5 border-l-4 border-l-purple-500 shadow-sm">
-              <CrownIcon
-                size={16}
-                className="text-purple-600 dark:text-purple-300 shrink-0"
+    <div className="space-y-6">
+      {/* Header merek gemiprint */}
+      {showingUsersTab && canManageUsers ? (
+        <JudulDaftar
+          ikon={UsersIcon}
+          judul="Manajemen Pengguna"
+          keterangan="Kelola akun pengguna, hak akses peran, dan brankas kredensial internal"
+          aksi="Tambah Pengguna"
+          onClick={() => handleOpenUserModal()}
+        />
+      ) : !showingUsersTab && !isDemo ? (
+        <JudulDaftar
+          ikon={KeyIcon}
+          judul="Manajemen Pengguna"
+          keterangan="Kelola brankas kata sandi dan kredensial layanan internal"
+          aksi="Tambah Kredensial"
+          onClick={() => handleOpenCredModal()}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
+          <div>
+            <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+              <UsersIcon
+                size={32}
+                className="shrink-0 text-[var(--cyan)] dark:text-[var(--cyan)]"
               />
-              <span className="text-base text-slate-500 dark:text-slate-400">
-                Admin
-              </span>
-              <span className="text-base font-bold text-slate-800 dark:text-slate-100">
-                {users.filter((u) => u.role === "admin").length}
-              </span>
+              Manajemen Pengguna
+            </h1>
+            <p className="mt-1 text-sm text-blue-50 dark:text-blue-50">
+              {isDemo
+                ? "Mode demo hanya lihat: perubahan pengguna dan kredensial dinonaktifkan"
+                : "Kelola akun pengguna dan kredensial layanan internal"}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Tab pemisah Kelola Pengguna / Pengelola Kata Sandi */}
+      {canViewUsers && (
+        <div
+          role="tablist"
+          aria-label="Bagian Manajemen Pengguna"
+          className="flex flex-wrap gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "users"}
+            onClick={() => setActiveTab("users")}
+            className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              activeTab === "users"
+                ? "border-[var(--blue)] bg-[var(--blue)] text-white shadow-sm dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            }`}
+          >
+            <UsersIcon size={18} />
+            Kelola Pengguna
+            <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs tabular-nums dark:bg-black/20">
+              {users.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "passwords"}
+            onClick={() => setActiveTab("passwords")}
+            className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              activeTab === "passwords"
+                ? "border-[var(--blue)] bg-[var(--blue)] text-white shadow-sm dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            }`}
+          >
+            <KeyIcon size={18} />
+            Pengelola Kata Sandi
+            <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs tabular-nums dark:bg-black/20">
+              {credentials.length}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 1: KELOLA PENGGUNA */}
+      {showingUsersTab && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div
+              role="group"
+              aria-label="Filter status pengguna"
+              className="flex flex-wrap gap-2"
+            >
+              {(["Semua", "Aktif", "Nonaktif"] as const).map((status) => {
+                const dipilih = statusFilter === status;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={dipilih}
+                    onClick={() => setStatusFilter(status)}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                      dipilih
+                        ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                        : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {status !== "Semua" && (
+                      <span
+                        aria-hidden
+                        className={`h-2 w-2 rounded-full ${
+                          status === "Aktif" ? "bg-emerald-500" : "bg-amber-400"
+                        }`}
+                      />
+                    )}
+                    {status}{" "}
+                    <span className="font-semibold tabular-nums">
+                      {userCounts[status]}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+
+            <label className="relative w-full sm:w-72">
+              <SearchIcon
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+              />
+              <input
+                type="search"
+                aria-label="Cari nama, username, surel, atau peran pengguna"
+                placeholder="Cari nama atau surel pengguna..."
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
+              />
+            </label>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <table
+              aria-label="Daftar Pengguna"
+              className="w-full table-fixed text-left max-lg:block"
+            >
+              <thead className="bg-[var(--navy)] text-sm font-semibold text-white max-lg:block">
+                <tr className="max-lg:block">
+                  <th
+                    scope="col"
+                    aria-sort={sortAsc ? "ascending" : "descending"}
+                    className="w-[32%] px-4 py-3 max-lg:block max-lg:w-full"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSortAsc((prev) => !prev)}
+                      className="inline-flex items-center gap-1 hover:text-[var(--cyan)]"
+                    >
+                      Pengguna <span aria-hidden>{sortAsc ? "↑" : "↓"}</span>
+                    </button>
+                  </th>
+                  <th scope="col" className="w-[28%] px-4 py-3 max-lg:sr-only">
+                    Surel
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[15%] px-4 py-3 text-center max-lg:sr-only"
+                  >
+                    Peran
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[14%] px-4 py-3 text-center max-lg:sr-only"
+                  >
+                    Status
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-[11%] px-4 py-3 text-center max-lg:sr-only"
+                  >
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-700 max-lg:block">
+                {filteredUsers.length === 0 ? (
+                  <tr className="max-lg:block">
+                    <td
+                      colSpan={5}
+                      className="px-4 py-12 text-center text-sm text-slate-600 dark:text-slate-300 max-lg:block"
+                    >
+                      {usersLoading ? (
+                        "Memuat daftar pengguna..."
+                      ) : usersError ? (
+                        <>
+                          Gagal memuat data pengguna.{" "}
+                          <button
+                            type="button"
+                            onClick={loadUsers}
+                            className="font-semibold underline"
+                          >
+                            Coba Lagi
+                          </button>
+                        </>
+                      ) : users.length > 0 ? (
+                        "Tidak ada pengguna yang sesuai"
+                      ) : (
+                        "Belum ada pengguna"
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredUsers.map((user) => {
+                    const displayName =
+                      user.nama_lengkap?.trim() || user.nama_pengguna;
+                    const isSelf = user.id === currentUser?.id;
+                    const isActive = user.aktif_status === 1;
+
+                    return (
+                      <tr
+                        key={user.id}
+                        className="bg-white text-[var(--navy)] transition-colors hover:bg-blue-50/70 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-blue-950/40 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-3 max-lg:p-4 max-lg:[&>td]:p-0"
+                      >
+                        <td className="px-4 py-4 max-lg:col-span-2">
+                          <div className="flex items-center gap-3">
+                            <span
+                              aria-hidden="true"
+                              className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[var(--blue)] to-blue-800 text-sm font-bold text-white dark:from-blue-600 dark:to-blue-900"
+                            >
+                              {getInitials(displayName)}
+                            </span>
+                            <div className="min-w-0 wrap-anywhere">
+                              <div className="flex flex-wrap items-center gap-2 font-bold leading-tight">
+                                <span>{displayName}</span>
+                                {isSelf && (
+                                  <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-semibold text-[var(--blue)] dark:bg-cyan-950 dark:text-[var(--cyan)]">
+                                    Akun Anda
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                @{user.nama_pengguna}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-sm text-slate-600 wrap-anywhere dark:text-slate-300 max-lg:col-span-2">
+                          <span className="mr-1.5 text-xs text-slate-500 dark:text-slate-400 lg:hidden">
+                            Surel:
+                          </span>
+                          {user.email || "—"}
+                        </td>
+                        <td className="px-4 py-4 lg:text-center">
+                          <span
+                            className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${
+                              ROLE_BADGE_CLASS[user.role] ??
+                              ROLE_BADGE_CLASS.user
+                            }`}
+                          >
+                            {ROLE_LABEL[user.role] ?? user.role}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 lg:text-center">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                              isActive
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"
+                                : "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"
+                            }`}
+                          >
+                            <span
+                              aria-hidden
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isActive ? "bg-emerald-500" : "bg-amber-500"
+                              }`}
+                            />
+                            {isActive ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 max-lg:col-span-2 max-lg:flex max-lg:justify-end">
+                          {canManageUsers ? (
+                            <div className="flex justify-center">
+                              <MenuAksi
+                                labelMenu={`Aksi untuk ${displayName}`}
+                                aksi={[
+                                  {
+                                    label: "Ubah Pengguna",
+                                    judul: "Ubah data dan kata sandi pengguna",
+                                    onClick: () => handleOpenUserModal(user),
+                                    ikon: (
+                                      <PencilIcon
+                                        size={18}
+                                        className="text-[var(--blue)] dark:text-[var(--cyan)]"
+                                      />
+                                    ),
+                                  },
+                                  {
+                                    label: isActive
+                                      ? "Nonaktifkan Akun"
+                                      : "Aktifkan Akun",
+                                    judul: isActive
+                                      ? "Nonaktifkan akses pengguna"
+                                      : "Aktifkan akses pengguna",
+                                    tampil: !isSelf,
+                                    onClick: () => handleToggleActive(user),
+                                    ikon: (
+                                      <CheckIcon
+                                        size={18}
+                                        className={
+                                          isActive
+                                            ? "text-amber-600 dark:text-amber-300"
+                                            : "text-emerald-600 dark:text-emerald-300"
+                                        }
+                                      />
+                                    ),
+                                  },
+                                  {
+                                    label: "Hapus Pengguna",
+                                    judul: "Hapus pengguna secara permanen",
+                                    varian: "bahaya",
+                                    tampil: !isSelf,
+                                    onClick: () => handleDeleteUser(user),
+                                    ikon: (
+                                      <TrashIcon
+                                        size={18}
+                                        className="text-rose-600 dark:text-rose-300"
+                                      />
+                                    ),
+                                  },
+                                ]}
+                              />
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              Hanya lihat
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </>
       )}
 
-      {/* Password Manager (Admins, Managers, Users) */}
-      <div className="bg-gradient-to-br from-[#0a1b3d]/90 to-[#00afef]/90 rounded-2xl shadow-lg p-6 mt-10 mb-6 text-white">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold mb-1 font-twcenmt uppercase tracking-wide">
-              Password Manager
-            </h2>
-            <p className="text-white/90 text-base">
-              Simpan kredensial login untuk layanan internal
-            </p>
-          </div>
-          <button
-            onClick={() => {
-              setEditingCred(null);
-              setShowCredPassword(false);
-              setCredForm({
-                nama_layanan: "",
-                nama_pengguna_akun: "",
-                password: "",
-                catatan: "",
-                privat_status: true,
-              });
-              setShowCredModal(true);
-            }}
-            className="px-6 py-3 bg-white dark:bg-slate-900 text-[#0a1b3d] dark:text-slate-100 rounded-xl font-semibold hover:shadow-xl transition-all flex items-center gap-2"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+      {/* TAB 2: PENGELOLA KATA SANDI */}
+      {!showingUsersTab && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div
+              role="group"
+              aria-label="Filter visibilitas kredensial"
+              className="flex flex-wrap gap-2"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-              />
-            </svg>
-            Tambah Kredensial
-          </button>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gradient-to-r from-[#0a1b3d]/10 to-[#00afef]/10">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                  Layanan
-                </th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                  Akun
-                </th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                  Password
-                </th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                  Visibilitas
-                </th>
-                <th className="px-6 py-4 text-right text-sm font-semibold text-[#0a1b3d] dark:text-slate-100">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {credentials.map((c) => (
-                <tr key={c.id} className="hover:bg-sky-50/40 transition-colors">
-                  <td className="px-6 py-4 text-[#0a1b3d] dark:text-slate-100 font-semibold">
-                    {c.nama_layanan}
-                  </td>
-                  <td className="px-6 py-4 text-base text-[#6b7280] dark:text-slate-400">
-                    {c.nama_pengguna_akun}
-                  </td>
-                  <td className="px-6 py-4">
-                    {c.dapat_melihat_password ? (
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm text-[#0a1b3d] dark:text-slate-100">
-                          {showingPasswordId === c.id && visiblePasswords[c.id]
-                            ? visiblePasswords[c.id]
-                            : "••••••••"}
-                        </span>
-                        <button
-                          onClick={async () => {
-                            if (showingPasswordId === c.id) {
-                              setShowingPasswordId(null);
-                              return;
-                            }
-                            try {
-                              const res = await fetch(
-                                `/api/passwords/${c.id}`,
-                                {
-                                  credentials: "include",
-                                },
-                              );
-                              const data = await res.json();
-                              if (!res.ok)
-                                throw new Error(
-                                  data?.error || "Gagal ambil password",
-                                );
-                              setVisiblePasswords((prev) => ({
-                                ...prev,
-                                [c.id]: data.password,
-                              }));
-                              setShowingPasswordId(c.id);
-                            } catch (err) {
-                              console.error(err);
-                              showMsg(
-                                "error",
-                                "Tidak bisa menampilkan password",
-                              );
-                            }
-                          }}
-                          className="p-1 text-[#00afef] hover:bg-sky-50 rounded transition-colors"
-                          title={
-                            showingPasswordId === c.id
-                              ? "Sembunyikan"
-                              : "Tampilkan"
-                          }
-                        >
-                          {showingPasswordId === c.id ? (
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-                              />
-                            </svg>
-                          ) : (
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                              />
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                              />
-                            </svg>
-                          )}
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-[#6b7280] dark:text-slate-400 text-sm italic">
-                        Tidak ada akses
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                        c.privat_status
-                          ? "bg-red-100 dark:bg-red-900/30 text-red-700"
-                          : "bg-green-100 dark:bg-green-900/30 text-green-700"
-                      }`}
-                    >
-                      {c.privat_status ? "Private" : "Tim"}
+              {(["Semua", "Pribadi", "Tim"] as const).map((vis) => {
+                const dipilih = credFilter === vis;
+                return (
+                  <button
+                    key={vis}
+                    type="button"
+                    aria-pressed={dipilih}
+                    onClick={() => setCredFilter(vis)}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                      dipilih
+                        ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                        : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {vis}{" "}
+                    <span className="font-semibold tabular-nums">
+                      {credCounts[vis]}
                     </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <MenuAksi
-                      labelMenu={`Aksi untuk ${c.nama_layanan}`}
-                      aksi={[
-                        {
-                          label: "Salin Password",
-                          judul: "Salin Password",
-                          tampil: !!c.dapat_melihat_password,
-                          onClick: async () => {
-                            try {
-                              let password = visiblePasswords[c.id];
-                              if (!password) {
-                                const res = await fetch(
-                                  `/api/passwords/${c.id}`,
-                                  {
-                                    credentials: "include",
-                                  },
-                                );
-                                const data = await res.json();
-                                if (!res.ok)
-                                  throw new Error(
-                                    data?.error || "Gagal ambil password",
-                                  );
-                                password = data.password;
-                                setVisiblePasswords((prev) => ({
-                                  ...prev,
-                                  [c.id]: password,
-                                }));
-                              }
-                              navigator.clipboard.writeText(password);
-                              showMsg(
-                                "success",
-                                "Password disalin ke clipboard",
-                              );
-                            } catch (err) {
-                              console.error(err);
-                              showMsg(
-                                "error",
-                                "Tidak bisa menampilkan password",
-                              );
-                            }
-                          },
-                          ikon: (
-                            <svg
-                              className="w-5 h-5 text-emerald-700 dark:text-emerald-300"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                              />
-                            </svg>
-                          ),
-                        },
-                        {
-                          label: "Edit",
-                          judul: "Edit",
-                          onClick: () => {
-                            setEditingCred(c);
-                            setShowCredPassword(false);
-                            setCredForm({
-                              nama_layanan: c.nama_layanan,
-                              nama_pengguna_akun: c.nama_pengguna_akun,
-                              password: "",
-                              catatan: c.catatan,
-                              privat_status: c.privat_status,
-                            });
-                            setShowCredModal(true);
-                          },
-                          ikon: (
-                            <svg
-                              className="w-5 h-5 text-[#00afef]"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                              />
-                            </svg>
-                          ),
-                        },
-                        {
-                          label: "Hapus",
-                          judul: "Hapus",
-                          varian: "bahaya",
-                          onClick: () => {
-                            setConfirmDialog({
-                              show: true,
-                              title: "Hapus Kredensial",
-                              message: `Yakin ingin menghapus kredensial berikut?\n\nLayanan: ${c.nama_layanan}\nAkun: ${c.nama_pengguna_akun}\n\nTindakan ini tidak dapat dibatalkan!`,
-                              confirmText: "Ya, Hapus",
-                              cancelText: "Batal",
-                              type: "danger",
-                              onConfirm: async () => {
-                                setConfirmDialog(null);
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="relative w-full sm:w-72">
+              <SearchIcon
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+              />
+              <input
+                type="search"
+                aria-label="Cari layanan, akun, atau catatan kredensial"
+                placeholder="Cari layanan atau akun..."
+                value={credSearch}
+                onChange={(e) => setCredSearch(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
+              />
+            </label>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <table
+              aria-label="Daftar Kredensial"
+              className="w-full table-fixed text-left max-lg:block"
+            >
+              <thead className="bg-[var(--navy)] text-sm font-semibold text-white max-lg:hidden">
+                <tr>
+                  <th scope="col" className="w-[26%] px-4 py-3">
+                    Layanan
+                  </th>
+                  <th scope="col" className="w-[25%] px-4 py-3">
+                    Akun
+                  </th>
+                  <th scope="col" className="w-[24%] px-4 py-3">
+                    Kata Sandi
+                  </th>
+                  <th scope="col" className="w-[14%] px-4 py-3 text-center">
+                    Visibilitas
+                  </th>
+                  <th scope="col" className="w-[11%] px-4 py-3 text-center">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-700 max-lg:block">
+                {filteredCreds.length === 0 ? (
+                  <tr className="max-lg:block">
+                    <td
+                      colSpan={5}
+                      className="px-4 py-12 text-center text-sm text-slate-600 dark:text-slate-300 max-lg:block"
+                    >
+                      {credLoading ? (
+                        "Memuat kredensial..."
+                      ) : credError ? (
+                        <>
+                          {credError}.{" "}
+                          <button
+                            type="button"
+                            onClick={() => void loadCredentials()}
+                            className="font-semibold underline"
+                          >
+                            Coba Lagi
+                          </button>
+                        </>
+                      ) : credentials.length > 0 ? (
+                        "Tidak ada kredensial yang sesuai"
+                      ) : (
+                        "Belum ada kredensial tersimpan"
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredCreds.map((c) => (
+                    <tr
+                      key={c.id}
+                      className="bg-white text-[var(--navy)] transition-colors hover:bg-blue-50/70 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-blue-950/40 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-2 max-lg:p-4 max-lg:[&>td]:p-0"
+                    >
+                      <td className="px-4 py-4 wrap-anywhere max-lg:col-span-2">
+                        <div className="font-bold">{c.nama_layanan}</div>
+                        {c.catatan && (
+                          <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                            {c.catatan}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-4 text-sm text-slate-600 wrap-anywhere dark:text-slate-300 max-lg:col-span-2">
+                        <span className="mr-1.5 text-xs text-slate-500 dark:text-slate-400 lg:hidden">
+                          Akun:
+                        </span>
+                        {c.nama_pengguna_akun}
+                      </td>
+                      <td className="px-4 py-4 max-lg:col-span-2">
+                        {c.dapat_melihat_password ? (
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm">
+                              {showingPasswordId === c.id &&
+                              visiblePasswords[c.id]
+                                ? visiblePasswords[c.id]
+                                : "••••••••"}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (showingPasswordId === c.id) {
+                                  setShowingPasswordId(null);
+                                  return;
+                                }
                                 try {
                                   const res = await fetch(
                                     `/api/passwords/${c.id}`,
-                                    {
-                                      method: "DELETE",
-                                      credentials: "include",
-                                    },
+                                    { credentials: "include" },
                                   );
                                   const data = await res.json();
                                   if (!res.ok)
                                     throw new Error(
-                                      data?.error || "Gagal menghapus",
+                                      data?.error ||
+                                        "Gagal mengambil kata sandi",
                                     );
-                                  showMsg("success", "Kredensial dihapus");
-                                  await loadCredentials();
-                                } catch (err) {
-                                  console.error(err);
+                                  setVisiblePasswords((prev) => ({
+                                    ...prev,
+                                    [c.id]: data.password,
+                                  }));
+                                  setShowingPasswordId(c.id);
+                                } catch {
                                   showMsg(
                                     "error",
-                                    "Tidak bisa menghapus kredensial",
+                                    "Tidak dapat menampilkan kata sandi",
                                   );
                                 }
-                              },
-                            });
-                          },
-                          ikon: (
-                            <svg
-                              className="w-5 h-5 text-red-600"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
+                              }}
+                              aria-label={
+                                showingPasswordId === c.id
+                                  ? `Sembunyikan kata sandi ${c.nama_layanan}`
+                                  : `Tampilkan kata sandi ${c.nama_layanan}`
+                              }
+                              className="rounded p-1.5 text-[var(--blue)] hover:bg-blue-100 dark:text-[var(--cyan)] dark:hover:bg-blue-900"
                             >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                              />
-                            </svg>
-                          ),
-                        },
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {credentials.length === 0 && (
-          <div className="text-center py-12 text-[#6b7280] dark:text-slate-400">
-            <p>Belum ada kredensial.</p>
+                              {showingPasswordId === c.id ? (
+                                <svg
+                                  className="h-4 w-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                                  />
+                                </svg>
+                              ) : (
+                                <svg
+                                  className="h-4 w-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                  />
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                  />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs italic text-slate-500 dark:text-slate-400">
+                            Tidak ada akses
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-4 lg:text-center">
+                        <span
+                          className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${
+                            c.privat_status
+                              ? "bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200"
+                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"
+                          }`}
+                        >
+                          {c.privat_status ? "Pribadi" : "Tim"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 max-lg:flex max-lg:justify-end">
+                        <div className="flex justify-center">
+                          <MenuAksi
+                            labelMenu={`Aksi untuk ${c.nama_layanan}`}
+                            aksi={[
+                              {
+                                label: "Salin Kata Sandi",
+                                judul: "Salin kata sandi ke papan klip",
+                                tampil: !!c.dapat_melihat_password,
+                                onClick: async () => {
+                                  try {
+                                    let password = visiblePasswords[c.id];
+                                    if (!password) {
+                                      const res = await fetch(
+                                        `/api/passwords/${c.id}`,
+                                        { credentials: "include" },
+                                      );
+                                      const data = await res.json();
+                                      if (!res.ok)
+                                        throw new Error(
+                                          data?.error ||
+                                            "Gagal mengambil kata sandi",
+                                        );
+                                      password = data.password;
+                                      setVisiblePasswords((prev) => ({
+                                        ...prev,
+                                        [c.id]: password,
+                                      }));
+                                    }
+                                    await navigator.clipboard.writeText(
+                                      password,
+                                    );
+                                    showMsg(
+                                      "success",
+                                      "Kata sandi disalin ke papan klip",
+                                    );
+                                  } catch {
+                                    showMsg(
+                                      "error",
+                                      "Tidak dapat menyalin kata sandi",
+                                    );
+                                  }
+                                },
+                                ikon: (
+                                  <svg
+                                    className="h-4 w-4 text-emerald-700 dark:text-emerald-300"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                    />
+                                  </svg>
+                                ),
+                              },
+                              {
+                                label: "Ubah Kredensial",
+                                judul: "Ubah data kredensial",
+                                tampil: !isDemo,
+                                onClick: () => handleOpenCredModal(c),
+                                ikon: (
+                                  <PencilIcon
+                                    size={18}
+                                    className="text-[var(--blue)] dark:text-[var(--cyan)]"
+                                  />
+                                ),
+                              },
+                              {
+                                label: "Hapus Kredensial",
+                                judul: "Hapus kredensial secara permanen",
+                                varian: "bahaya",
+                                tampil: !isDemo,
+                                onClick: () => {
+                                  setConfirmDialog({
+                                    show: true,
+                                    title: "Hapus Kredensial",
+                                    message: `Yakin ingin menghapus kredensial "${c.nama_layanan}" (${c.nama_pengguna_akun})?\n\nTindakan ini tidak dapat dibatalkan.`,
+                                    confirmText: "Ya, Hapus",
+                                    cancelText: "Batal",
+                                    type: "danger",
+                                    onConfirm: async () => {
+                                      setConfirmDialog(null);
+                                      try {
+                                        const res = await fetch(
+                                          `/api/passwords/${c.id}`,
+                                          {
+                                            method: "DELETE",
+                                            credentials: "include",
+                                          },
+                                        );
+                                        const data = await res.json();
+                                        if (!res.ok)
+                                          throw new Error(
+                                            data?.error || "Gagal menghapus",
+                                          );
+                                        showMsg(
+                                          "success",
+                                          "Kredensial berhasil dihapus",
+                                        );
+                                        await loadCredentials();
+                                      } catch {
+                                        showMsg(
+                                          "error",
+                                          "Tidak dapat menghapus kredensial",
+                                        );
+                                      }
+                                    },
+                                  });
+                                },
+                                ikon: (
+                                  <TrashIcon
+                                    size={18}
+                                    className="text-rose-600 dark:text-rose-300"
+                                  />
+                                ),
+                              },
+                            ]}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+        </>
+      )}
 
+      {/* Modal Tambah / Ubah Pengguna */}
       {showModal && (
         <FormPenggunaModal
           pengguna={editingUser}
-          onClose={handleCloseModal}
+          isSelf={editingUser?.id === currentUser?.id}
+          onClose={handleCloseUserModal}
           onSuccess={loadUsers}
           showNotification={showMsg}
         />
       )}
 
+      {/* Modal Tambah / Ubah Kredensial */}
       <ModalFormShell
         open={showCredModal}
         onClose={handleCloseCredModal}
+        allowDismiss={!credSaving}
         maxWidthClass="max-w-md"
         header={
-          <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-[#0a1b3d]/90 to-[#00afef]/90 flex items-center justify-between shrink-0 gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="p-2 bg-white/20 dark:bg-slate-900/20 rounded-lg shrink-0">
-                <KeyIcon size={24} className="text-white" />
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="rounded-lg bg-white/20 p-2 shrink-0">
+                <KeyIcon size={22} className="text-white" />
               </div>
-              <h3 className="text-xl font-bold text-white truncate">
-                {editingCred ? "Edit Kredensial" : "Tambah Kredensial"}
+              <h3 className="truncate text-lg font-bold sm:text-xl">
+                {editingCred ? "Ubah Kredensial" : "Tambah Kredensial"}
               </h3>
             </div>
             <button
               type="button"
               onClick={handleCloseCredModal}
-              className="p-2 hover:bg-white/20 rounded-lg transition-colors shrink-0"
+              disabled={credSaving}
+              className="rounded-lg p-2 transition-colors hover:bg-white/20 disabled:opacity-50 shrink-0"
               aria-label="Tutup"
             >
               <svg
-                className="w-6 h-6 text-white"
+                className="h-5 w-5 text-white"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -952,20 +1210,22 @@ export default function UsersPage() {
           </div>
         }
         footer={
-          <div className="bg-gray-50 dark:bg-slate-800 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-slate-800 shrink-0">
+          <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
             <button
               type="button"
               onClick={handleCloseCredModal}
-              className="px-6 py-2 bg-white dark:bg-slate-900 border-2 border-gray-300 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors font-semibold"
+              disabled={credSaving}
+              className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               Batal
             </button>
             <button
               type="submit"
               form="cred-manager-form"
-              className="px-6 py-2 bg-gradient-to-r from-[#0a1b3d]/90 to-[#00afef]/90 text-white rounded-lg hover:shadow-lg transition-all font-semibold"
+              disabled={credSaving}
+              className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             >
-              Simpan
+              {credSaving ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         }
@@ -973,28 +1233,46 @@ export default function UsersPage() {
         <form
           id="cred-manager-form"
           onSubmit={handleCredSubmit}
-          className="p-6 space-y-4"
+          className="space-y-4 p-6"
         >
+          {credModalError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              {credModalError}
+            </div>
+          )}
+
           <div>
-            <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-              Nama Layanan
+            <label
+              htmlFor="cred-layanan"
+              className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+            >
+              Nama Layanan <span className="text-rose-500">*</span>
             </label>
             <input
+              id="cred-layanan"
               type="text"
               value={credForm.nama_layanan}
               onChange={(e) =>
                 setCredForm({ ...credForm, nama_layanan: e.target.value })
               }
               required
-              className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition dark:bg-slate-800 dark:text-slate-100"
-              placeholder="Microsoft, Google, GitHub, BCA, dll."
+              className={credInputClass}
+              placeholder="Contoh: Google Workspace, BCA, GitHub"
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-              Akun (Email/Username)
+            <label
+              htmlFor="cred-akun"
+              className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+            >
+              Akun (Surel / Nama Pengguna){" "}
+              <span className="text-rose-500">*</span>
             </label>
             <input
+              id="cred-akun"
               type="text"
               value={credForm.nama_pengguna_akun}
               onChange={(e) =>
@@ -1004,33 +1282,50 @@ export default function UsersPage() {
                 })
               }
               required
-              className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition dark:bg-slate-800 dark:text-slate-100"
-              placeholder="email@example.com"
+              className={credInputClass}
+              placeholder="akun@gemiprint.com"
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-              Password {editingCred && "(kosongkan jika tidak diubah)"}
+            <label
+              htmlFor="cred-sandi"
+              className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+            >
+              Kata Sandi{" "}
+              {editingCred ? (
+                <span className="font-normal text-slate-500 dark:text-slate-400">
+                  (kosongkan jika tidak diubah)
+                </span>
+              ) : (
+                <span className="text-rose-500">*</span>
+              )}
             </label>
             <div className="relative">
               <input
+                id="cred-sandi"
                 type={showCredPassword ? "text" : "password"}
                 value={credForm.password}
                 onChange={(e) =>
                   setCredForm({ ...credForm, password: e.target.value })
                 }
                 required={!editingCred}
-                className="w-full px-4 py-2 pr-12 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition dark:bg-slate-800 dark:text-slate-100"
+                className={`${credInputClass} pr-11`}
                 placeholder="••••••••"
+                autoComplete="new-password"
               />
               <button
                 type="button"
                 onClick={() => setShowCredPassword(!showCredPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400 hover:text-emerald-600 dark:text-emerald-300 transition-colors"
+                aria-label={
+                  showCredPassword
+                    ? "Sembunyikan kata sandi"
+                    : "Tampilkan kata sandi"
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[var(--blue)] dark:text-slate-400 dark:hover:text-[var(--cyan)]"
               >
                 {showCredPassword ? (
                   <svg
-                    className="w-5 h-5"
+                    className="h-5 w-5"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -1044,7 +1339,7 @@ export default function UsersPage() {
                   </svg>
                 ) : (
                   <svg
-                    className="w-5 h-5"
+                    className="h-5 w-5"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -1067,19 +1362,24 @@ export default function UsersPage() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
+            <label
+              htmlFor="cred-catatan"
+              className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+            >
               Catatan
             </label>
             <textarea
+              id="cred-catatan"
+              rows={2}
               value={credForm.catatan}
               onChange={(e) =>
                 setCredForm({ ...credForm, catatan: e.target.value })
               }
-              className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition dark:bg-slate-800 dark:text-slate-100"
-              placeholder="Keterangan tambahan"
+              className={credInputClass}
+              placeholder="Keterangan tambahan (opsional)"
             />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
             <input
               type="checkbox"
               id="cred_private"
@@ -1090,19 +1390,18 @@ export default function UsersPage() {
                   privat_status: e.target.checked,
                 })
               }
-              className="w-4 h-4 text-emerald-600 dark:text-emerald-300 border-gray-300 rounded focus:ring-emerald-500"
+              className="h-4 w-4 rounded border-slate-300 text-[var(--blue)] focus:ring-[var(--blue)]"
             />
             <label
               htmlFor="cred_private"
-              className="text-sm font-medium text-[#0a1b3d] dark:text-slate-100"
+              className="text-sm font-medium text-[var(--navy)] dark:text-slate-100"
             >
-              Sembunyikan dari user lain
+              Pribadi (sembunyikan dari pengguna lain)
             </label>
           </div>
         </form>
       </ModalFormShell>
 
-      {/* Confirm Dialog */}
       {confirmDialog?.show && (
         <DialogKonfirmasi
           show={confirmDialog.show}
@@ -1116,10 +1415,9 @@ export default function UsersPage() {
         />
       )}
 
-      {/* Notification Toast */}
       {notice && (
         <ToastNotifikasi type={notice.type} message={notice.message} />
       )}
-    </>
+    </div>
   );
 }

@@ -2,14 +2,42 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { SettingsIcon } from "@/components/icons/PageIcons";
 import PpnTab from "./PpnTab";
 import PeriodCloseTab from "./PeriodCloseTab";
-import NomorUrutTab from "./NomorUrutTab";
 import { CompanyTab } from "./PengaturanTokoTab";
 import { SetupTab } from "./PengaturanSetupTab";
 import { SystemTab } from "./PengaturanSistemTab";
 
 type TabType = "company" | "setup" | "system" | "ppn" | "period";
+
+const TABS: Array<{ id: TabType; label: string; ringkasan: string }> = [
+  {
+    id: "system",
+    label: "Sistem",
+    ringkasan: "Tema tampilan dan preferensi perangkat",
+  },
+  {
+    id: "company",
+    label: "Data Usaha",
+    ringkasan: "Identitas usaha, rekening, dan catatan dokumen",
+  },
+  {
+    id: "setup",
+    label: "Master Data",
+    ringkasan: "Nomor urut, harga, ukuran rol, kategori, dan finishing",
+  },
+  {
+    id: "ppn",
+    label: "PPN / Pajak",
+    ringkasan: "Status PKP, NPWP usaha, dan rentang NSFP",
+  },
+  {
+    id: "period",
+    label: "Tutup Periode",
+    ringkasan: "Kunci periode akuntansi bulanan dan pembukaan kembali",
+  },
+];
 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
@@ -28,10 +56,9 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
 
   // Lazy-mount (U-C3): hanya tab yang sudah pernah dibuka yang di-render. Saat
-  // load awal hanya 1 tab yang mount (bukan 5 fetch paralel). Setelah dibuka,
-  // tab tetap mounted (pakai CSS hidden) supaya state form yang belum disimpan
-  // tidak hilang ketika pindah tab. Ditandai lewat onClick, bukan useEffect,
-  // agar tidak memicu warning set-state-in-effect.
+  // muat awal hanya 1 tab yang mount (bukan 5 permintaan paralel). Setelah dibuka,
+  // tab tetap mounted (CSS hidden) supaya draf formulir yang belum disimpan
+  // tidak hilang ketika berpindah tab.
   const [visitedTabs, setVisitedTabs] = useState<Set<TabType>>(
     () => new Set<TabType>([initialTab]),
   );
@@ -46,66 +73,117 @@ export default function SettingsPage() {
     });
   };
 
-  const tabs = [
-    { id: "system" as TabType, label: "Sistem" },
-    { id: "company" as TabType, label: "Data Usaha" },
-    { id: "setup" as TabType, label: "Master Data" },
-    { id: "ppn" as TabType, label: "PPN / Pajak" },
-    { id: "period" as TabType, label: "Tutup Periode" },
-  ];
+  const tabAktif = TABS.find((tab) => tab.id === activeTab) ?? TABS[0];
 
   return (
     <div className="space-y-6">
-      {/* Tabs Navigation */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-2">
-        <div className="flex gap-2">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => selectTab(tab.id)}
-              className={`
-                flex-1 px-4 h-12 rounded-lg font-semibold transition-all duration-200
-                flex items-center justify-center gap-2
-                whitespace-nowrap text-base
-                ${
-                  activeTab === tab.id
-                    ? "bg-gradient-to-r from-gray-500 to-gray-600 text-white shadow-md"
-                    : "bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700"
-                }
-              `}
-            >
-              <span>{tab.label}</span>
-            </button>
-          ))}
+      {/* Header merek gemiprint */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <SettingsIcon
+              size={32}
+              className="shrink-0 text-[var(--cyan)] dark:text-[var(--cyan)]"
+            />
+            Pengaturan Umum
+          </h1>
+          <p className="mt-1 text-sm text-blue-50 dark:text-blue-50">
+            Kelola tampilan aplikasi gemiprint, data usaha, master data, pajak,
+            dan tutup periode
+          </p>
+        </div>
+        <div className="rounded-xl bg-white/15 px-3.5 py-2 text-sm text-blue-50 backdrop-blur-sm">
+          <span className="text-xs uppercase tracking-wider text-blue-100 block">
+            Bagian aktif
+          </span>
+          <span className="font-semibold text-white">{tabAktif.label}</span>
         </div>
       </div>
 
-      {/* Tab Content — lazy-mount: tab dirender setelah pertama kali dibuka,
-          lalu tetap mounted (CSS hidden) supaya tidak re-fetch & tidak
-          kehilangan input form yang belum disimpan saat pindah tab. */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+      {/* Navigasi Tab */}
+      <div className="rounded-xl border border-blue-100 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div
+          role="tablist"
+          aria-label="Bagian Pengaturan Umum"
+          className="flex flex-wrap gap-2"
+        >
+          {TABS.map((tab) => {
+            const dipilih = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={dipilih}
+                aria-controls={`panel-${tab.id}`}
+                onClick={() => selectTab(tab.id)}
+                className={`flex-1 min-w-[132px] rounded-lg border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                  dipilih
+                    ? "border-[var(--blue)] bg-[var(--blue)] text-white shadow-sm dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                    : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2.5 px-1 text-xs text-slate-600 dark:text-slate-300">
+          {tabAktif.ringkasan}. Perubahan yang belum disimpan tetap tersimpan
+          sementara saat Anda berpindah tab.
+        </p>
+      </div>
+
+      {/* Isi Tab — tetap terpasang dengan CSS hidden agar draf tidak hilang */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
         {visitedTabs.has("system") && (
-          <div className={activeTab === "system" ? undefined : "hidden"}>
+          <div
+            role="tabpanel"
+            id="panel-system"
+            aria-labelledby="tab-system"
+            className={activeTab === "system" ? undefined : "hidden"}
+          >
             <SystemTab />
           </div>
         )}
         {visitedTabs.has("company") && (
-          <div className={activeTab === "company" ? undefined : "hidden"}>
+          <div
+            role="tabpanel"
+            id="panel-company"
+            aria-labelledby="tab-company"
+            className={activeTab === "company" ? undefined : "hidden"}
+          >
             <CompanyTab />
           </div>
         )}
         {visitedTabs.has("setup") && (
-          <div className={activeTab === "setup" ? undefined : "hidden"}>
+          <div
+            role="tabpanel"
+            id="panel-setup"
+            aria-labelledby="tab-setup"
+            className={activeTab === "setup" ? undefined : "hidden"}
+          >
             <SetupTab />
           </div>
         )}
         {visitedTabs.has("ppn") && (
-          <div className={activeTab === "ppn" ? undefined : "hidden"}>
+          <div
+            role="tabpanel"
+            id="panel-ppn"
+            aria-labelledby="tab-ppn"
+            className={activeTab === "ppn" ? undefined : "hidden"}
+          >
             <PpnTab />
           </div>
         )}
         {visitedTabs.has("period") && (
-          <div className={activeTab === "period" ? undefined : "hidden"}>
+          <div
+            role="tabpanel"
+            id="panel-period"
+            aria-labelledby="tab-period"
+            className={activeTab === "period" ? undefined : "hidden"}
+          >
             <PeriodCloseTab />
           </div>
         )}

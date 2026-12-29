@@ -28,27 +28,29 @@ export interface PenggunaForm {
 }
 
 interface Props {
-  /** null = mode tambah; objek = mode edit. */
+  /** null = mode tambah; objek = mode ubah. */
   pengguna: PenggunaForm | null;
+  /** Apakah yang diubah adalah akun pengguna yang sedang masuk. */
+  isSelf?: boolean;
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
   showNotification: (type: "success" | "error", message: string) => void;
 }
-// MARKER_BODY
 
 /**
- * Modal tambah/edit pengguna. Diekstrak dari pengguna/page.tsx (U-I1) supaya
- * state form + visibilitas password + logika submit terisolasi. Mode ditentukan
- * oleh prop `pengguna` (null = tambah). Setelah sukses, parent me-reload daftar.
+ * Modal tambah/ubah pengguna dengan state formulir terisolasi.
  */
 export default function FormPenggunaModal({
   pengguna,
+  isSelf = false,
   onClose,
   onSuccess,
   showNotification,
 }: Props) {
   const isEdit = !!pengguna;
   const [showPassword, setShowPassword] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [form, setForm] = useState({
     nama_pengguna: pengguna?.nama_pengguna ?? "",
     email: pengguna?.email ?? "",
@@ -60,18 +62,20 @@ export default function FormPenggunaModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
+    setErrorMsg(null);
     try {
       if (pengguna) {
         await updateUserAction(pengguna.id, {
           email: form.email || null,
           nama_lengkap: form.nama_lengkap,
           role: form.role,
-          aktif_status: form.aktif_status,
+          aktif_status: isSelf ? 1 : form.aktif_status,
         });
         if (form.password) {
           await changePasswordAction(pengguna.id, "", form.password);
         }
-        showNotification("success", "User berhasil diupdate!");
+        showNotification("success", "Pengguna berhasil diperbarui");
       } else {
         await createUserAction({
           nama_pengguna: form.nama_pengguna,
@@ -81,44 +85,50 @@ export default function FormPenggunaModal({
           role: form.role,
           aktif_status: form.aktif_status,
         });
-        showNotification("success", "User berhasil ditambahkan!");
+        showNotification("success", "Pengguna berhasil ditambahkan");
       }
       await onSuccess();
       onClose();
     } catch (err) {
-      console.error("Error creating/updating user:", err);
-      showNotification(
-        "error",
-        `Terjadi kesalahan saat menyimpan user: ${
-          err instanceof Error ? err.message : "Unknown"
-        }`,
-      );
+      const pesan =
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menyimpan pengguna";
+      setErrorMsg(pesan);
+      showNotification("error", pesan);
+    } finally {
+      setSaving(false);
     }
   };
+
+  const inputClass =
+    "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-400";
 
   return (
     <ModalFormShell
       open
       onClose={onClose}
+      allowDismiss={!saving}
       maxWidthClass="max-w-md"
       header={
-        <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-[#0a1b3d] to-[#00afef] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 bg-white/20 dark:bg-slate-900/20 rounded-lg shrink-0">
-              <UsersIcon size={28} className="text-white" />
+        <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="rounded-lg bg-white/20 p-2 shrink-0">
+              <UsersIcon size={24} className="text-white" />
             </div>
-            <h3 className="text-xl font-bold text-white truncate">
-              {isEdit ? "Edit Pengguna" : "Tambah Pengguna Baru"}
+            <h3 className="truncate text-lg font-bold sm:text-xl">
+              {isEdit ? "Ubah Pengguna" : "Tambah Pengguna Baru"}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors shrink-0"
+            disabled={saving}
+            className="rounded-lg p-2 transition-colors hover:bg-white/20 disabled:opacity-50 shrink-0"
             aria-label="Tutup"
           >
             <svg
-              className="w-6 h-6 text-white"
+              className="h-5 w-5 text-white"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -134,20 +144,22 @@ export default function FormPenggunaModal({
         </div>
       }
       footer={
-        <div className="bg-gray-50 dark:bg-slate-800 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 bg-white dark:bg-slate-900 border-2 border-gray-300 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors font-semibold"
+            disabled={saving}
+            className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Batal
           </button>
           <button
             type="submit"
             form="users-manage-form"
-            className="px-6 py-2 bg-gradient-to-r from-[#0a1b3d] to-[#00afef] text-white rounded-lg hover:shadow-lg transition-all font-semibold"
+            disabled={saving}
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
-            Simpan
+            {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>
       }
@@ -155,13 +167,26 @@ export default function FormPenggunaModal({
       <form
         id="users-manage-form"
         onSubmit={handleSubmit}
-        className="p-6 space-y-4"
+        className="space-y-4 p-6"
       >
+        {errorMsg && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+          >
+            {errorMsg}
+          </div>
+        )}
+
         <div>
-          <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-            Username
+          <label
+            htmlFor="pengguna-username"
+            className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+          >
+            Nama Pengguna <span className="text-rose-500">*</span>
           </label>
           <input
+            id="pengguna-username"
             type="text"
             value={form.nama_pengguna}
             onChange={(e) =>
@@ -169,63 +194,83 @@ export default function FormPenggunaModal({
             }
             required
             disabled={isEdit}
-            className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition disabled:bg-gray-100 dark:bg-slate-800 dark:text-slate-100"
-            placeholder="username"
+            className={inputClass}
+            placeholder="nama_pengguna"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-            Nama Lengkap
+          <label
+            htmlFor="pengguna-nama-lengkap"
+            className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+          >
+            Nama Lengkap <span className="text-rose-500">*</span>
           </label>
           <input
+            id="pengguna-nama-lengkap"
             type="text"
             value={form.nama_lengkap}
             onChange={(e) => setForm({ ...form, nama_lengkap: e.target.value })}
             required
-            className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition dark:bg-slate-800 dark:text-slate-100"
-            placeholder="John Doe"
+            className={inputClass}
+            placeholder="Contoh: Aldo Rachman"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-            Email
+          <label
+            htmlFor="pengguna-email"
+            className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+          >
+            Surel <span className="text-rose-500">*</span>
           </label>
           <input
+            id="pengguna-email"
             type="email"
             value={form.email ?? ""}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             required
-            className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition dark:bg-slate-800 dark:text-slate-100"
-            placeholder="email@example.com"
+            className={inputClass}
+            placeholder="nama@gemiprint.com"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-            Password {isEdit && "(kosongkan jika tidak diubah)"}
+          <label
+            htmlFor="pengguna-sandi"
+            className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+          >
+            Kata Sandi{" "}
+            {isEdit ? (
+              <span className="font-normal text-slate-500 dark:text-slate-400">
+                (kosongkan jika tidak diubah)
+              </span>
+            ) : (
+              <span className="text-rose-500">*</span>
+            )}
           </label>
           <div className="relative">
             <input
+              id="pengguna-sandi"
               type={showPassword ? "text" : "password"}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               required={!isEdit}
-              className="w-full px-4 py-2 pr-12 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition dark:bg-slate-800 dark:text-slate-100"
+              className={`${inputClass} pr-11`}
               placeholder="••••••••"
+              autoComplete="new-password"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400 hover:text-[#00afef] transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-[var(--blue)] dark:text-slate-400 dark:hover:text-[var(--cyan)]"
               aria-label={
-                showPassword ? "Sembunyikan password" : "Tampilkan password"
+                showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
               }
             >
               {showPassword ? (
                 <svg
-                  className="w-5 h-5"
+                  className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -239,7 +284,7 @@ export default function FormPenggunaModal({
                 </svg>
               ) : (
                 <svg
-                  className="w-5 h-5"
+                  className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -263,15 +308,19 @@ export default function FormPenggunaModal({
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2">
-            Role
+          <label
+            htmlFor="pengguna-role"
+            className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+          >
+            Peran
           </label>
           <select
+            id="pengguna-role"
             value={form.role}
             onChange={(e) =>
               setForm({ ...form, role: e.target.value as AppRole })
             }
-            className="w-full px-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition dark:bg-slate-800 dark:text-slate-100"
+            className={inputClass}
           >
             <option value="user">Pengguna</option>
             <option value="operator">Operator</option>
@@ -283,21 +332,27 @@ export default function FormPenggunaModal({
           </select>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
           <input
             type="checkbox"
             id="aktif_status"
-            checked={form.aktif_status === 1}
+            checked={isSelf ? true : form.aktif_status === 1}
+            disabled={isSelf}
             onChange={(e) =>
               setForm({ ...form, aktif_status: e.target.checked ? 1 : 0 })
             }
-            className="w-4 h-4 text-[#00afef] border-gray-300 rounded focus:ring-[#00afef]"
+            className="h-4 w-4 rounded border-slate-300 text-[var(--blue)] focus:ring-[var(--blue)]"
           />
           <label
             htmlFor="aktif_status"
-            className="text-sm font-medium text-[#0a1b3d] dark:text-slate-100"
+            className="text-sm font-medium text-[var(--navy)] dark:text-slate-100"
           >
-            User Aktif
+            Pengguna Aktif
+            {isSelf && (
+              <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+                Akun yang sedang masuk tidak dapat dinonaktifkan.
+              </span>
+            )}
           </label>
         </div>
       </form>

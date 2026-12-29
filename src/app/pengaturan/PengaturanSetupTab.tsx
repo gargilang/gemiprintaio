@@ -46,56 +46,55 @@ function SetupTab() {
       id: "nomorurut" as SetupSubTab,
       label: "Nomor Urut",
       icon: HashIcon,
-      gradient: "from-blue-500 to-cyan-500",
     },
     {
       id: "pricing" as SetupSubTab,
       label: "Harga",
       icon: PriceTagIcon,
-      gradient: "from-blue-500 to-cyan-500",
     },
     {
       id: "rollsizes" as SetupSubTab,
-      label: "Ukuran Roll",
+      label: "Ukuran Rol",
       icon: BoxIcon,
-      gradient: "from-blue-500 to-cyan-500",
     },
     {
       id: "materials" as SetupSubTab,
       label: "Master Barang",
       icon: BoxIcon,
-      gradient: "from-emerald-500 to-teal-500",
     },
     {
       id: "finishing" as SetupSubTab,
       label: "Opsi Finishing",
       icon: SparklesIcon,
-      gradient: "from-amber-700 to-amber-900",
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Sub-tabs Navigation */}
-      <div className="bg-gray-50 dark:bg-slate-800 rounded-xl p-2 border border-gray-200 dark:border-slate-800">
-        <div className="flex gap-2">
+      {/* Sub-tab Master Data */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-800/60">
+        <div
+          role="tablist"
+          aria-label="Bagian Master Data"
+          className="flex flex-wrap gap-2"
+        >
           {setupTabs.map((tab) => {
             const IconComponent = tab.icon;
+            const dipilih = activeSetupTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={dipilih}
                 onClick={() => setActiveSetupTab(tab.id)}
-                className={`
-                  flex-1 px-4 py-3 rounded-lg font-semibold transition-all duration-200
-                  flex items-center justify-center gap-2
-                  ${
-                    activeSetupTab === tab.id
-                      ? `bg-gradient-to-r ${tab.gradient} text-white shadow-md`
-                      : "bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700"
-                  }
-                `}
+                className={`flex flex-1 min-w-[130px] items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${
+                  dipilih
+                    ? "border-[var(--navy)] bg-[var(--navy)] text-white shadow-sm dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                }`}
               >
-                <IconComponent size={20} />
+                <IconComponent size={18} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -103,8 +102,8 @@ function SetupTab() {
         </div>
       </div>
 
-      {/* Sub-tab Content */}
-      <div>
+      {/* Isi Sub-tab */}
+      <div className="min-w-0">
         {activeSetupTab === "pricing" && <PricingTab />}
         {activeSetupTab === "rollsizes" && <RollSizesTab />}
         {activeSetupTab === "materials" && <MaterialsTab />}
@@ -139,35 +138,37 @@ function MaterialsTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-gradient-to-br from-emerald-500 to-green-600 rounded-xl">
-          <BoxIcon size={32} className="text-white" />
+      <div className="flex items-center gap-3">
+        <div className="rounded-xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-3 text-white shrink-0">
+          <BoxIcon size={26} className="text-[var(--cyan)]" />
         </div>
-        <div className="flex-1">
-          <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-bold text-[var(--navy)] dark:text-slate-100">
             Master Kategori Bahan
           </h2>
-          <p className="text-base text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Kelola kategori, subkategori, spesifikasi, dan satuan bahan
           </p>
         </div>
       </div>
 
-      {/* Breadcrumb Navigation */}
-      <div className="flex items-center gap-2 text-sm">
+      {/* Breadcrumb Navigasi */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <button
+          type="button"
           onClick={handleBackToCategories}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors ${
+          className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
             view === "categories"
-              ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-semibold"
-              : "text-gray-600 dark:text-slate-300 hover:bg-gray-100"
+              ? "bg-blue-100 font-semibold text-[var(--navy)] dark:bg-blue-950 dark:text-[var(--cyan)]"
+              : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
           <svg
-            className="w-4 h-4"
+            className="h-4 w-4"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
+            aria-hidden
           >
             <path
               strokeLinecap="round"
@@ -181,10 +182,11 @@ function MaterialsTab() {
         {selectedCategory && (
           <>
             <svg
-              className="w-4 h-4 text-gray-400"
+              className="h-4 w-4 text-slate-400"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-hidden
             >
               <path
                 strokeLinecap="round"
@@ -193,15 +195,15 @@ function MaterialsTab() {
                 d="M9 5l7 7-7 7"
               />
             </svg>
-            <span className="px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-semibold rounded-lg">
+            <span className="rounded-lg bg-blue-100 px-3 py-1.5 font-semibold text-[var(--navy)] dark:bg-blue-950 dark:text-[var(--cyan)]">
               {selectedCategory.nama}
             </span>
           </>
         )}
       </div>
 
-      {/* Content Area */}
-      <div className="bg-gray-50 dark:bg-slate-800 rounded-xl p-6 border-2 border-gray-200 dark:border-slate-800 min-h-[500px] min-w-[800px]">
+      {/* Area Konten */}
+      <div className="min-h-[420px] min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-6">
         {view === "categories" ? (
           <CategoriesView
             onCategoryClick={handleCategoryClick}
@@ -212,7 +214,7 @@ function MaterialsTab() {
         )}
       </div>
 
-      {/* Units Section - Always Visible */}
+      {/* Bagian Satuan */}
       <UnitsSection autoOpenModal={openUnitManager} />
     </div>
   );
