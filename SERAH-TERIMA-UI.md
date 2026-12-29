@@ -4,10 +4,10 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 
 ## Mulai di sini untuk Gemini
 
-**Prioritas berikutnya adalah Kelompok C** (`Piutang`, `Hutang`, `Laporan`, `Laporan PPN`, dan `Log Audit`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), dan perbaikan lanjutan masukan pemilik (`2774bbf`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
+**Prioritas berikutnya adalah Kelompok D** (`Beranda`, `Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), perbaikan lanjutan masukan pemilik (`2774bbf`), serta Kelompok C (`2ae3c84`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
 
-1. Periksa `git status -sb` dan `git log -5 --oneline`. **Perhatian:** di working tree saat ini ada perubahan paralel belum terkomit terkait **isolasi dataset demo** (termasuk `src/app/keuangan/page.tsx`, `src/app/pos/actions.ts`, `src/app/*/actions.ts`, dll.). Lindungi perubahan itu — jangan reset dan jangan campur ke komit UI.
-2. Ikuti [panduan pelaksanaan dan gambar hasil Chromium](docs/acuan-ui/README.md) serta [petunjuk tiap halaman kelompok C](docs/acuan-ui/HALAMAN.md).
+1. Periksa `git status -sb` dan `git log -5 --oneline`. **Perhatian:** di working tree saat ini ada perubahan paralel belum terkomit terkait **isolasi dataset demo** (termasuk `src/app/keuangan/page.tsx`, `src/app/pos/page.tsx`, `src/app/laporan/page.tsx`, `src/app/*/actions.ts`, dll.). Lindungi perubahan itu — jangan reset dan jangan campur ke komit UI.
+2. Ikuti [panduan pelaksanaan dan gambar hasil Chromium](docs/acuan-ui/README.md) serta [petunjuk tiap halaman kelompok D](docs/acuan-ui/HALAMAN.md).
 3. [Prompt untuk memulai, melanjutkan dan meninjau ulang](docs/acuan-ui/PROMPT.md) dapat langsung disalin pemilik. Untuk menghemat konteks, cukup buka acuan yang relevan dengan tugas saat ini.
 4. Nilai hasil dari pekerjaan yang bisa diselesaikan pengguna. Perubahan warna dan judul saja belum cukup. Periksa baris, rincian, aksi, editor dan dialog pada layar sempit serta lebar. Simpan hasil nyata dan batasan pengujian setelah setiap halaman.
 
@@ -57,7 +57,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 4 | Pengambilan | Siap ditinjau · kelompok B |
 | 4 | Prompt AI | Siap ditinjau · kelompok B |
 | 5 | Buku Keuangan | Siap ditinjau · kelompok B |
-| 5 | Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
+| 5 | Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Siap ditinjau · kelompok C |
 | 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
 
 Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
@@ -115,7 +115,21 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
 **Verifikasi kelompok A & B:** Kelompok A lulus `npm run type-check`, `npm run build` (60/60 halaman statis), 14/14 uji Jest, ESLint, `git diff --check`, dan `graphify update .`. Kelompok B + perbaikan `2774bbf` lulus ESLint, `npm run type-check`, Jest terkait (`ModalTambahItemLainnya`, `api/produksi/pengambilan`), `git diff --check`, dan pemeriksaan Chromium data tiruan; **`npm run build` ulang belum dijalankan setelah `2774bbf`.**
 
-**Berikutnya:** Kelompok C (`Piutang`, `Hutang`, `Laporan`, `Laporan PPN`, dan `Log Audit`).
+**Berikutnya:** Kelompok D (`Beranda`, `Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`).
+
+## Kelompok C — sudah dikomit lokal (`2ae3c84`), belum disetujui dan belum diterbitkan
+
+- [Piutang](http://127.0.0.1:3000/piutang) (`2ae3c84`) — Siap ditinjau · Header merek gemiprint (`--navy` → `--blue`, `Muat Ulang`), 3 kartu ringkasan bercakupan jelas (`Hasil filter aktif` / `Seluruh piutang aktif`), pencarian (pelanggan, faktur, telepon) + filter status berhitungan aktual sebelum filter status (`Semua`, `Belum Dibayar`, `Sebagian`), daftar grup pelanggan dengan tombol rincian (`aria-expanded`) responsif kartu `< lg`, aksi `Bayar` (lump-sum FIFO) dan `Bayar Faktur` satuan, `Isi Nama` untuk walk-in tanpa nama, `Revert` hanya muncul bila `jumlah_terbayar > 0`, serta pembaruan `ModalBayarLumpSum` & `ModalIsiNamaPelanggan` (`ModalFormShell`, reset draf saat ganti grup, galat inline mempertahankan draf, judul modal rapi di 390 px). **Bukti:** 2 uji Jest lulus, ESLint bersih, Chromium 1320/1024/390/320 tema terang & gelap `overflow=0` + tangkapan modal 390 px ditinjau. **Batasan:** kolom `jatuh_tempo` tidak tersedia dari `getReceivables()`, sehingga tanggal transaksi ditampilkan tanpa badge terlambat buatan.
+
+- [Hutang](http://127.0.0.1:3000/hutang) (`2ae3c84`) — Siap ditinjau · Header merek gemiprint dengan pembeda arah uang `Kas Keluar`, 3 kartu ringkasan bercakupan jelas, pencarian (vendor, PO, faktur) + dropdown vendor + filter status berhitungan (`Semua`, `Belum Dibayar`, `Sebagian`), tabel biru tua responsif kartu `< lg` (`Tanpa Vendor` bila kosong, `tabular-nums`), modal pembayaran baru `ModalBayarHutang` (`ModalFormShell`, pilihan metode `TRANSFER`/`CASH`/`QRIS`/`DEBIT`, tanggal, referensi, catatan, pintasan `Bayar Lunas`, validasi `<= sisa_hutang`, galat inline mempertahankan draf, ringkasan 3 angka rapi tanpa patah baris di 390 px), dan `Revert` hanya muncul bila `jumlah_dibayar > 0` melalui `DialogKonfirmasi`. **Bukti:** 2 uji Jest lulus, ESLint bersih, Chromium 1320/1024/390/320 tema terang & gelap `overflow=0` + tangkapan modal 390 px ditinjau. **Batasan:** kolom `jatuh_tempo` tidak tersedia dari `getDebts()`.
+
+- [Laporan](http://127.0.0.1:3000/laporan) (`2ae3c84` untuk `ModalLaporanBulanan` & uji; `src/app/laporan/page.tsx` masih di working tree) — Siap ditinjau · Header merek gemiprint dengan aksi `Laporan Bulanan A4`, tab jenis laporan ringkas (`role="tablist"`), bar periode di atas ringkasan (Dari/Sampai, pintasan `Bulan Ini`/`Bulan Lalu`/`Tahun Ini`, `Muat Laporan`, penanda periode termuat vs diubah), tombol `Ekspor CSV` mengikuti tab dan periode aktif (UTF-8 BOM), kartu ringkasan `tabular-nums`, tabel terstruktur `Rincian Laba Rugi`, `FormalTable` biru tua responsif kartu `< md`, serta warna merek pada `ModalLaporanBulanan.tsx`. **Catatan:** `src/app/laporan/page.tsx` sengaja tidak ikut di-stage ke `2ae3c84` karena memuat perubahan paralel `user.role !== "demo"` dari isolasi dataset demo (dipertahankan utuh). **Bukti:** 1 uji Jest lulus (termasuk akses akun `demo` dan rincian `Laba Rugi`), ESLint bersih, Chromium 1320/1024/390/320 tema terang & gelap `overflow=0` (termasuk tangkapan `Laba Rugi` gelap).
+
+- [Laporan PPN](http://127.0.0.1:3000/laporan-ppn) (`2ae3c84`) — Siap ditinjau · Rute asli `/laporan-ppn` tetap redirect ke `/aktivitas?tab=ppn`. `LaporanPpnPanel.tsx` kini mendukung mode `embedded` agar tidak menggandakan judul di dalam tab `/aktivitas`, perbaikan dark mode penuh pada input/kartu/tabel/tfoot/galat, penanda masa pajak termuat vs berubah, `Ekspor CSV` sesuai masa pajak aktif, 4 kartu ringkasan (`DPP Keluaran`, `PPN Keluaran`, `PPN Masukan Kreditable`, `PPN Kurang/Lebih Bayar` dengan keterangan rumus), serta pemisahan tabel biru tua **PPN Keluaran** dan **PPN Masukan** responsif kartu `< lg` dengan `tabular-nums` dan lencana `Kreditable` / `Non-kreditable`. **Bukti:** uji Jest di `aktivitas/__tests__/halaman.test.tsx` lulus, ESLint bersih, Chromium 1320/1024/390/320 tema terang & gelap `overflow=0`.
+
+- [Log Audit](http://127.0.0.1:3000/aktivitas) (`2ae3c84`) — Siap ditinjau · Header merek gemiprint dengan tab navigasi (`Aktivitas Audit` / `Laporan PPN`), perbaikan sinkronisasi state tab (`tabFromUrl`) agar tidak berkedip kembali saat pindah tab, filter rentang tanggal (`Terapkan` + `Atur Ulang` + penanda rentang aktif), kotak pencarian (pelaku, referensi, judul, alasan), filter jenis berhitungan aktual sebelum filter jenis dipilih, stempel waktu menyertakan detik untuk membedakan entri di menit yang sama, lencana jenis berkontras penuh terang & gelap, tabel biru tua responsif kartu `< lg`, dan tombol `Rincian` (`aria-expanded`) menampilkan judul penuh, alasan panjang, ID entri, referensi, serta waktu ISO. **Bukti:** 2 uji Jest lulus (termasuk tab `Laporan PPN`), ESLint bersih, Chromium 1320/1024/390/320 tema terang & gelap `overflow=0`.
+
+**Verifikasi kelompok C:** `npm run type-check` (0 galat), ESLint seluruh berkas tersentuh (0 galat/peringatan), 4 suite / 7 uji Jest lulus (`piutang`, `hutang`, `laporan`, `aktivitas`+`Laporan PPN`), `git diff --check` bersih, `graphify update .` selesai, dan Chromium terisolasi 1320/1024/390/320 tema terang & gelap (`overflow=0` pada 25/25 kombinasi). **`npm run build` produksi belum dijalankan setelah `2ae3c84` (maupun `2774bbf`).**
 
 ## Verifikasi kelompok pertama
 
