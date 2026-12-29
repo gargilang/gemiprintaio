@@ -261,7 +261,7 @@ export default function ModalTambahItemLainnya({
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-2 rounded-lg bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white font-semibold disabled:opacity-50"
+            className="rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             {saving
               ? "Menyimpan..."

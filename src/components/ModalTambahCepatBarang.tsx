@@ -157,11 +157,11 @@ export default function ModalTambahCepatBarang({
       allowDismiss={!dismissDisabled}
       maxWidthClass="max-w-lg"
       header={
-        <div className="bg-gradient-to-r from-emerald-500 to-green-500 px-6 py-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 bg-white/20 dark:bg-slate-900/20 rounded-lg shrink-0">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="rounded-lg bg-white/20 p-2 shrink-0">
               <svg
-                className="w-6 h-6 text-white"
+                className="h-5 w-5 text-[var(--cyan)]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -174,7 +174,7 @@ export default function ModalTambahCepatBarang({
                 />
               </svg>
             </div>
-            <h2 className="text-xl font-bold text-white truncate">
+            <h2 className="truncate text-lg font-bold text-white sm:text-xl">
               Tambah Barang Cepat
             </h2>
           </div>
@@ -215,7 +215,7 @@ export default function ModalTambahCepatBarang({
             type="submit"
             form="quick-add-material-form"
             disabled={dismissDisabled}
-            className="px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-green-500 text-white rounded-lg hover:from-emerald-600 hover:to-green-600 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>

@@ -122,11 +122,11 @@ export function RollSizesTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl">
+          <div className="rounded-xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-3 text-white shrink-0">
             <svg
-              className="w-8 h-8 text-white"
+              className="h-6 w-6 text-[var(--cyan)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -140,16 +140,17 @@ export function RollSizesTab() {
             </svg>
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Ukuran Roll</h2>
-            <p className="text-sm text-gray-500 dark:text-slate-400">
-              Kelola ukuran roll untuk rounding kalkulasi POS
+            <h2 className="text-xl font-bold text-[var(--navy)] dark:text-slate-100">Ukuran Rol</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Kelola ukuran rol untuk pembulatan kalkulasi POS
             </p>
           </div>
         </div>
         <button
+          type="button"
           onClick={() => setIsAdding(true)}
           disabled={isAdding}
-          className="px-6 py-3 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
+          className="flex items-center gap-2 rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
         >
           <svg
             className="w-5 h-5"
@@ -307,8 +308,9 @@ export function RollSizesTab() {
                   {editingIndex === index ? (
                     <>
                       <button
+                        type="button"
                         onClick={() => handleUpdate(index)}
-                        className="px-3 py-1 bg-green-50 dark:bg-slate-8000 text-white rounded-lg hover:bg-green-600 text-sm font-semibold"
+                        className="rounded-lg bg-[var(--blue)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
                       >
                         Simpan
                       </button>

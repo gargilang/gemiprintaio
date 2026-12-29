@@ -92,11 +92,11 @@ export default function ModalTambahCepatPelanggan({
       maxWidthClass="max-w-md"
       backdropClassName="bg-black/50 backdrop-blur-sm"
       header={
-        <div className="bg-gradient-to-r from-[#14b8a6] to-[#06b6d4] px-6 py-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 bg-white/20 dark:bg-slate-900/20 rounded-lg shrink-0">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="rounded-lg bg-white/20 p-2 shrink-0">
               <svg
-                className="w-6 h-6 text-white"
+                className="h-5 w-5 text-[var(--cyan)]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -109,7 +109,7 @@ export default function ModalTambahCepatPelanggan({
                 />
               </svg>
             </div>
-            <h2 className="text-xl font-bold text-white truncate">
+            <h2 className="truncate text-lg font-bold text-white sm:text-xl">
               Tambah Pelanggan Baru
             </h2>
           </div>
@@ -150,7 +150,7 @@ export default function ModalTambahCepatPelanggan({
             type="submit"
             form="quick-add-customer-form"
             disabled={dismissDisabled}
-            className="px-6 py-2.5 bg-gradient-to-r from-[#14b8a6] to-[#06b6d4] text-white rounded-lg hover:from-[#0d9488] hover:to-[#0891b2] transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             {loading ? "Menyimpan..." : "Simpan"}
           </button>

@@ -54,19 +54,19 @@ export default function ModalTransaksiKeuangan({
       onClose={onClose}
       maxWidthClass="max-w-md"
       header={
-        <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-orange-500 to-pink-600 flex items-center justify-between shrink-0 gap-3 rounded-t-2xl">
-          <h3 className="text-xl font-bold text-white min-w-0 flex items-center gap-2">
-            {isEditing && <PencilIcon size={20} className="text-white" />}
-            {isEditing ? "Edit Transaksi" : "Tambah Transaksi Baru"}
+        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+          <h3 className="flex min-w-0 items-center gap-2 text-lg font-bold text-white sm:text-xl">
+            {isEditing && <PencilIcon size={20} className="text-[var(--cyan)]" />}
+            {isEditing ? "Ubah Transaksi" : "Tambah Transaksi Baru"}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors shrink-0"
+            className="rounded-lg p-2 transition-colors hover:bg-white/20 shrink-0"
             aria-label="Tutup"
           >
             <svg
-              className="w-6 h-6 text-white"
+              className="h-5 w-5 text-white"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -82,11 +82,11 @@ export default function ModalTransaksiKeuangan({
         </div>
       }
       footer={
-        <div className="bg-gray-50 dark:bg-slate-800 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 bg-white dark:bg-slate-900 border-2 border-gray-300 text-gray-700 dark:text-slate-300 rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+            className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             tabIndex={8}
           >
             Batal
@@ -94,7 +94,7 @@ export default function ModalTransaksiKeuangan({
           <button
             type="submit"
             form="finance-cashbook-form"
-            className="px-6 py-2 bg-gradient-to-r from-orange-500 to-pink-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all duration-300"
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             tabIndex={7}
           >
             Simpan

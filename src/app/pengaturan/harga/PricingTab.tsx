@@ -138,9 +138,9 @@ export function PricingTab() {
       )}
 
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-gradient-to-br from-gray-500 to-gray-600 rounded-xl">
+        <div className="rounded-xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-3 text-white shrink-0">
           <svg
-            className="w-8 h-8 text-white"
+            className="h-6 w-6 text-[var(--cyan)]"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -154,10 +154,10 @@ export function PricingTab() {
           </svg>
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100">
+          <h2 className="text-xl font-bold text-[var(--navy)] dark:text-slate-100">
             Aturan Harga Otomatis
           </h2>
-          <p className="text-sm text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Acuan markup, margin, minimum charge, dan simulasi harga jual
           </p>
         </div>
@@ -189,10 +189,10 @@ export function PricingTab() {
                     key={basis}
                     type="button"
                     onClick={() => updateSetting("basis", basis)}
-                    className={`px-4 py-2 rounded-md text-sm font-semibold ${
+                    className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
                       settings.basis === basis
-                        ? "bg-blue-50 dark:bg-slate-8000 text-white"
-                        : "text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800"
+                        ? "bg-[var(--blue)] text-white dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                     }`}
                   >
                     {basis === "markup" ? "Markup" : "Margin"}

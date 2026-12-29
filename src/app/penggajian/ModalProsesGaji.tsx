@@ -200,13 +200,13 @@ export default function ModalProsesGaji({
   );
 
   const header = (
-    <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-gradient-to-r from-indigo-600 to-emerald-600 text-white">
-      <h2 className="text-lg font-semibold">Proses Penggajian</h2>
+    <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800">
+      <h2 className="text-lg font-bold">Proses Penggajian</h2>
       <button
         type="button"
         onClick={onClose}
         aria-label="Tutup"
-        className="text-indigo-100 hover:text-white text-2xl leading-none"
+        className="rounded-lg p-1.5 text-blue-100 transition-colors hover:bg-white/20 hover:text-white text-2xl leading-none"
       >
         &times;
       </button>

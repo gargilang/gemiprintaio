@@ -187,12 +187,12 @@ export default function ModalBayarPiutang({
         className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#00afef] to-[#2266ff] px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="bg-white dark:bg-slate-900/20 backdrop-blur-sm p-2 rounded-lg">
-              <MoneyIcon size={24} className="text-white" />
+            <div className="rounded-lg bg-white/20 p-2">
+              <MoneyIcon size={22} className="text-[var(--cyan)]" />
             </div>
-            <h2 className="text-xl font-bold text-white">
+            <h2 className="text-lg font-bold text-white sm:text-xl">
               Terima Pembayaran Piutang
             </h2>
           </div>
@@ -480,7 +480,7 @@ export default function ModalBayarPiutang({
             type="submit"
             form="pay-receivable-form"
             disabled={loading || !selectedReceivable}
-            className="px-6 py-2 bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white rounded-lg font-semibold hover:from-[#0099dd] hover:to-[#1955ee] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
+            className="flex items-center justify-center gap-2 rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             {loading ? (
               <>

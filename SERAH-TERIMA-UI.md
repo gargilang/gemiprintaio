@@ -142,6 +142,12 @@ Berikutnya lanjutkan Pengaturan Umum, Notifikasi dan Manajemen Pengguna.
 
 **Verifikasi kelompok D:** `npm run type-check` (0 galat), ESLint 12 berkas tersentuh (0 galat/peringatan), 3 suite / 9 uji Jest lulus (`pengaturan`, `notifikasi`, `pengguna`), `git diff --check` bersih, `npm run build` produksi lulus (60/60 halaman statis) di worktree `.worktrees/kelompok-d`, dan Chromium terisolasi 1320/1024/390/320 tema terang & gelap (`overflow=0` pada 25/25 kombinasi).
 
+### Penyeragaman lanjutan — halaman masuk editorial, sub-tab Master Data, dan modal lintas aplikasi
+
+- **Halaman Masuk (`/auth/login`, `b405c21`):** Mengganti ilustrasi 3D menjadi kartu editorial *split-showcase* dengan foto studio mesin cetak asli gemiprint ([login-hero-gemiprint.jpg](public/assets/images/login-hero-gemiprint.jpg)), logo + aksen CMYK, dan formulir responsif (4/4 uji Jest `masuk.test.tsx`, `type-check`, ESLint, dan Chromium 1320 gelap / 390 terang lulus).
+- **Sub-tab Pengaturan → Master Data (7 berkas):** Menyeragamkan `NomorUrutTab`, `PricingTab`, `RollSizesTab`, `FinishingOptionsTab`, `CategoriesView`, `SubcategoriesView`, dan `UnitsSection` ke palet merek (`--navy` → `--blue`, tombol `--blue`/`--cyan`), memperbaiki 4 kelas warna rusak (`bg-green-50 dark:bg-slate-8000`, `bg-blue-50 dark:bg-slate-8000`, `dark:bg-red-950/400`), serta membuat bar judul membungkus rapi di layar sempit.
+- **Penyeragaman 17 modal lintas aplikasi:** Menyeragamkan header dan tombol utama ke palet merek gemiprint pada `ModalTransaksiKeuangan`, `ModalEditManual` (juga menghapus emoji `🔧`/`🔒`), `ModalTambahKaryawan`, `ModalProsesGaji`, `ModalBagiHasil`, `ModalPinjamanKaryawan`, `SpkDetailModal`, `ModalTambahBarang`, `ModalTambahCepatBarang`, `ModalTambahCepatPelanggan`, `ModalTambahFinishing`, `ModalBayarHutang`, `ModalBayarPiutang` (sekaligus memperbaiki ikon putih-di-atas-putih pada mode terang), `PengaturanKeuanganModal`, dan `ModalTambahItemLainnya`, serta memigrasikan `ModalAdjustStok` dan `ModalCatatRusak` ke `ModalFormShell` (Escape, backdrop, focus trap). **Bukti:** `npm run type-check` (0 galat), ESLint (0 galat), `git diff --check` bersih, dan 8 suite / 26 uji Jest terkait lulus.
+
 ## Verifikasi kelompok pertama
 
 - Pemeriksaan tipe, kompilasi produksi, ESLint, pemeriksaan spasi Git dan 22 uji Jest dalam enam rangkaian lulus di worktree `.worktrees/desain-pelanggan`. Kompilasi memakai konfigurasi uji terisolasi. Peringatan Next.js tentang beberapa berkas package-lock.json muncul karena worktree berada di dalam proyek.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import ModalFormShell from "@/components/ModalFormShell";
 import InputDimensiRoll, {
   type RollInputVal,
 } from "@/components/InputDimensiRoll";
@@ -103,21 +104,57 @@ export default function ModalCatatRusak({
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalFormShell
+      open
+      onClose={onClose}
+      allowDismiss={!saving}
+      maxWidthClass="max-w-md"
+      header={
+        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-rose-700 to-rose-600 px-6 py-4 text-white shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold text-white">Catat Barang Rusak</h3>
+            <p className="truncate text-xs text-rose-100">{material.nama}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            aria-label="Tutup"
+            className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20 disabled:opacity-50 shrink-0"
+          >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={saving}
+            className="rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+          >
+            {saving ? "Menyimpan..." : "Catat sebagai Rusak"}
+          </button>
+        </div>
+      }
     >
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
-        <h3 className="text-lg font-bold text-rose-700 dark:text-rose-400">
-          Catat Material Rusak
-        </h3>
+      <div className="space-y-4 p-6">
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Tercatat sebagai <span className="font-mono">WASTE</span> di riwayat
+          Tercatat sebagai <span className="font-mono font-semibold">WASTE</span> di riwayat
           stok. Mengurangi{" "}
           <span className="font-semibold">{material.nama}</span> dengan nilai
-          average cost saat ini.
+          HPP rata-rata saat ini.
         </p>
 
         {isDimensi ? (
@@ -129,7 +166,7 @@ export default function ModalCatatRusak({
           />
         ) : (
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Jumlah rusak (satuan: {material.satuan_dasar})
             </label>
             <input
@@ -138,10 +175,10 @@ export default function ModalCatatRusak({
               value={qty}
               onChange={(e) => setQty(e.target.value)}
               placeholder="Contoh: 5"
-              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
               autoFocus
             />
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Stok saat ini:{" "}
               {Number(material.jumlah_stok || 0).toLocaleString("id-ID")}{" "}
               {material.satuan_dasar}
@@ -150,7 +187,7 @@ export default function ModalCatatRusak({
         )}
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
             Alasan / keterangan <span className="text-rose-500">*</span>
           </label>
           <textarea
@@ -158,26 +195,10 @@ export default function ModalCatatRusak({
             onChange={(e) => setReason(e.target.value)}
             rows={3}
             placeholder="Misprint mesin Eco-Solvent, batch BCD123 — tinta luntur, dll."
-            className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
-
-        <div className="flex gap-2 justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-          >
-            Batal
-          </button>
-          <button
-            onClick={submit}
-            disabled={saving}
-            className="px-4 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 disabled:opacity-50 transition-colors"
-          >
-            {saving ? "Menyimpan..." : "Catat sebagai Waste"}
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalFormShell>
   );
 }

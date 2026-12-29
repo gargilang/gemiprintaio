@@ -174,16 +174,16 @@ export default function ModalBagiHasil({
   }, [batalTarget, reloadList, onSuccess, showNotification]);
 
   const header = (
-    <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-gradient-to-r from-amber-500 to-amber-600 text-white">
+    <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800">
       <div>
-        <h2 className="text-lg font-semibold">Bagi Hasil &amp; Kasbon</h2>
-        <p className="text-sm text-amber-100">{actor.nama}</p>
+        <h2 className="text-lg font-bold">Bagi Hasil &amp; Kasbon</h2>
+        <p className="text-xs text-blue-100">{actor.nama}</p>
       </div>
       <button
         type="button"
         onClick={onClose}
         aria-label="Tutup"
-        className="text-amber-100 hover:text-white text-2xl leading-none"
+        className="rounded-lg p-1.5 text-blue-100 transition-colors hover:bg-white/20 hover:text-white text-2xl leading-none"
       >
         &times;
       </button>

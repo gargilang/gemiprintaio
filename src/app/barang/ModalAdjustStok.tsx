@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import ModalFormShell from "@/components/ModalFormShell";
 import InputDimensiRoll, { type RollInputVal } from "@/components/InputDimensiRoll";
 import { createInventoryAdjustmentAction } from "./actions";
 
@@ -90,71 +91,87 @@ export default function ModalAdjustStok({
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl w-full max-w-md">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700">
-          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-            Adjustment Stok
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{material.nama}</p>
-        </div>
-        <div className="p-6 space-y-4">
-          {isDimensi ? (
-            <InputDimensiRoll
-              variants={rollVariants}
-              onChange={setRollInput}
-              disabled={saving}
-              mode="adjustment"
-            />
-          ) : (
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Qty Delta
-              </label>
-              <input
-                type="number"
-                value={adjustQty}
-                onChange={(e) => setAdjustQty(e.target.value)}
-                disabled={saving}
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                placeholder="Contoh: -2 atau 10"
-              />
-            </div>
-          )}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Alasan <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              value={adjustReason}
-              onChange={(e) => setAdjustReason(e.target.value)}
-              disabled={saving}
-              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-              rows={3}
-            />
+    <ModalFormShell
+      open
+      onClose={onClose}
+      allowDismiss={!saving}
+      maxWidthClass="max-w-md"
+      header={
+        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold text-white">Penyesuaian Stok</h3>
+            <p className="truncate text-xs text-blue-100">{material.nama}</p>
           </div>
-        </div>
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-b-xl">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            disabled={saving}
+            aria-label="Tutup"
+            className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20 disabled:opacity-50 shrink-0"
+          >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Batal
           </button>
           <button
+            type="button"
             onClick={submit}
             disabled={saving}
-            className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>
+      }
+    >
+      <div className="space-y-4 p-6">
+        {isDimensi ? (
+          <InputDimensiRoll
+            variants={rollVariants}
+            onChange={setRollInput}
+            disabled={saving}
+            mode="adjustment"
+          />
+        ) : (
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+              Selisih Jumlah
+            </label>
+            <input
+              type="number"
+              value={adjustQty}
+              onChange={(e) => setAdjustQty(e.target.value)}
+              disabled={saving}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
+              placeholder="Contoh: -2 atau 10"
+            />
+          </div>
+        )}
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+            Alasan <span className="text-rose-500">*</span>
+          </label>
+          <textarea
+            value={adjustReason}
+            onChange={(e) => setAdjustReason(e.target.value)}
+            disabled={saving}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
+            rows={3}
+          />
+        </div>
       </div>
-    </div>
+    </ModalFormShell>
   );
 }

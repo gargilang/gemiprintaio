@@ -122,19 +122,30 @@ export default function ModalEditManual({
       zIndexClass="z-[60]"
       backdropClassName="bg-black/60"
       header={
-        <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-orange-500 to-pink-600 shrink-0 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 bg-white/20 dark:bg-slate-900/20 rounded-lg shrink-0">
-              <span className="text-2xl" aria-hidden>
-                🔧
-              </span>
+        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="rounded-lg bg-white/20 p-2 shrink-0">
+              <svg
+                className="h-5 w-5 text-[var(--cyan)]"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                />
+              </svg>
             </div>
             <div className="min-w-0">
-              <h3 className="text-xl font-bold text-white truncate">
-                Edit Manual (Penggantian)
+              <h3 className="truncate text-lg font-bold text-white sm:text-xl">
+                Ubah Manual (Penggantian)
               </h3>
-              <p className="text-white/90 text-base mt-1 truncate">
-                Transaksi tgl: {cashBook.tanggal} | Kategori:{" "}
+              <p className="mt-0.5 truncate text-xs text-blue-100">
+                Tanggal: {cashBook.tanggal} · Kategori:{" "}
                 {cashBook.kategori_transaksi}
               </p>
             </div>
@@ -143,11 +154,11 @@ export default function ModalEditManual({
             type="button"
             onClick={handleClose}
             disabled={saving}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors shrink-0 disabled:opacity-50"
+            className="rounded-lg p-2 transition-colors hover:bg-white/20 shrink-0 disabled:opacity-50"
             aria-label="Tutup"
           >
             <svg
-              className="w-6 h-6 text-white"
+              className="h-5 w-5 text-white"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -163,12 +174,12 @@ export default function ModalEditManual({
         </div>
       }
       footer={
-        <div className="bg-gray-50 dark:bg-slate-800 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
           <button
             type="button"
             onClick={handleClose}
             disabled={saving}
-            className="px-6 py-2.5 bg-white dark:bg-slate-900 border-2 border-gray-300 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors font-semibold disabled:opacity-50"
+            className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Batal
           </button>
@@ -176,7 +187,7 @@ export default function ModalEditManual({
             type="submit"
             form="edit-manual-form"
             disabled={saving}
-            className="px-6 py-2.5 bg-gradient-to-r from-orange-500 to-pink-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all duration-300 disabled:opacity-50"
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
@@ -186,12 +197,11 @@ export default function ModalEditManual({
         <form id="edit-manual-form" onSubmit={handleSubmit}>
           <div className="p-6 space-y-5">
             {/* Kotak info */}
-            <div className="bg-orange-50 dark:bg-slate-800 border-2 border-orange-200 dark:border-orange-800/50 rounded-xl p-4 text-base text-orange-800 dark:text-orange-200">
-              <div className="font-bold mb-1">🔧 Fitur Penggantian Manual</div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="font-bold mb-1">Fitur Penggantian Manual</div>
               <p>
-                Nilai yang Anda edit akan diganti manual dan tidak akan dihitung
-                ulang secara otomatis. Kolom yang diganti ditandai dengan
-                ikon 🔒.
+                Nilai yang Anda ubah akan menggantikan hasil perhitungan
+                otomatis secara manual dan ditandai terkunci.
               </p>
             </div>
 

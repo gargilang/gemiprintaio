@@ -301,10 +301,10 @@ export default function PengaturanKeuanganModal({
         maxWidthClass="max-w-5xl"
         allowDismiss={!pengurusFormOpen && !pendingConfirm && !editingFormulaId && !newFormulaDraft}
         header={
-          <div className="bg-gradient-to-r from-slate-700 to-slate-900 px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800">
             <div>
-              <h3 className="text-xl font-bold text-white">Pengaturan Keuangan</h3>
-              <p className="text-slate-300 text-base mt-1">Kelola orang, kategori transaksi, dan rumus kalkulasi buku kas.</p>
+              <h3 className="text-lg font-bold text-white sm:text-xl">Pengaturan Keuangan</h3>
+              <p className="mt-0.5 text-sm text-blue-100">Kelola orang, kategori transaksi, dan rumus kalkulasi buku kas.</p>
             </div>
             <button
               type="button"
@@ -404,12 +404,12 @@ export default function PengaturanKeuanganModal({
           zIndexClass="z-[60]"
           allowDismiss={false}
           header={
-              <div className="bg-gradient-to-r from-slate-700 to-slate-900 px-6 py-3 border-b border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-3.5 text-white dark:from-[var(--navy)] dark:to-blue-800">
               <div className="min-w-0">
-                <p className="text-sm text-slate-400 uppercase tracking-wider">
+                <p className="text-xs uppercase tracking-wider text-blue-100">
                   Konfigurasi Rumus
                 </p>
-                <h3 className="text-base font-bold text-white truncate">
+                <h3 className="truncate text-base font-bold text-white">
                   {editingFormula.name}
                 </h3>
               </div>

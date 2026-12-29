@@ -140,11 +140,11 @@ export function FinishingOptionsTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-br from-amber-700 to-amber-900 rounded-xl">
+          <div className="rounded-xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-3 text-white shrink-0">
             <svg
-              className="w-8 h-8 text-white"
+              className="h-6 w-6 text-[var(--cyan)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -158,16 +158,17 @@ export function FinishingOptionsTab() {
             </svg>
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Opsi Finishing</h2>
-            <p className="text-sm text-gray-500 dark:text-slate-400">
+            <h2 className="text-xl font-bold text-[var(--navy)] dark:text-slate-100">Opsi Finishing</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Kelola pilihan finishing untuk produksi
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={() => setIsAdding(true)}
-          className="px-4 py-2 bg-gradient-to-r from-amber-700 to-amber-900 text-white rounded-lg hover:shadow-lg transition-all font-semibold flex items-center gap-2"
+          className="flex items-center gap-2 rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
         >
           <svg
             className="w-5 h-5"
@@ -188,8 +189,8 @@ export function FinishingOptionsTab() {
 
       {/* Add New Form */}
       {isAdding && (
-        <div className="bg-amber-50 dark:bg-slate-800 border-2 border-amber-300 dark:border-amber-800/50 rounded-xl p-4">
-          <div className="flex gap-3">
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-slate-700 dark:bg-slate-800">
+          <div className="flex flex-wrap gap-3">
             <input
               type="text"
               value={newOptionName}
@@ -204,21 +205,23 @@ export function FinishingOptionsTab() {
                 }
               }}
               placeholder="Nama opsi finishing..."
-              className="flex-1 px-4 py-2 border-2 border-amber-300 dark:border-amber-800/50 rounded-lg focus:outline-none focus:border-amber-700 dark:bg-slate-800 dark:text-slate-100"
+              className="min-w-48 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-[var(--cyan)]"
               autoFocus
             />
             <button
+              type="button"
               onClick={handleAdd}
-              className="px-4 py-2 bg-amber-800 text-white rounded-lg hover:bg-amber-900 font-semibold"
+              className="rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             >
               Simpan
             </button>
             <button
+              type="button"
               onClick={() => {
                 setIsAdding(false);
                 setNewOptionName("");
               }}
-              className="px-4 py-2 bg-gray-200 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-300 font-semibold"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               Batal
             </button>
@@ -312,8 +315,9 @@ export function FinishingOptionsTab() {
                   {editingId === option.id ? (
                     <>
                       <button
+                        type="button"
                         onClick={() => handleUpdate(option.id)}
-                        className="px-3 py-1 bg-green-50 dark:bg-slate-8000 text-white rounded-lg hover:bg-green-600 text-sm font-semibold"
+                        className="rounded-lg bg-[var(--blue)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
                       >
                         Simpan
                       </button>
@@ -382,9 +386,9 @@ export function FinishingOptionsTab() {
       {/* Notification Toast */}
       {notice && (
         <div
-          className={`fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-2xl ${
-            notice.type === "success" ? "bg-green-50 dark:bg-slate-8000" : "bg-red-50 dark:bg-red-950/400"
-          } text-white font-semibold z-50`}
+          className={`fixed bottom-6 right-6 z-50 rounded-xl px-5 py-3.5 text-sm font-semibold text-white shadow-2xl ${
+            notice.type === "success" ? "bg-emerald-600" : "bg-rose-600"
+          }`}
         >
           {notice.message}
         </div>

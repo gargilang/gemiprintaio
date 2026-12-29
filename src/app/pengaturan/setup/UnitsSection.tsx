@@ -162,11 +162,12 @@ export function UnitsSection({ autoOpenModal = false }: { autoOpenModal?: boolea
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-gray-800 dark:text-slate-100">Daftar Satuan</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-lg font-bold text-[var(--navy)] dark:text-slate-100">Daftar Satuan</h3>
         <button
+          type="button"
           onClick={handleAdd}
-          className="px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg hover:from-orange-600 hover:to-orange-700 transition-all font-semibold shadow-md flex items-center gap-2"
+          className="flex items-center gap-2 rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
         >
           <svg
             className="w-5 h-5"
@@ -220,19 +221,19 @@ export function UnitsSection({ autoOpenModal = false }: { autoOpenModal?: boolea
         allowDismiss={!saving}
         maxWidthClass="max-w-md"
         header={
-          <div className="p-6 border-b border-gray-200 dark:border-slate-800 shrink-0 flex items-center justify-between gap-3 bg-white dark:bg-slate-900 rounded-t-xl">
-            <h3 className="text-xl font-bold text-gray-800 dark:text-slate-100 min-w-0">
-              {editingUnit ? "Edit Satuan" : "Tambah Satuan Baru"}
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
+            <h3 className="text-lg font-bold text-white min-w-0">
+              {editingUnit ? "Ubah Satuan" : "Tambah Satuan Baru"}
             </h3>
             <button
               type="button"
               onClick={() => setShowModal(false)}
               disabled={saving}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors shrink-0 disabled:opacity-50"
+              className="rounded-lg p-2 transition-colors hover:bg-white/20 shrink-0 disabled:opacity-50"
               aria-label="Tutup"
             >
               <svg
-                className="w-6 h-6 text-gray-600 dark:text-slate-300"
+                className="h-5 w-5 text-white"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -248,12 +249,12 @@ export function UnitsSection({ autoOpenModal = false }: { autoOpenModal?: boolea
           </div>
         }
         footer={
-          <div className="bg-gray-50 dark:bg-slate-800 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-slate-800 shrink-0">
+          <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800 shrink-0">
             <button
               type="button"
               onClick={() => setShowModal(false)}
               disabled={saving}
-              className="px-6 py-2 bg-white dark:bg-slate-900 border-2 border-gray-300 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors font-semibold disabled:opacity-50"
+              className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               Batal
             </button>
@@ -261,7 +262,7 @@ export function UnitsSection({ autoOpenModal = false }: { autoOpenModal?: boolea
               type="submit"
               form="settings-unit-form"
               disabled={saving}
-              className="px-6 py-2 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg hover:from-orange-600 hover:to-orange-700 transition-all font-semibold disabled:opacity-50"
+              className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>

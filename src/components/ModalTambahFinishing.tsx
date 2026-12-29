@@ -115,11 +115,11 @@ export default function ModalTambahFinishing({
         ref={modalRef}
         className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col"
       >
-        <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-amber-700 to-amber-900 shrink-0">
+        <div className="bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-xl font-bold text-white flex items-center gap-2 min-w-0">
+            <h3 className="flex min-w-0 items-center gap-2 text-lg font-bold text-white sm:text-xl">
               <svg
-                className="w-6 h-6"
+                className="h-5 w-5 text-[var(--cyan)]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -204,9 +204,10 @@ export default function ModalTambahFinishing({
             </div>
 
             <button
+              type="button"
               onClick={handleAddFinishing}
               disabled={!selectedType}
-              className="w-full px-4 py-2 bg-gradient-to-r from-amber-700 to-amber-900 text-white rounded-lg hover:shadow-lg transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--navy)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-700 dark:hover:bg-slate-600"
             >
               <svg
                 className="w-5 h-5"
@@ -283,7 +284,7 @@ export default function ModalTambahFinishing({
           <button
             type="button"
             onClick={handleSave}
-            className="px-6 py-2 bg-gradient-to-r from-amber-700 to-amber-900 text-white rounded-lg hover:shadow-lg transition-all font-semibold"
+            className="rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             Simpan
           </button>

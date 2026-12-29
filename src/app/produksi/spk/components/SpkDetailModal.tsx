@@ -238,11 +238,11 @@ export default function SpkDetailModal({
         ref={modalRef}
         className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
       >
-        <div className="p-6 border-b border-gray-200 dark:border-slate-800 bg-gradient-to-r from-amber-700 to-amber-900 shrink-0">
+        <div className="bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-6 py-4 text-white dark:from-[var(--navy)] dark:to-blue-800 shrink-0">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-              <PrinterIcon size={24} />
-              Detail SPK - {order.nomor_spk}
+            <h3 className="flex items-center gap-2 text-lg font-bold text-white sm:text-xl">
+              <PrinterIcon size={22} className="text-[var(--cyan)]" />
+              Rincian SPK - {order.nomor_spk}
             </h3>
             <button
               onClick={() => onClose()}
@@ -590,7 +590,7 @@ export default function SpkDetailModal({
               await onPrint(order);
               onClose();
             }}
-            className="px-6 py-2 bg-gradient-to-r from-amber-700 to-amber-900 text-white rounded-lg hover:shadow-lg transition-all font-semibold flex items-center gap-2"
+            className="flex items-center gap-2 rounded-lg bg-[var(--blue)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
           >
             <PrinterIcon size={18} />
             Cetak SPK

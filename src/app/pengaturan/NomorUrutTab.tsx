@@ -369,9 +369,9 @@ export default function NomorUrutTab() {
 
       {/* Header */}
       <div className="flex items-center gap-3 mb-2">
-        <div className="p-3 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl">
+        <div className="rounded-xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-3 text-white shrink-0">
           <svg
-            className="w-8 h-8 text-white"
+            className="h-6 w-6 text-[var(--cyan)]"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -385,10 +385,10 @@ export default function NomorUrutTab() {
           </svg>
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-gray-800 dark:text-slate-100">
+          <h2 className="text-xl font-bold text-[var(--navy)] dark:text-slate-100">
             Nomor Urut
           </h2>
-          <p className="text-base text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Format penomoran otomatis untuk faktur penjualan dan SPK produksi
           </p>
         </div>
@@ -461,12 +461,12 @@ export default function NomorUrutTab() {
           </div>
 
           {/* Tombol simpan */}
-          <div className="flex justify-end pt-2 border-t border-gray-200 dark:border-slate-700">
+          <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-6 py-2.5 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-lg font-semibold hover:shadow-lg disabled:opacity-60 transition-all"
+              className="rounded-lg bg-[var(--blue)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             >
               {saving ? "Menyimpan..." : "Simpan Pengaturan"}
             </button>
