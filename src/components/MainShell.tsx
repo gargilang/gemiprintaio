@@ -319,9 +319,9 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
               {menuPonsel ? <TutupIcon size={22} /> : <IkonPanel />}
             </button>
           </div>
-            <div className={`flex shrink-0 items-center gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 ${sidebarCollapsed ? "justify-center" : "px-2"}`}>
+            <div className={`flex shrink-0 items-center gap-3 ${sidebarCollapsed ? "justify-center border-y border-slate-200 py-2 dark:border-slate-800" : "mx-1 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-800/75"}`}>
               <div
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 font-bold text-blue-800 dark:bg-cyan-400/10 dark:text-cyan-300"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-100 font-bold text-blue-800 dark:bg-cyan-400/15 dark:text-cyan-200"
                 title={user.nama_lengkap ? `${user.nama_lengkap} · @${user.nama_pengguna}` : user.nama_pengguna}
               >
                 {(user.nama_lengkap || user.nama_pengguna).trim().split(/\s+/).slice(0,2).map(kata=>kata.charAt(0)).join("").toUpperCase() || "U"}
