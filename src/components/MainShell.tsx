@@ -11,6 +11,9 @@ import {
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { useFocusTrap } from "./useFocusTrap";
+import { IkonMenu, IkonPanahGrup, IkonTema } from "./icons/IkonNavigasi";
+import { TutupIcon } from "./icons/ContentIcons";
 import { LogoutIcon } from "./icons/PageIcons";
 import {
   MENU_ENTRIES,
@@ -44,7 +47,36 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
     {},
   );
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [ciutDesktop, setCiutDesktop] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [menuPonsel, setMenuPonsel] = useState(false);
+  const sidebarCollapsed = ciutDesktop && !menuPonsel;
+  const panelRef = useRef<HTMLElement>(null);
+  useFocusTrap(panelRef, menuPonsel);
+
+  useEffect(() => {
+    if (!menuPonsel) return;
+    const lebar = window.matchMedia?.("(min-width: 48rem)");
+    const tutup = () => setMenuPonsel(false);
+    const tanganiTombol = (e: KeyboardEvent) => {
+      if (e.key === "Escape") tutup();
+    };
+    const gulirAwal = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    lebar?.addEventListener("change", tutup);
+    document.addEventListener("keydown", tanganiTombol);
+    return () => {
+      document.body.style.overflow = gulirAwal;
+      lebar?.removeEventListener("change", tutup);
+      document.removeEventListener("keydown", tanganiTombol);
+    };
+  }, [menuPonsel]);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [fakturPreview, setFakturPreview] = useState<{
     html: string;
@@ -69,27 +101,16 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("gemi:preview-faktur", handler);
     return () => window.removeEventListener("gemi:preview-faktur", handler);
   }, []);
-  const navRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
+  const toggleSidebar = () => {
+    setCiutDesktop(!ciutDesktop);
     try {
-      setSidebarCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, ciutDesktop ? "0" : "1");
     } catch {
-      /* ignore */
+      // Pilihan tetap berlaku sampai halaman dimuat ulang.
     }
-  }, []);
-
-  const toggleSidebar = useCallback(() => {
-    setSidebarCollapsed((c) => {
-      const next = !c;
-      try {
-        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, []);
+  };
 
   const visibleLeaves = useMemo(
     () =>
@@ -155,30 +176,16 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
     }
   }, [user, pathname, router]);
 
-  // Pulihkan posisi scroll sidebar sebelum paint agar tidak berkedip.
+  // Navigasi baru dirender sesudah sesi siap. Pulihkan gulir saat kembali ke halaman.
   useLayoutEffect(() => {
     const el = navRef.current;
     if (!el) return;
-    const saved = sessionStorage.getItem("sidebarScroll");
-    if (saved) el.scrollTop = parseInt(saved, 10) || 0;
-  }, [pathname]);
-
-  // Effect terpisah untuk menyimpan scroll; tidak bergantung pada pathname.
-  useEffect(() => {
-    const key = "sidebarScroll";
-    const el = navRef.current;
-    if (!el) return;
-
-    // Simpan posisi scroll terus-menerus.
-    const onScroll = () => {
-      sessionStorage.setItem(key, String(el.scrollTop));
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-    };
-  }, []); // Dependency kosong berarti hanya berjalan sekali.
+    try {
+      el.scrollTop = Number(sessionStorage.getItem("sidebarScroll")) || 0;
+    } catch {
+      // Peramban dapat menolak akses penyimpanan sesi.
+    }
+  }, [authReady, pathname, sidebarCollapsed, menuPonsel]);
 
   const computedTitle = useMemo(() => {
     if (!pathname) return "Beranda";
@@ -222,35 +229,76 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  const navRowCore =
-    "flex gap-2.5 py-2.5 px-2 -mx-2 rounded-lg transition-colors duration-150 w-full text-left";
-  const navRowLeaf = `${navRowCore} items-center`;
-  const navRowGroupBtn = `${navRowCore} items-start pt-1`;
-  const navRowHover =
-    "hover:bg-slate-50 active:bg-slate-100/80 dark:hover:bg-slate-800 dark:active:bg-slate-700/80";
   const isRouteActive = (href: string) =>
     pathname === href ||
     (href !== "/pengaturan" && Boolean(pathname?.startsWith(href + "/")));
 
+  const labelMenu = menuPonsel
+    ? "Tutup navigasi"
+    : sidebarCollapsed
+      ? "Perluas sidebar"
+      : "Ciutkan sidebar";
+  const labelTema = effective === "dark" ? "Mode Terang" : "Mode Gelap";
+  const kelasBaris = (aktif: boolean) =>
+    `flex w-full min-h-10 items-center rounded-full text-left text-[15px] leading-5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-cyan-400 ${
+      sidebarCollapsed ? "justify-center" : "gap-4 px-3 py-2"
+    } ${
+      aktif
+        ? "bg-slate-100 font-bold text-slate-950 dark:bg-white/10 dark:text-white"
+        : "text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/[0.07]"
+    }`;
+
+  const kelasIkon =
+    "grid size-[22px] shrink-0 place-items-center [&>svg]:size-full";
+  const tautan = (item: MenuItem) => {
+    const aktif = isRouteActive(item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        title={item.label}
+        aria-label={item.label}
+        aria-current={aktif ? "page" : undefined}
+        onClick={() => setMenuPonsel(false)}
+        className={kelasBaris(aktif)}
+      >
+        <span aria-hidden="true" className={kelasIkon}>
+          {item.icon}
+        </span>
+        {!sidebarCollapsed && <span>{item.label}</span>}
+      </Link>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-white dark:bg-slate-950 flex">
-      <aside
-        className={`bg-white dark:bg-slate-900 shadow-lg flex-shrink-0 h-screen sticky top-0 z-40 border-r border-gray-100 dark:border-slate-800 overflow-x-visible transition-[width] duration-200 ease-out ${
-          sidebarCollapsed ? "w-14" : "w-72"
-        }`}
-      >
+      {menuPonsel && (
         <div
-          className={`h-full flex flex-col ${sidebarCollapsed ? "px-2 py-3" : "px-3 py-3"}`}
-        >
+          aria-hidden="true"
+          className="fixed inset-0 z-[90] bg-black/40 dark:bg-black/65 md:hidden"
+          onClick={() => setMenuPonsel(false)}
+        />
+      )}
+      <aside
+        ref={panelRef}
+        id="panel-navigasi"
+        role={menuPonsel ? "dialog" : undefined}
+        aria-modal={menuPonsel || undefined}
+        aria-label="Navigasi utama"
+        className={`fixed left-0 top-0 z-[91] h-dvh shrink-0 border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:sticky md:z-40 md:block motion-safe:transition-[width] motion-safe:duration-200 ${
+          menuPonsel ? "block" : "hidden"
+        } ${sidebarCollapsed ? "w-16" : "w-[17rem] max-w-[90vw]"}`}
+      >
+        <div className="flex h-full flex-col gap-3 px-2 py-3">
           <div
-            className={`flex-shrink-0 mb-3 ${sidebarCollapsed ? "flex flex-col items-center gap-2" : "flex items-center gap-2"}`}
+            className={`flex shrink-0 items-center gap-2 ${sidebarCollapsed ? "flex-col" : "px-2"}`}
           >
             <Image
               src="/assets/images/logo-gemiprint-default.svg"
               alt="gemiprint Logo"
               width={40}
               height={40}
-              className={`shrink-0 ${sidebarCollapsed ? "w-8 h-8" : "w-9 h-9"}`}
+              className="size-9 shrink-0"
             />
             {!sidebarCollapsed && (
               <span className="font-bauhaus text-2xl tracking-wide italic min-w-0 truncate">
@@ -262,310 +310,121 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
             )}
             <button
               type="button"
-              onClick={toggleSidebar}
-              title={
-                sidebarCollapsed
-                  ? "Perluas sidebar"
-                  : "Ciutkan sidebar (ikon saja)"
-              }
+              onClick={menuPonsel ? () => setMenuPonsel(false) : toggleSidebar}
+              title={labelMenu}
+              aria-label={labelMenu}
               aria-expanded={!sidebarCollapsed}
-              aria-label={
-                sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"
-              }
-              className={`rounded-lg p-1 text-[#6b7280] dark:text-slate-400 dark:text-slate-400 hover:bg-slate-100 hover:text-[#0a1b3d] dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors shrink-0 ${sidebarCollapsed ? "" : "ml-auto"}`}
+              className={`grid size-10 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10 ${sidebarCollapsed ? "" : "ml-auto"}`}
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.75}
-                aria-hidden
-              >
-                <rect
-                  x="3.5"
-                  y="4.5"
-                  width="17"
-                  height="15"
-                  rx="2"
-                  strokeLinejoin="round"
-                />
-                <line
-                  x1="9.75"
-                  y1="5.25"
-                  x2="9.75"
-                  y2="18.75"
-                  strokeLinecap="round"
-                />
-              </svg>
+              {menuPonsel ? <TutupIcon size={22} /> : <IkonMenu />}
             </button>
           </div>
-
-          {sidebarCollapsed ? (
-            <nav
-              ref={navRef}
-              className="flex flex-col flex-1 overflow-y-auto gap-0.5 min-h-0 -mx-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:rgb(203_213_225)_transparent]"
-            >
-              {visibleLeaves.map((item) => {
-                const active = isRouteActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={item.label}
-                    className={`flex justify-center py-2 rounded-lg border-b border-gray-100 dark:border-slate-800 transition-colors ${navRowHover} ${
-                      active
-                        ? "border-b-2 border-b-[#00afef] bg-[#00afef]/5 dark:bg-[#00afef]/10"
-                        : ""
-                    }`}
-                  >
-                    <span
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shadow-sm text-white bg-gradient-to-br ${item.color}`}
-                    >
-                      {item.icon}
-                    </span>
-                  </Link>
+          <nav
+            aria-label="Menu aplikasi"
+            ref={navRef}
+            onScroll={(e) => {
+              try {
+                sessionStorage.setItem(
+                  "sidebarScroll",
+                  String(e.currentTarget.scrollTop),
                 );
-              })}
-            </nav>
-          ) : (
-            <nav
-              ref={navRef}
-              className="flex flex-col flex-1 overflow-y-auto min-h-0 gap-0 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:rgb(203_213_225)_transparent] pr-0.5"
-            >
-              {MENU_ENTRIES.map((entry) => {
-                if (isMenuGroup(entry)) {
-                  const visibleChildren = entry.children.filter((child) =>
-                    canAccessPath(user?.role, child.href),
+              } catch {
+                // Navigasi tetap dapat digulir tanpa menyimpan posisinya.
+              }
+            }}
+            className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--color-slate-300)_transparent] dark:[scrollbar-color:var(--color-slate-700)_transparent]"
+          >
+            {sidebarCollapsed
+              ? visibleLeaves.map(tautan)
+              : MENU_ENTRIES.map((entry) => {
+                  if (!isMenuGroup(entry)) {
+                    return canAccessPath(user.role, entry.href)
+                      ? tautan(entry)
+                      : null;
+                  }
+                  const terlihat = entry.children.filter((item) =>
+                    canAccessPath(user.role, item.href),
                   );
-                  if (visibleChildren.length === 0) return null;
-
-                  const expanded = expandedGroups[entry.id] ?? false;
-                  const groupChildActive = visibleChildren.some(
-                    (c) =>
-                      pathname === c.href || pathname?.startsWith(c.href + "/"),
+                  if (!terlihat.length) return null;
+                  const terbuka = expandedGroups[entry.id] ?? false;
+                  const aktif = terlihat.some((item) =>
+                    isRouteActive(item.href),
                   );
-
                   return (
-                    <div
-                      key={entry.id}
-                      className="border-b border-gray-100/90 dark:border-slate-800/80 pb-0.5 mb-0.5 last:border-b-0 last:mb-0 last:pb-0"
-                    >
+                    <div key={entry.id}>
                       <button
                         type="button"
                         onClick={() =>
-                          setExpandedGroups((p) => ({
-                            ...p,
-                            [entry.id]: !p[entry.id],
+                          setExpandedGroups((grup) => ({
+                            ...grup,
+                            [entry.id]: !grup[entry.id],
                           }))
                         }
-                        className={`${navRowGroupBtn} ${navRowHover} border-b border-transparent ${
-                          groupChildActive
-                            ? "border-b-2 border-b-[#00afef]"
-                            : ""
-                        }`}
-                        aria-expanded={expanded}
+                        className={kelasBaris(aktif && !terbuka)}
+                        aria-expanded={terbuka}
                       >
-                        <span
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm text-white bg-gradient-to-br mt-0.5 ${entry.color}`}
-                        >
+                        <span aria-hidden="true" className={kelasIkon}>
                           {entry.icon}
                         </span>
-                        <span
-                          className={`font-twcenmt font-semibold text-base flex-1 min-w-0 text-left leading-snug ${
-                            groupChildActive
-                              ? "text-[#00afef]"
-                              : "text-[#0a1b3d] dark:text-slate-100"
-                          }`}
-                        >
-                          {entry.label}
-                        </span>
-                        <svg
-                          className={`w-4 h-4 shrink-0 text-[#9ca3af] dark:text-slate-500 transition-transform ${
-                            expanded ? "rotate-180" : ""
-                          }`}
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                          aria-hidden
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M19 9l-7 7-7-7"
-                          />
-                        </svg>
+                        <span>{entry.label}</span>
+                        <IkonPanahGrup
+                          className={`ml-auto shrink-0 transition-transform motion-reduce:transition-none ${terbuka ? "rotate-180" : ""}`}
+                        />
                       </button>
-                      {expanded && (
-                        <div className="mt-0.5 ml-2.5 pl-2.5 border-l border-[#00afef]/25 space-y-0">
-                          {visibleChildren.map((item) => {
-                            const active = isRouteActive(item.href);
-                            return (
-                              <Link
-                                key={item.href}
-                                href={item.href}
-                                className={`${navRowLeaf} ${navRowHover} ${
-                                  active
-                                    ? "border-b-2 border-b-[#00afef] -mb-px"
-                                    : "border-b border-gray-100 dark:border-slate-800"
-                                }`}
-                              >
-                                <span
-                                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm text-white bg-gradient-to-br ${item.color}`}
-                                >
-                                  {item.icon}
-                                </span>
-                                <span
-                                  className={`font-twcenmt font-semibold text-base truncate ${
-                                    active
-                                      ? "text-[#00afef]"
-                                      : "text-[#0a1b3d] dark:text-slate-100"
-                                  }`}
-                                >
-                                  {item.label}
-                                </span>
-                              </Link>
-                            );
-                          })}
+                      {terbuka && (
+                        <div className="relative flex flex-col gap-0.5 pl-5">
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-0 bottom-5 left-3 w-2 rounded-bl-lg border-b border-l border-slate-300 dark:border-slate-600"
+                          />
+                          {terlihat.map(tautan)}
                         </div>
                       )}
                     </div>
                   );
-                }
-
-                const item = entry as MenuItem;
-                if (!canAccessPath(user?.role, item.href)) {
-                  return null;
-                }
-                const active = isRouteActive(item.href);
-                return (
-                  <div
-                    key={item.href}
-                    className="border-b border-gray-100/90 dark:border-slate-800/80 pb-0.5 mb-0.5 last:border-b-0 last:mb-0 last:pb-0"
-                  >
-                    <Link
-                      href={item.href}
-                      className={`${navRowLeaf} ${navRowHover} ${
-                        active
-                          ? "border-b-2 border-b-[#00afef] -mb-px"
-                          : "border-b border-transparent"
-                      }`}
-                    >
-                      <span
-                        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm text-white bg-gradient-to-br ${item.color}`}
-                      >
-                        {item.icon}
-                      </span>
-                      <span
-                        className={`font-twcenmt font-semibold text-base truncate ${
-                          active
-                            ? "text-[#00afef]"
-                            : "text-[#0a1b3d] dark:text-slate-100"
-                        }`}
-                      >
-                        {item.label}
-                      </span>
-                    </Link>
-                  </div>
-                );
-              })}
-            </nav>
-          )}
+                })}
+          </nav>
 
           <div
-            className={`flex-shrink-0 mt-auto pt-3 border-t border-gray-100 dark:border-slate-800 ${sidebarCollapsed ? "flex flex-col items-center gap-2" : ""}`}
+            className={`flex shrink-0 items-center gap-1 border-t border-slate-200 pt-3 dark:border-slate-800 ${sidebarCollapsed ? "flex-col" : "px-1"}`}
           >
-            {sidebarCollapsed ? (
-              <>
-                <div
-                  className="w-9 h-9 rounded-full bg-gradient-to-br from-[#00afef] to-[#2266ff] flex items-center justify-center font-bold text-sm text-white shadow-md"
-                  title={`${user?.nama_lengkap || user?.nama_pengguna} · @${user?.nama_pengguna} · ${user?.role}`}
-                >
-                  {user?.nama_lengkap?.charAt(0) ||
-                    user?.nama_pengguna?.charAt(0) ||
-                    "U"}
+            <div
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-100"
+              title={`${user.nama_lengkap || user.nama_pengguna} · @${user.nama_pengguna} · ${user.role}`}
+            >
+              {user.nama_lengkap?.charAt(0) ||
+                user.nama_pengguna?.charAt(0) ||
+                "U"}
+            </div>
+            {!sidebarCollapsed && (
+              <div className="ml-1 min-w-0 flex-1">
+                <div className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {user.nama_lengkap || user.nama_pengguna}
                 </div>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  title={effective === "dark" ? "Mode Terang" : "Mode Gelap"}
-                  aria-label={effective === "dark" ? "Mode Terang" : "Mode Gelap"}
-                  className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  {effective === "dark" ? (
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
-                    </svg>
-                  ) : (
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                    </svg>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title="Keluar"
-                  aria-label="Keluar"
-                  className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:bg-red-950/40 dark:hover:bg-red-500/10 transition-colors"
-                >
-                  <LogoutIcon size={17} />
-                </button>
-              </>
-            ) : (
-              <div className="rounded-xl border border-blue-100 dark:border-slate-700 bg-gradient-to-br from-blue-50/90 to-cyan-50/80 dark:from-slate-800/80 dark:to-slate-900/80 overflow-hidden">
-                <div className="p-2.5 flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00afef] to-[#2266ff] flex items-center justify-center font-bold text-sm text-white shadow-md shrink-0">
-                    {user?.nama_lengkap?.charAt(0) ||
-                      user?.nama_pengguna?.charAt(0) ||
-                      "U"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-base text-[#0a1b3d] dark:text-slate-100 truncate leading-tight">
-                      {user?.nama_lengkap || user?.nama_pengguna}
-                    </div>
-                    <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                      <span className="text-sm text-[#6b7280] dark:text-slate-400 dark:text-slate-400 truncate">
-                        @{user?.nama_pengguna}
-                      </span>
-                      <span className="text-xs font-bold text-[#00afef] uppercase px-1.5 py-0.5 bg-white/90 dark:bg-slate-900/80 rounded shrink-0">
-                        {user?.role}
-                      </span>
-                    </div>
-                  </div>
+                <div className="flex gap-1 text-xs text-slate-600 dark:text-slate-400">
+                  <span className="truncate">@{user.nama_pengguna}</span>
+                  <span className="shrink-0">· {user.role}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="w-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center justify-center gap-2 py-2 text-sm font-medium border-t border-blue-100 dark:border-slate-700 transition-colors"
-                >
-                  {effective === "dark" ? (
-                    <>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
-                      </svg>
-                      Mode Terang
-                    </>
-                  ) : (
-                    <>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                      </svg>
-                      Mode Gelap
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full text-red-600 dark:text-red-400 hover:bg-red-50 dark:bg-red-950/40 dark:hover:bg-red-500/10 flex items-center justify-center gap-2 py-2.5 text-base font-semibold border-t border-red-100 dark:border-red-900/40 transition-colors"
-                >
-                  <LogoutIcon size={20} />
-                  Keluar
-                </button>
               </div>
             )}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={labelTema}
+              aria-label={labelTema}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+            >
+              <IkonTema terang={effective === "dark"} />
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Keluar"
+              aria-label="Keluar"
+              className="grid size-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-950 dark:hover:text-rose-300"
+            >
+              <LogoutIcon size={20} />
+            </button>
           </div>
         </div>
       </aside>
@@ -575,8 +434,18 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
         {/* Header dengan indikator */}
         <header className="bg-white dark:bg-slate-900 shadow-sm sticky top-0 z-30 border-b border-gray-200 dark:border-slate-800">
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-3 min-w-0">
-              <h1 className="text-3xl font-bold text-[#0a1b3d] dark:text-slate-100 font-twcenmt uppercase tracking-wide truncate">
+            <div className="flex items-center gap-2 min-w-0 md:gap-3">
+              <button
+                type="button"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10 md:hidden"
+                aria-label="Buka navigasi"
+                aria-expanded={menuPonsel}
+                aria-controls="panel-navigasi"
+                onClick={() => setMenuPonsel(true)}
+              >
+                <IkonMenu />
+              </button>
+              <h1 className="text-xl md:text-3xl font-bold text-[#0a1b3d] dark:text-slate-100 font-twcenmt uppercase tracking-wide truncate">
                 {computedTitle}
               </h1>
             </div>

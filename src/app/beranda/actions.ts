@@ -15,16 +15,20 @@ import { getLatestPerFormulaKey } from "@/lib/services/transaction-computed-serv
 import { db } from "@/lib/db-unified";
 
 export interface DailySalesTrend {
+  terpotong: boolean;
   date: string; // "DD/MM"
   omzet: number;
   transaksi: number;
 }
 
 export interface DashboardStats {
+  tanggal: string;
   todaySalesCount: number;
   todayRevenue: number;
   totalSalesCount: number;
   activeOrders: number;
+  diproses: number;
+  penjualanTerbatas: boolean;
   kilat: number;
   saldo: number;
   activePiutang: number;
@@ -33,6 +37,7 @@ export interface DashboardStats {
   recentSales: Array<{
     id: string;
     pelangganNama: string;
+    nomorFaktur: string;
     totalJumlah: number;
     statusPembayaran: string;
     dibuatPada: string;
@@ -111,16 +116,20 @@ export async function getDashboardStatsAction(): Promise<DashboardStats> {
       entry.transaksi += 1;
     }
   }
+  // Data POS dibatasi 100 penjualan terbaru. Hari paling awal bisa tidak lengkap.
+  const penjualanTerbatas = (posData.sales?.length ?? 0) >= 100;
+  const batas = posData.sales?.at(-1)?.dibuat_pada?.slice(0,10);
   const dailySalesTrend = Array.from(trendMap.entries()).map(([key, val]) => {
     const [, mm, dd] = key.split("-");
-    return { date: `${dd}/${mm}`, omzet: val.omzet, transaksi: val.transaksi };
+    return { terpotong: penjualanTerbatas && (!batas || key <= batas), date: `${dd}/${mm}`, omzet: val.omzet, transaksi: val.transaksi };
   });
 
+  // POS sudah mengurutkan transaksi dari yang terbaru.
   const recentSales = todaySales
-    .slice(-5)
-    .reverse()
+    .slice(0, 5)
     .map((s: any) => ({
       id: s.id,
+      nomorFaktur: s.nomor_faktur || "—",
       pelangganNama: s.pelanggan_nama || "Pelanggan Umum",
       totalJumlah: Number(s.total_jumlah ?? 0),
       statusPembayaran: s.status_pembayaran ?? "LUNAS",
@@ -143,6 +152,9 @@ export async function getDashboardStatsAction(): Promise<DashboardStats> {
     todayRevenue,
     totalSalesCount: sales.length,
     activeOrders,
+    diproses: orders.filter((o) => o.status === "PROSES").length,
+    penjualanTerbatas,
+    tanggal: today.toLocaleDateString("id-ID", {dateStyle:"full"}),
     kilat,
     saldo,
     activePiutang,
