@@ -10,6 +10,7 @@ Buka gambar secara visual. Baca hanya baris yang cocok dengan tugas. Gambar beri
 
 | Kebutuhan | Lebar | Sempit | Kode yang perlu dibaca |
 | --- | --- | --- | --- |
+| Kasir dengan katalog dan keranjang | [POS](pos-kasir-lebar.png) | [Kasir](pos-kasir-sempit.png) | [Katalog](../../src/app/pos/KatalogKasir.tsx), [keranjang](../../src/app/pos/PanelKeranjang.tsx), [pembayaran](../../src/components/pos/OverlayKeranjang.tsx) |
 | Dokumen transaksi dengan banyak aksi | [Pembelian](pembelian-lebar.png) | [Daftar](pembelian-sempit.png) · [Formulir](formulir-pembelian-sempit.png) | [Halaman](../../src/app/pembelian/page.tsx), [tabel dan rincian](../../src/components/TabelPembelian.tsx), [baris isian](../../src/components/pembelian/BarisItemPembelian.tsx) |
 | Riwayat dengan satu aksi pencatatan | [Penyesuaian Stok](penyesuaian-stok-lebar.png) | [Daftar](penyesuaian-stok-sempit.png) · [Formulir](formulir-penyesuaian-sempit.png) | [Daftar](../../src/app/inventori/adjustments/page.tsx), [modal](../../src/app/inventori/adjustments/ModalPenyesuaian.tsx) |
 | Pencatatan banyak baris sekaligus | [Opname Stok](opname-stok-lebar.png) | [Isian](opname-stok-sempit.png) | [Sesi](../../src/app/inventori/opname/page.tsx), [baris](../../src/app/inventori/opname/BarisOpname.tsx) |
