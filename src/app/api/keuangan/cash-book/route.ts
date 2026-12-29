@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
-import { db, getServerSupabaseClient } from "@/lib/db-unified";
+import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
+import { resolveRequestDataset } from "@/lib/dataset-context";
 import {
   createCashBookEntry,
   canDeleteCashBookEntry,
@@ -15,23 +16,59 @@ import { getLatestPerFormulaKey } from "@/lib/services/transaction-computed-serv
 
 export async function GET() {
   try {
-    const { getOrCreateOpenPeriod, formatPeriodLabel } = await import(
+    const dataset = await resolveRequestDataset();
+    const isDemo = dataset === "demo";
+    const { getOrCreateOpenPeriod, listAccountingPeriods, formatPeriodLabel } = await import(
       "@/lib/services/accounting-periods-service"
     );
     const { computePeriodMetrics } = await import(
       "@/lib/services/periode-metrics-service"
     );
 
-    // Dapatkan periode aktif (OPEN). Bila tidak ada, buat otomatis.
-    const currentPeriod = await getOrCreateOpenPeriod();
-    const periodeLabel = formatPeriodLabel(currentPeriod.period_key);
+    // Dapatkan periode aktif (OPEN). Pada mode demo, jangan pernah membuat periode baru.
+    const currentPeriod = isDemo
+      ? await listAccountingPeriods().then(
+          (list) => list.find((p) => p.status === "OPEN") ?? list[0] ?? null,
+        )
+      : await getOrCreateOpenPeriod();
+    const periodeLabel = currentPeriod
+      ? formatPeriodLabel(currentPeriod.period_key)
+      : "Mode Demo";
 
-    if (getServerSupabaseClient()) {
-      await ensureLatestCashbookMetricsFresh();
+    if (isDemo && !currentPeriod) {
+      return NextResponse.json({
+        cashBooks: [],
+        systemMetrics: {
+          omzet: 0,
+          biaya_operasional: 0,
+          biaya_bahan: 0,
+          laba_bersih: 0,
+          saldo: 0,
+          modal_kas: 0,
+          saldo_kasbon: 0,
+          kas: 0,
+        },
+        actorSummarySeed: buildRingkasanPengurusCepat({
+          actors: [],
+          roles: [],
+          latestSystemMetrics: { laba_bersih: 0 },
+        }),
+        periodeLabel,
+        periodeId: null,
+        activePeriod: null,
+      });
+    }
+
+    const activePeriod = currentPeriod!;
+    const sb = await getDatasetSupabaseClient(dataset);
+    if (sb) {
+      if (!isDemo) {
+        await ensureLatestCashbookMetricsFresh();
+      }
       const [cashBooks, latestMap, periodMetrics, actors, roles] = await Promise.all([
-        fetchKeuanganCashBookByPeriod(currentPeriod.id),
+        fetchKeuanganCashBookByPeriod(activePeriod.id),
         getLatestPerFormulaKey(), // saldo, modal_kas, saldo_kasbon, kas tetap global
-        computePeriodMetrics(currentPeriod.id),
+        computePeriodMetrics(activePeriod.id),
         listBusinessActors({ includeInactive: false }),
         listActorRoles(),
       ]);
@@ -49,13 +86,15 @@ export async function GET() {
         kas: latestMap.kas ?? 0,
       };
 
-      const cashBooksWithDeletable = cashBooks.map(
+      const cashBooksWithDeletable = (cashBooks || []).map(
         (row: Record<string, unknown>) => ({
           ...row,
-          dapat_dihapus: canDeleteCashBookEntry({
-            reference_type: (row.reference_type as string) ?? null,
-            keperluan: (row.keperluan as string) ?? null,
-          }),
+          dapat_dihapus: isDemo
+            ? false
+            : canDeleteCashBookEntry({
+                reference_type: (row.reference_type as string) ?? null,
+                keperluan: (row.keperluan as string) ?? null,
+              }),
         }),
       );
 
@@ -68,27 +107,33 @@ export async function GET() {
           latestSystemMetrics: systemMetrics,
         }),
         periodeLabel,
-        periodeId: currentPeriod.id,
+        periodeId: activePeriod.id,
         activePeriod: {
-          startDate: currentPeriod.start_date,
-          endDate: currentPeriod.end_date,
+          startDate: activePeriod.start_date,
+          endDate: activePeriod.end_date,
         },
       });
     }
 
-    // SQLite fallback
+    // SQLite fallback (hanya untuk non-demo)
+    if (isDemo) {
+      return NextResponse.json(
+        { error: "Dataset demo tidak tersedia" },
+        { status: 503 },
+      );
+    }
     const cashBooks =
       (await db.queryRaw(
         `SELECT * FROM keuangan
          WHERE periode_id = ?
            AND COALESCE(status_transaksi, 'POSTED') <> 'VOIDED'
          ORDER BY urutan_tampilan DESC, dibuat_pada DESC`,
-        [currentPeriod.id],
+        [activePeriod.id],
       )) || [];
 
     const [latestMap, periodMetrics, actors, roles] = await Promise.all([
       getLatestPerFormulaKey(),
-      computePeriodMetrics(currentPeriod.id),
+      computePeriodMetrics(activePeriod.id),
       listBusinessActors({ includeInactive: false }),
       listActorRoles(),
     ]);
@@ -123,10 +168,10 @@ export async function GET() {
         latestSystemMetrics: systemMetrics,
       }),
       periodeLabel,
-      periodeId: currentPeriod.id,
+      periodeId: activePeriod.id,
       activePeriod: {
-        startDate: currentPeriod.start_date,
-        endDate: currentPeriod.end_date,
+        startDate: activePeriod.start_date,
+        endDate: activePeriod.end_date,
       },
     });
   } catch (error) {

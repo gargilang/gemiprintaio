@@ -8,6 +8,7 @@ const isTauriDevShell = process.env.TAURI_DEV_SHELL === "1";
 
 const nextConfig: NextConfig = {
   distDir: isTauriDevShell ? ".next-tauri" : undefined,
+  allowedDevOrigins: isDev ? ["127.0.0.1", "localhost"] : undefined,
 
   async headers() {
     return [

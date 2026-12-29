@@ -1,6 +1,6 @@
 /**
- * surat-jalan-service: SQLite fallback enrichment, no N+1.
- * getServerSupabaseClient mocked → null forces the SQLite branch.
+ * Pengayaan data surat jalan di SQLite tanpa kueri N+1.
+ * Mock getDatasetSupabaseClient mengembalikan null agar layanan memakai SQLite.
  */
 import { resetMockDb, mockTable, __mock } from "./helpers/mock-db";
 
@@ -10,7 +10,7 @@ jest.mock("@/lib/db-unified", () => {
     db: real.__mock.db,
     generateId: real.__mock.generateId,
     getCurrentTimestamp: real.__mock.getCurrentTimestamp,
-    getServerSupabaseClient: () => null,
+    getDatasetSupabaseClient: async () => null,
   };
 });
 

@@ -31,8 +31,9 @@ import {
 import { recalculateCashbookIfAvailable } from "@/lib/services/finance-service";
 import { hitungSaldoPinjamanBatch } from "@/lib/services/pinjaman-karyawan-service";
 import { listKomponenBatch } from "@/lib/services/komponen-kompensasi-service";
-import { getOrCreateOpenPeriod, getPeriodIfExists } from "@/lib/services/accounting-periods-service";
+import { getOrCreateOpenPeriod, getPeriodIfExists, listAccountingPeriods } from "@/lib/services/accounting-periods-service";
 import { computePeriodMetrics } from "@/lib/services/periode-metrics-service";
+import { resolveRequestDataset } from "@/lib/dataset-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,32 +41,28 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const month = request.nextUrl.searchParams.get("month") || undefined;
+    const isDemo = (await resolveRequestDataset()) === "demo";
 
-    // 1. Seed system formulas once. Only writes when rows are actually missing.
-    const seeded = await seedDefaultsIfEmpty();
-    if (seeded.formulasInserted > 0) {
-      // Only recalc when fresh formulas were added — otherwise values are
-      // already up-to-date from the last create/update/delete cascade.
-      await recalculateCashbookIfAvailable();
+    // 1. Seed system formulas once (dilewati pada mode demo yang hanya-baca).
+    if (!isDemo) {
+      const seeded = await seedDefaultsIfEmpty();
+      if (seeded.formulasInserted > 0) {
+        await recalculateCashbookIfAvailable();
+      }
     }
 
     // 2. Fetch actors, roles, formulas and latest computed values in parallel.
-    //    listFormulasRaw skips the redundant seedDefaultsIfEmpty call inside
-    //    listFormulas() since we already seeded above.
-    // Selalu gunakan period-scoped metrics berdasarkan periode_id — baik untuk
-    // periode aktif maupun historis. Running total kumulatif (transaksi_terhitung)
-    // tidak di-reset per periode sehingga tidak cocok untuk bagi hasil per bulan.
-    // Bila month diberikan (permintaan historis), hanya baca periode yang sudah ada —
-    // JANGAN buat periode baru. Membuat periode di sini akan mencemari tabel
-    // accounting_periods dengan bulan-bulan masa depan hanya karena user membuka
-    // modal atau laporan. Periode baru hanya boleh dibuat oleh alur mutasi keuangan.
     const currentPeriod = month
       ? await (async () => {
           const [y, m] = month.split("-").map(Number);
           if (!y || !m) return null;
           return getPeriodIfExists(y, m).catch(() => null);
         })()
-      : await getOrCreateOpenPeriod().catch(() => null);
+      : isDemo
+        ? await listAccountingPeriods()
+            .then((list) => list.find((p) => p.status === "OPEN") ?? list[0] ?? null)
+            .catch(() => null)
+        : await getOrCreateOpenPeriod().catch(() => null);
 
     const [actors, roles, formulas, latestMap, periodMetrics] = await Promise.all([
       listBusinessActors({ includeInactive: false }),
@@ -79,21 +76,20 @@ export async function GET(request: NextRequest) {
     // supaya panel Pengurus Usaha reset mengikuti periode aktif.
     applyPeriodScopedFormulaOverrides(latestMap, actors, formulas, periodMetrics);
 
-    // 3. Disable legacy orphan actor formulas (no actor_id) using the
-    //    already-fetched formula list — no extra DB read.
-    await disableLegacyOrphanActorFormulas(formulas);
+    // 3 & 4. Operasi pemulihan/mutasi otomatis hanya dijalankan untuk non-demo.
+    if (!isDemo) {
+      await disableLegacyOrphanActorFormulas(formulas);
 
-    // 4. Recovery: if any active actor has no linked formulas (e.g. after a
-    //    "Kembalikan ke bawaan" wipe), re-sync their formulas automatically.
-    const actorIdsWithFormulas = new Set(
-      formulas.filter((f) => f.actorId).map((f) => f.actorId as string)
-    );
-    const orphanActorIds = actors
-      .filter((a) => !actorIdsWithFormulas.has(a.id))
-      .map((a) => a.id);
-    if (orphanActorIds.length > 0) {
-      await syncAllActiveActorFormulas(orphanActorIds);
-      await recalculateCashbookIfAvailable();
+      const actorIdsWithFormulas = new Set(
+        formulas.filter((f) => f.actorId).map((f) => f.actorId as string)
+      );
+      const orphanActorIds = actors
+        .filter((a) => !actorIdsWithFormulas.has(a.id))
+        .map((a) => a.id);
+      if (orphanActorIds.length > 0) {
+        await syncAllActiveActorFormulas(orphanActorIds);
+        await recalculateCashbookIfAvailable();
+      }
     }
 
     // 5. Build summary, passing pre-fetched data to avoid redundant DB calls

@@ -15,11 +15,21 @@ import {
 import {
   requireAdminManagerOrSelf,
   requireAdminOrManager,
+  requireNotDemo,
+  requireSession,
 } from "@/lib/auth-guard-server";
 
 export async function getUsersAction() {
   try {
-    await requireAdminOrManager();
+    const session = await requireSession();
+    // Akun demo hanya membaca tabel tampilan fiktif `demo.profil`.
+    if (
+      session.role !== "admin" &&
+      session.role !== "manager" &&
+      session.role !== "demo"
+    ) {
+      throw new Error("Forbidden");
+    }
     return await getUsers();
   } catch (error) {
     console.error("Error in getUsersAction:", error);
@@ -63,7 +73,8 @@ export async function changePasswordAction(
   newPassword: string
 ) {
   try {
-    await requireAdminManagerOrSelf(userId);
+    const session = await requireAdminManagerOrSelf(userId);
+    await requireNotDemo(session);
     return await changePassword(userId, newPassword);
   } catch (error) {
     console.error("Error in changePasswordAction:", error);

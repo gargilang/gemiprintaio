@@ -6,7 +6,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 
 **Beranda dan sidebar sudah diperbarui terpisah** dalam komit lokal `6584cb6`. Pertahankan saat melanjutkan halaman lain. Ikon monokrom, sorotan lonjong dan garis lengkung menuju halaman aktif mengikuti gambar pemilik. Navigasi tetap menampilkan ikon anak. Warna kategori pada konfigurasi menu tidak dipakai untuk navigasi utama.
 
-**Prioritas berikutnya adalah Kelompok D** (`Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), perbaikan lanjutan masukan pemilik (`2774bbf`), serta Kelompok C (`2ae3c84`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
+ **Prioritas berikutnya adalah Kelompok D** (`Pengaturan Umum`, `Notifikasi` dan `Manajemen Pengguna`). Kelompok A (`53ab787`), Kelompok B (`02e8ae0`), perbaikan lanjutan masukan pemilik (`2774bbf`), serta Kelompok C (`2ae3c84`) sudah selesai dan dikomit lokal di cabang `desain/pembaruan-web`. Masukan ini tidak memberi izin penerbitan.
 
 1. Periksa `git status -sb` dan `git log -5 --oneline`. **Perhatian:** di working tree saat ini ada perubahan paralel belum terkomit terkait **isolasi dataset demo** (termasuk `src/app/keuangan/page.tsx`, `src/app/pos/page.tsx`, `src/app/laporan/page.tsx`, `src/app/*/actions.ts`, dll.). Lindungi perubahan itu — jangan reset dan jangan campur ke komit UI.
 2. Ikuti [panduan pelaksanaan dan gambar hasil Chromium](docs/acuan-ui/README.md) serta [petunjuk tiap halaman kelompok D](docs/acuan-ui/HALAMAN.md).
@@ -61,7 +61,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 5 | Buku Keuangan | Siap ditinjau · kelompok B |
 | 5 | Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Siap ditinjau · kelompok C |
 | 6 | Beranda dan navigasi utama | Siap ditinjau · `6584cb6` |
-| 7 | Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
+| 7 | Pengaturan Umum, Notifikasi, Manajemen Pengguna | Belum dikerjakan |
 
 Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
@@ -118,7 +118,7 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
 **Verifikasi kelompok A & B:** Kelompok A lulus `npm run type-check`, `npm run build` (60/60 halaman statis), 14/14 uji Jest, ESLint, `git diff --check`, dan `graphify update .`. Kelompok B + perbaikan `2774bbf` lulus ESLint, `npm run type-check`, Jest terkait (`ModalTambahItemLainnya`, `api/produksi/pengambilan`), `git diff --check`, dan pemeriksaan Chromium data tiruan; **`npm run build` ulang belum dijalankan setelah `2774bbf`.**
 
-**Berikutnya:** Kelompok D (`Pengaturan Umum`, `Notifikasi`, `Manajemen Pengguna`, dan `Masuk`).
+Berikutnya lanjutkan Pengaturan Umum, Notifikasi dan Manajemen Pengguna.
 
 ## Kelompok C — sudah dikomit lokal (`2ae3c84`), belum disetujui dan belum diterbitkan
 
@@ -159,3 +159,9 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 ### Penyesuaian navigasi dan keterbacaan Beranda
 
 Identitas akun berada dalam kartu berlatar lembut dengan garis tepi tipis di bawah logo sebelum Beranda, tanpa label peran. Tombol tema dan keluar tetap di bawah. Gunakan ikon panel untuk menciutkan dan memperluas menu desktop. [Garis grup aktif](docs/acuan-ui/navigasi-aktif.png) berakhir di tengah baris halaman terpilih. Grup lain yang dibuka tetap memakai garis netral hingga baris terakhir. Pertahankan teks Beranda yang diperbesar, termasuk label grafik dan rincian transaksi. Chromium memeriksa posisi ujung garis pada Penawaran, mode ciut serta dua tema pada lima lebar layar. Pemeriksaan tipe, build dan 24 tes terkait lulus.
+
+## Penerbitan gabungan dan halaman masuk
+
+Pemilik meminta seluruh perubahan lokal termasuk pekerjaan Gemini diterbitkan bersama ke main untuk uji ponsel. Izin ini khusus penerbitan ini. Pengalihan app.gemiprint.com ke Flutter dinonaktifkan lewat komentar di src/proxy.ts. Akses langsung ke m.gemiprint.com tetap tersedia.
+
+[Masuk desktop](docs/acuan-ui/masuk-lebar.png) · [Ponsel](docs/acuan-ui/masuk-sempit.png). Formulir masuk dan daftar mempertahankan API, aktivasi administrator dan pengosongan cache saat pengguna berganti. Uji Chromium dengan data tiruan pada enam lebar layar dalam dua tema, termasuk sandi, Tab, Enter, galat, daftar dan navigasi ke Beranda. Migrasi skema demo 20261228000000 sudah tercatat di lokal dan cloud. Tidak ada pengisian ulang data.

@@ -8,16 +8,16 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getCurrentMonthRangeJakarta } from "@/lib/date-utils";
-import { getServerSupabaseClient } from "./db-unified";
+import { getDatasetSupabaseClient } from "./db-unified";
 
-function clientOrNull(): SupabaseClient | null {
-  return getServerSupabaseClient();
+async function clientOrNull(): Promise<SupabaseClient | null> {
+  return getDatasetSupabaseClient();
 }
 
 export async function fetchKeuanganCashBookListCurrentMonth(): Promise<
   Record<string, unknown>[]
 > {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return [];
   const { startDate, endDate } = getCurrentMonthRangeJakarta();
   const { data, error } = await sb
@@ -34,8 +34,8 @@ export async function fetchKeuanganCashBookListCurrentMonth(): Promise<
 
 export async function fetchKeuanganCashBookByPeriod(
   periodeId: string
-): Promise<Record<string, unknown>[]> {
-  const sb = clientOrNull();
+): Promise<Record<string, unknown>[] | null> {
+  const sb = await clientOrNull();
   if (!sb) return [];
   const { data, error } = await sb
     .from("keuangan")
@@ -49,7 +49,7 @@ export async function fetchKeuanganCashBookByPeriod(
 }
 
 export async function getMaxUrutanTampilanKeuangan(): Promise<number> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return 0;
   const { data, error } = await sb
     .from("keuangan")
@@ -62,7 +62,7 @@ export async function getMaxUrutanTampilanKeuangan(): Promise<number> {
 }
 
 export async function deleteKeuanganWhereNotArchived(): Promise<void> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) throw new Error("Supabase not configured");
   const { error } = await sb.from("keuangan").delete().is("diarsipkan_pada", null);
   if (error) throw error;
@@ -75,7 +75,7 @@ export async function existsTableRow(
   value: string | number,
   excludeId?: string
 ): Promise<boolean> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return false;
   let q = sb.from(table).select("id").eq(column, value).limit(1);
   if (excludeId) q = q.neq("id", excludeId);
@@ -87,7 +87,7 @@ export async function existsTableRow(
 export async function existsPenjualanForPelanggan(
   pelangganId: string
 ): Promise<boolean> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return false;
   const { data, error } = await sb
     .from("penjualan")
@@ -102,7 +102,7 @@ export async function existsPenjualanForPelanggan(
 export async function existsPembelianForVendor(
   vendorId: string
 ): Promise<boolean> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return false;
   const { data, error } = await sb
     .from("pembelian")
@@ -118,7 +118,7 @@ export async function countBarangWhere(
   column: "kategori_id" | "subkategori_id",
   id: string
 ): Promise<number> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return 0;
   const { count, error } = await sb
     .from("barang")
@@ -129,7 +129,7 @@ export async function countBarangWhere(
 }
 
 export async function fetchLastNomorPembelian(): Promise<string | null> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return null;
   const { data, error } = await sb
     .from("pembelian")
@@ -146,7 +146,7 @@ export async function fetchLastNomorPembelian(): Promise<string | null> {
  * Diurutkan berdasarkan nomor_pembelian (zero-padded) supaya counter benar.
  */
 export async function fetchLastNomorPembelianMaklon(): Promise<string | null> {
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return null;
   const { data, error } = await sb
     .from("pembelian")
@@ -164,7 +164,7 @@ export async function getReferencedHargaSatuanIds(
 ): Promise<Set<string>> {
   const ref = new Set<string>();
   if (ids.length === 0) return ref;
-  const sb = clientOrNull();
+  const sb = await clientOrNull();
   if (!sb) return ref;
 
   const { data: pb } = await sb

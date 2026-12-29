@@ -4,6 +4,7 @@
  * Server Actions for Surat Jalan page.
  */
 
+import { requireNotDemo, requireSession } from "@/lib/auth-guard-server";
 import {
   getSuratJalan,
   getSuratJalanById,
@@ -40,6 +41,7 @@ export async function getSuratJalanByIdAction(
 
 export async function createSuratJalanAction(data: CreateSuratJalanData) {
   try {
+    await requireNotDemo(await requireSession());
     return await createSuratJalan(data);
   } catch (error) {
     console.error("createSuratJalanAction error:", error);
@@ -52,6 +54,7 @@ export async function updateSuratJalanAction(
   data: Partial<CreateSuratJalanData>
 ) {
   try {
+    await requireNotDemo(await requireSession());
     await updateSuratJalan(id, data);
     return { success: true };
   } catch (error) {
@@ -64,6 +67,7 @@ export async function updateSuratJalanStatusAction(
   data: UpdateSuratJalanStatusData
 ) {
   try {
+    await requireNotDemo(await requireSession());
     await updateSuratJalanStatus(data);
     return { success: true };
   } catch (error) {
@@ -74,6 +78,7 @@ export async function updateSuratJalanStatusAction(
 
 export async function deleteSuratJalanAction(id: string) {
   try {
+    await requireNotDemo(await requireSession());
     await deleteSuratJalan(id);
     return { success: true };
   } catch (error) {

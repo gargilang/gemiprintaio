@@ -78,12 +78,12 @@ function getSecret(): Uint8Array | null {
 
 let loggedMissingSessionSecret = false;
 
-const MOBILE_UA =
-  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
+// const MOBILE_UA =
+//   /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const host = request.headers.get("host") ?? "";
+  // const host = request.headers.get("host") ?? "";
 
   if (
     pathname.startsWith("/_next/static") ||
@@ -93,7 +93,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // CORS preflight for Flutter web and other browser clients on another origin.
+  // Pemeriksaan awal CORS untuk Flutter web dan peramban dari asal lain.
   if (
     request.method === "OPTIONS" &&
     pathname.startsWith("/api/") &&
@@ -102,13 +102,15 @@ export async function proxy(request: NextRequest) {
     return applyApiCors(request, new NextResponse(null, { status: 204 }));
   }
 
-  if (
-    host.startsWith("app.gemiprint.com") &&
-    !pathname.startsWith("/api/") &&
-    MOBILE_UA.test(request.headers.get("user-agent") ?? "")
-  ) {
-    return NextResponse.redirect("https://m.gemiprint.com" + pathname);
-  }
+  // Ponsel tetap menggunakan situs web. Untuk mengaktifkan kembali pengalihan
+  // ke Flutter, buka komentar pada MOBILE_UA, host, dan blok berikut.
+  // if (
+  //   host.startsWith("app.gemiprint.com") &&
+  //   !pathname.startsWith("/api/") &&
+  //   MOBILE_UA.test(request.headers.get("user-agent") ?? "")
+  // ) {
+  //   return NextResponse.redirect("https://m.gemiprint.com" + pathname);
+  // }
 
   if (isPublicPath(pathname)) {
     return applyApiCors(request, NextResponse.next());

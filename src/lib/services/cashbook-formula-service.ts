@@ -12,7 +12,7 @@ import "server-only";
 import {
   db,
   generateId,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
 } from "@/lib/db-unified";
 import {
   DEFAULT_FORMULAS,
@@ -130,7 +130,7 @@ async function withSqlite<T>(
  * to avoid redundant DB writes on every request.
  */
 export async function listFormulasRaw(): Promise<FormulaDefinition[]> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { data, error } = await sb
       .from("rumus_buku_kas")
@@ -172,7 +172,7 @@ export async function listActiveFormulas(): Promise<FormulaDefinition[]> {
 export async function getFormula(
   id: string
 ): Promise<FormulaDefinition | null> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { data, error } = await sb
       .from("rumus_buku_kas")
@@ -220,7 +220,7 @@ export async function upsertFormula(
     description: formula.description ?? null,
   };
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb.from("rumus_buku_kas").upsert(
       {
@@ -284,7 +284,7 @@ export async function upsertFormula(
 }
 
 export async function deleteFormula(id: string): Promise<void> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb.from("rumus_buku_kas").delete().eq("id", id);
     if (error) throw error;
@@ -297,7 +297,7 @@ export async function deleteFormula(id: string): Promise<void> {
 // ── Partners ───────────────────────────────────────────────────────────────
 
 export async function listPartners(): Promise<PartnerDefinition[]> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { data, error } = await sb
       .from("cashbook_partner")
@@ -353,7 +353,7 @@ export async function upsertPartner(
     display_order: partner.displayOrder,
   };
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb.from("cashbook_partner").upsert(
       { ...payload, updated_at: new Date().toISOString() },
@@ -390,7 +390,7 @@ export async function upsertPartner(
 }
 
 export async function deletePartner(id: string): Promise<void> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb.from("cashbook_partner").delete().eq("id", id);
     if (error) throw error;
@@ -418,7 +418,7 @@ export async function seedDefaultsIfEmpty(): Promise<{
   let formulasInserted = 0;
   const partnersInserted = 0;
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     // Cari formula sistem mana yang hilang dan hanya insert yang itu.
     const ids = DEFAULT_FORMULAS.map((f) => f.id);
@@ -498,7 +498,7 @@ export async function seedDefaultsIfEmpty(): Promise<{
 }
 
 export async function resetFormulasToDefaults(): Promise<void> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     await sb.from("rumus_buku_kas").delete().neq("id", "");
     await sb.from("cashbook_partner").delete().neq("id", "");

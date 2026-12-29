@@ -1,17 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import ToastNotifikasi, {
   NotificationToastProps,
 } from "@/components/ToastNotifikasi";
 import { ChartIcon } from "@/components/icons/PageIcons";
 import {
-  CoinIcon,
-  BoxIcon,
-  ShoppingCartIcon,
   ClipboardIcon,
   DocumentIcon,
+  UnduhIcon,
 } from "@/components/icons/ContentIcons";
 import { getFormalAccountingReportAction } from "./actions";
 import ModalLaporanBulanan from "./ModalLaporanBulanan";
@@ -125,20 +123,82 @@ function getTodayKey(): string {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
 }
 
-function emptyCashReport(): FormalAccountingReport["cashReport"] {
-  return {
-    totalDebit: 0,
-    totalCredit: 0,
-    netCashFlow: 0,
-    endingBalance: 0,
-    omzet: 0,
-    operationalExpenses: 0,
-    cogs: 0,
-    netProfit: 0,
-    cashOnHand: 0,
-    rows: [],
-  };
+function getLastMonthRange(): { start: string; end: string } {
+  const now = new Date();
+  const prevEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+  const prevStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { start: fmt(prevStart), end: fmt(prevEnd) };
 }
+
+function getYearStart(): string {
+  return `${new Date().getFullYear()}-01-01`;
+}
+
+function formatDateLabel(raw: string): string {
+  const bagian = String(raw || "").slice(0, 10).split("-").map(Number);
+  if (bagian.length !== 3 || bagian.some((n) => !n)) return raw;
+  return new Date(bagian[0], bagian[1] - 1, bagian[2]).toLocaleDateString(
+    "id-ID",
+    { day: "2-digit", month: "short", year: "numeric" },
+  );
+}
+
+function csvEscape(value: unknown): string {
+  const s = value === null || value === undefined ? "" : String(value);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function formatRupiah(amount: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(Number(amount || 0));
+}
+
+function labelStatusTagihan(raw: string): string {
+  const s = String(raw || "").toUpperCase();
+  if (s === "LUNAS") return "Lunas";
+  if (s === "SEBAGIAN") return "Sebagian";
+  if (s === "HUTANG") return "Belum Dibayar";
+  if (s === "AKTIF") return "Aktif";
+  return raw || "—";
+}
+
+const REPORT_TABS: Array<{
+  id: ReportType;
+  title: string;
+  description: string;
+}> = [
+  {
+    id: "cash",
+    title: "Laporan Kas",
+    description: "Transaksi kas, saldo akhir, omzet, biaya, dan laba.",
+  },
+  {
+    id: "profit-loss",
+    title: "Laba Rugi",
+    description: "Omzet, HPP, laba kotor, biaya operasional, dan laba bersih.",
+  },
+  {
+    id: "inventory",
+    title: "Persediaan",
+    description: "Stok, HPP rata-rata, dan nilai persediaan saat ini.",
+  },
+  {
+    id: "pos",
+    title: "Margin Penjualan",
+    description: "Faktur, HPP snapshot, laba kotor, dan margin.",
+  },
+  {
+    id: "receivables",
+    title: "Hutang & Piutang",
+    description: "Ringkasan hutang vendor dan piutang pelanggan aktif.",
+  },
+];
 
 export default function ReportsPage() {
   const router = useRouter();
@@ -150,17 +210,18 @@ export default function ReportsPage() {
   const [notice, setNotice] = useState<NotificationToastProps | null>(null);
   const [selectedReportType, setSelectedReportType] =
     useState<ReportType>("cash");
-  const [startDate, setStartDate] = useState(getMonthStart());
-  const [endDate, setEndDate] = useState(getTodayKey());
+  const [startDate, setStartDate] = useState(getMonthStart);
+  const [endDate, setEndDate] = useState(getTodayKey);
+  const [appliedPeriod, setAppliedPeriod] = useState<{
+    startDate: string;
+    endDate: string;
+  } | null>(null);
   const [formalReport, setFormalReport] =
     useState<FormalAccountingReport | null>(null);
   const [loadingFormalReport, setLoadingFormalReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [showModalLaporan, setShowModalLaporan] = useState(false);
   const loading = currentUser === null;
-
-  useEffect(() => {
-    setFormalReport(null);
-  }, [selectedReportType, startDate, endDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,7 +233,11 @@ export default function ReportsPage() {
         return;
       }
 
-      if (user.role !== "admin" && user.role !== "manager") {
+      if (
+        user.role !== "admin" &&
+        user.role !== "manager" &&
+        user.role !== "demo"
+      ) {
         router.push("/beranda");
         return;
       }
@@ -188,21 +253,37 @@ export default function ReportsPage() {
     };
   }, [router]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(t);
+  }, [notice]);
+
   const showMsg = (type: "success" | "error", message: string) => {
     setNotice({ type, message });
-    setTimeout(() => setNotice(null), 3000);
   };
 
-  const formatRupiah = (amount: number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      minimumFractionDigits: 0,
-    }).format(amount || 0);
-  };
+  const periodeBerubah =
+    appliedPeriod !== null &&
+    (appliedPeriod.startDate !== startDate || appliedPeriod.endDate !== endDate);
 
-  const handleLoadFormalReport = async () => {
-    if (startDate > endDate) {
+  const activeTabMeta = useMemo(
+    () =>
+      REPORT_TABS.find((t) => t.id === selectedReportType) ?? REPORT_TABS[0],
+    [selectedReportType],
+  );
+
+  const handleLoadFormalReport = async (override?: {
+    start: string;
+    end: string;
+  }) => {
+    const from = override?.start ?? startDate;
+    const to = override?.end ?? endDate;
+    if (!from || !to) {
+      showMsg("error", "Tanggal awal dan tanggal akhir wajib diisi");
+      return;
+    }
+    if (from > to) {
       showMsg(
         "error",
         "Tanggal awal tidak boleh lebih besar dari tanggal akhir",
@@ -211,327 +292,383 @@ export default function ReportsPage() {
     }
 
     setLoadingFormalReport(true);
+    setReportError(null);
     try {
       const report = await getFormalAccountingReportAction({
-        startDate,
-        endDate,
+        startDate: from,
+        endDate: to,
       });
       setFormalReport(report as FormalAccountingReport);
+      setAppliedPeriod({ startDate: from, endDate: to });
       showMsg("success", "Laporan diperbarui");
-    } catch (err: any) {
-      console.error("Error loading formal report:", err);
-      showMsg("error", err.message || "Gagal memuat laporan");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memuat laporan akuntansi.";
+      setReportError(msg);
+      showMsg("error", msg);
     } finally {
       setLoadingFormalReport(false);
     }
   };
 
-  const handleBukaModalLaporan = () => setShowModalLaporan(true);
+  const handleExportCsv = () => {
+    if (!formalReport || !appliedPeriod) return;
+    const lines: string[] = [];
+    const pushRow = (cells: unknown[]) => {
+      lines.push(cells.map(csvEscape).join(","));
+    };
 
-  const reportTypes = [
-    {
-      id: "cash" as ReportType,
-      icon: <CoinIcon size={32} />,
-      title: "Laporan Kas",
-      description: "Transaksi kas, saldo akhir, omzet, biaya, laba",
-      available: true,
-    },
-    {
-      id: "profit-loss" as ReportType,
-      icon: <CoinIcon size={32} />,
-      title: "Laba Rugi",
-      description: "Omzet, HPP, laba kotor, biaya, laba bersih",
-      available: true,
-    },
-    {
-      id: "inventory" as ReportType,
-      icon: <BoxIcon size={32} />,
-      title: "Persediaan",
-      description: "Stok, HPP rata-rata, dan nilai persediaan",
-      available: true,
-    },
-    {
-      id: "pos" as ReportType,
-      icon: <ShoppingCartIcon size={32} />,
-      title: "Margin Penjualan",
-      description: "Faktur, HPP snapshot, laba kotor, margin",
-      available: true,
-    },
-    {
-      id: "receivables" as ReportType,
-      icon: <ClipboardIcon size={32} />,
-      title: "Hutang & Piutang",
-      description: "Daftar hutang pemasok dan piutang pelanggan",
-      available: true,
-    },
-  ];
+    const suffix = `${appliedPeriod.startDate}_${appliedPeriod.endDate}`;
+
+    if (selectedReportType === "cash") {
+      pushRow(["Tanggal", "Kategori", "Keterangan", "Debit", "Kredit", "Saldo"]);
+      for (const r of formalReport.cashReport.rows) {
+        pushRow([r.date, r.category, r.description, r.debit, r.credit, r.balance]);
+      }
+    } else if (selectedReportType === "profit-loss") {
+      pushRow(["Uraian", "Jumlah (Rp)", "Keterangan"]);
+      pushRow([
+        "Omzet / Pendapatan",
+        formalReport.profitLoss.revenue,
+        `${formalReport.profitLoss.salesCount} faktur`,
+      ]);
+      pushRow(["HPP (Harga Pokok Penjualan)", formalReport.profitLoss.cogs, ""]);
+      pushRow([
+        "Laba Kotor",
+        formalReport.profitLoss.grossProfit,
+        `Margin ${formalReport.profitLoss.grossMargin.toFixed(2)}%`,
+      ]);
+      pushRow([
+        "Biaya Operasional",
+        formalReport.profitLoss.operationalExpenses,
+        "",
+      ]);
+      pushRow([
+        "Laba Bersih",
+        formalReport.profitLoss.netProfit,
+        `Net margin ${formalReport.profitLoss.netMargin.toFixed(2)}%`,
+      ]);
+    } else if (selectedReportType === "inventory") {
+      pushRow(["Barang", "Stok", "Satuan", "HPP Rata-rata", "Nilai", "Stok Menipis"]);
+      for (const item of formalReport.inventory.items) {
+        pushRow([
+          item.name,
+          item.stock,
+          item.unit,
+          item.averageCost,
+          item.value,
+          item.lowStock ? "Ya" : "Tidak",
+        ]);
+      }
+    } else if (selectedReportType === "pos") {
+      pushRow(["Faktur", "Tanggal", "Pelanggan", "Omzet", "HPP", "Laba Kotor", "Margin (%)"]);
+      for (const r of formalReport.salesMargin.rows) {
+        pushRow([
+          r.invoice,
+          r.date,
+          r.customerName,
+          r.revenue,
+          r.cogs,
+          r.grossProfit,
+          r.grossMargin.toFixed(2),
+        ]);
+      }
+    } else if (selectedReportType === "receivables") {
+      pushRow(["Jenis", "Nomor", "Pihak", "Tanggal", "Total", "Terbayar", "Sisa", "Status"]);
+      for (const r of formalReport.receivables.rows) {
+        pushRow([
+          "PIUTANG",
+          r.invoice,
+          r.customerName,
+          r.date,
+          r.amount,
+          r.paid,
+          r.remaining,
+          labelStatusTagihan(r.status),
+        ]);
+      }
+      for (const p of formalReport.payables.rows) {
+        pushRow([
+          "HUTANG",
+          p.purchaseNumber || p.invoiceNumber,
+          p.vendorName,
+          p.date,
+          p.amount,
+          p.paid,
+          p.remaining,
+          labelStatusTagihan(p.status),
+        ]);
+      }
+    }
+
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `laporan-${selectedReportType}-${suffix}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent"></div>
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[var(--blue)] border-t-transparent dark:border-[var(--cyan)] dark:border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <>
-      {/* Header Section */}
-      <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-lg p-6 mb-6 text-white">
-        <div className="flex items-center gap-3">
-          <ChartIcon size={32} className="text-white" />
-          <div>
-            <h2 className="text-2xl font-bold mb-1 font-twcenmt uppercase tracking-wide">
-              Pusat Laporan
-            </h2>
-            <p className="text-white/90 text-base">
-              Generate berbagai jenis laporan untuk analisis bisnis
-            </p>
-          </div>
+    <div className="space-y-6">
+      {/* Header merek gemiprint */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <ChartIcon size={32} className="shrink-0 text-[var(--cyan)]" />
+            Pusat Laporan
+          </h1>
+          <p className="mt-1 text-sm text-blue-50">
+            Laporan resmi usaha gemiprint — dihitung langsung dari transaksi,
+            HPP snapshot, persediaan, piutang, hutang, dan buku kas.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowModalLaporan(true)}
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2.5 text-sm font-bold text-[var(--navy)] shadow-sm transition hover:bg-cyan-200 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+        >
+          <DocumentIcon size={18} />
+          Laporan Bulanan A4
+        </button>
       </div>
 
-      {/* Laporan Manajemen Bulanan */}
-      <div className="mb-6">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-6 border-2 border-indigo-100 dark:border-indigo-900/40">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div className="bg-indigo-100 dark:bg-indigo-900/40 rounded-xl p-3 flex-shrink-0">
-                <DocumentIcon
-                  size={28}
-                  className="text-indigo-600 dark:text-indigo-300"
-                />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-xl">
-                  Laporan Manajemen Bulanan
-                </h3>
-                <p className="text-base text-slate-600 dark:text-slate-300 mt-0.5">
-                  Dokumen resmi A4 siap cetak: ringkasan KPI, hutang/piutang,
-                  riwayat buku kas, dan kolom tanda tangan.
-                </p>
-                <p className="text-sm text-indigo-600 dark:text-indigo-400 mt-1 font-medium">
-                  Hanya untuk periode yang sudah ditutup
-                </p>
-              </div>
+      {/* Tab jenis laporan */}
+      <div
+        role="tablist"
+        aria-label="Jenis laporan"
+        className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      >
+        {REPORT_TABS.map((tab) => {
+          const active = selectedReportType === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSelectedReportType(tab.id)}
+              className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                active
+                  ? "bg-[var(--navy)] text-white shadow-sm dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                  : "bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              {tab.title}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Bar periode & ekspor (selalu mendahului ringkasan) */}
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-end">
+            <div>
+              <label
+                htmlFor="laporan-dari"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
+              >
+                Dari Tanggal
+              </label>
+              <input
+                id="laporan-dari"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="laporan-sampai"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
+              >
+                Sampai Tanggal
+              </label>
+              <input
+                id="laporan-sampai"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
+              />
             </div>
             <button
               type="button"
-              onClick={handleBukaModalLaporan}
-              className="flex-shrink-0 flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-base font-bold hover:bg-indigo-700 transition-colors shadow"
+              onClick={() => handleLoadFormalReport()}
+              disabled={loadingFormalReport}
+              className="rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 sm:col-span-2 lg:col-span-1"
             >
-              <DocumentIcon size={16} className="text-white" />
-              Buat Laporan
+              {loadingFormalReport ? "Memuat..." : "Muat Laporan"}
             </button>
           </div>
-        </div>
-      </div>
 
-      {/* Report Type Selection */}
-      <div className="mb-6">
-        <h3 className="text-lg font-bold text-gray-800 dark:text-slate-100 mb-4">
-          Pilih Jenis Laporan
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
-          {reportTypes.map((type) => (
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={type.id}
-              onClick={() => type.available && setSelectedReportType(type.id)}
-              disabled={!type.available}
-              className={`
-                relative p-5 rounded-xl border-2 text-left transition-all duration-200
-                ${
-                  selectedReportType === type.id && type.available
-                    ? "border-purple-500 bg-purple-50 dark:bg-purple-900/30 dark:border-purple-400 shadow-lg transform scale-105"
-                    : type.available
-                      ? "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-purple-300 dark:hover:border-purple-500/60 hover:shadow-md"
-                      : "border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/80 cursor-not-allowed opacity-60"
-                }
-              `}
+              type="button"
+              onClick={() => {
+                const s = getMonthStart();
+                const e = getTodayKey();
+                setStartDate(s);
+                setEndDate(e);
+                void handleLoadFormalReport({ start: s, end: e });
+              }}
+              className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              {!type.available && (
-                <span className="absolute top-2 right-2 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 text-sm font-bold px-2 py-1 rounded-full">
-                  Segera
-                </span>
-              )}
-              <div className="mb-2 text-purple-600 dark:text-purple-300">
-                {type.icon}
-              </div>
-              <h4 className="font-bold text-gray-800 dark:text-slate-100 mb-1">
-                {type.title}
-              </h4>
-              <p className="text-sm text-gray-600 dark:text-slate-300">
-                {type.description}
-              </p>
+              Bulan Ini
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => {
+                const { start, end } = getLastMonthRange();
+                setStartDate(start);
+                setEndDate(end);
+                void handleLoadFormalReport({ start, end });
+              }}
+              className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Bulan Lalu
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const s = getYearStart();
+                const e = getTodayKey();
+                setStartDate(s);
+                setEndDate(e);
+                void handleLoadFormalReport({ start: s, end: e });
+              }}
+              className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Tahun Ini
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={!formalReport || loadingFormalReport}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--blue)] bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[var(--blue)] transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[var(--cyan)] dark:bg-cyan-950/40 dark:text-[var(--cyan)] dark:hover:bg-cyan-900/50"
+            >
+              <UnduhIcon size={14} />
+              Ekspor CSV
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>{activeTabMeta.description}</span>
+          {appliedPeriod && (
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              Data termuat: {formatDateLabel(appliedPeriod.startDate)} –{" "}
+              {formatDateLabel(appliedPeriod.endDate)}
+            </span>
+          )}
+          {periodeBerubah && (
+            <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+              Tanggal diubah — klik Muat Laporan untuk memperbarui
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Accounting Reports */}
-      <FormalReportPanel
-        selectedReportType={selectedReportType}
-        title={
-          reportTypes.find((type) => type.id === selectedReportType)?.title ||
-          "Laporan"
-        }
-        startDate={startDate}
-        endDate={endDate}
-        onStartDateChange={setStartDate}
-        onEndDateChange={setEndDate}
-        onLoad={handleLoadFormalReport}
-        loading={loadingFormalReport}
-        report={formalReport}
-        formatRupiah={formatRupiah}
-      />
-      {/* Modal Laporan Bulanan */}
-      {showModalLaporan && (
-        <ModalLaporanBulanan
-          onClose={() => setShowModalLaporan(false)}
-          showNotification={showMsg}
-        />
-      )}
-      {/* Notification Toast */}
-      {notice && (
-        <ToastNotifikasi type={notice.type} message={notice.message} />
-      )}
-    </>
-  );
-}
-
-function FormalReportPanel({
-  selectedReportType,
-  title,
-  startDate,
-  endDate,
-  onStartDateChange,
-  onEndDateChange,
-  onLoad,
-  loading,
-  report,
-  formatRupiah,
-}: {
-  selectedReportType: ReportType;
-  title: string;
-  startDate: string;
-  endDate: string;
-  onStartDateChange: (value: string) => void;
-  onEndDateChange: (value: string) => void;
-  onLoad: () => void;
-  loading: boolean;
-  report: FormalAccountingReport | null;
-  formatRupiah: (amount: number) => string;
-}) {
-  const cashReport = report?.cashReport ?? emptyCashReport();
-
-  return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-6 border border-gray-200 dark:border-slate-700">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
-        <div>
-          <h3 className="text-lg font-bold text-gray-800 dark:text-slate-100 mb-1">
-            {title}
-          </h3>
-          <p className="text-base text-gray-600 dark:text-slate-300">
-            Kalkulasi otomatis dari transaksi POS, HPP snapshot, persediaan,
-            piutang, hutang, dan buku kas.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div>
-            <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1">
-              Dari
-            </label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => onStartDateChange(e.target.value)}
-              className="px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-purple-500 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-600 dark:text-slate-300 mb-1">
-              Sampai
-            </label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => onEndDateChange(e.target.value)}
-              className="px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-purple-500 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
+      {/* Status galat */}
+      {reportError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          <span>{reportError}</span>
           <button
-            onClick={onLoad}
-            disabled={loading}
-            className="self-end px-4 py-2 bg-purple-600 text-white rounded-lg text-base font-semibold hover:bg-purple-700 disabled:opacity-50"
+            type="button"
+            onClick={() => handleLoadFormalReport()}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
           >
-            {loading ? "Memuat..." : "Muat Laporan"}
+            Coba Lagi
           </button>
         </div>
-      </div>
+      )}
 
-      {!report ? (
-        <div className="bg-gray-50 dark:bg-slate-800/80 rounded-xl p-8 border-2 border-dashed border-gray-300 dark:border-slate-600 text-center">
+      {/* Isi laporan */}
+      {!formalReport ? (
+        <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white/80 p-10 text-center dark:border-slate-700 dark:bg-slate-900/80">
           <ClipboardIcon
-            size={48}
-            className="mx-auto text-gray-300 dark:text-slate-500 mb-3"
+            size={44}
+            className="mx-auto mb-3 text-slate-300 dark:text-slate-600"
           />
-          <p className="text-gray-700 dark:text-slate-300 font-semibold">
-            Pilih periode lalu klik Muat Laporan
+          <p className="font-semibold text-slate-800 dark:text-slate-100">
+            {loadingFormalReport
+              ? "Sedang menghitung laporan..."
+              : "Pilih periode lalu klik Muat Laporan"}
           </p>
-          <p className="text-base text-gray-500 dark:text-slate-400 mt-1">
-            Laporan dihitung langsung dari transaksi, bukan rumus bebas halaman
-            Keuangan.
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Anda juga bisa memilih pintasan Bulan Ini, Bulan Lalu, atau Tahun
+            Ini di atas.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
           {selectedReportType === "cash" && (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <MetricCard
                   label="Saldo Akhir"
-                  value={formatRupiah(cashReport.endingBalance)}
-                  color="purple"
+                  value={formatRupiah(formalReport.cashReport.endingBalance)}
+                  accent="navy"
                 />
                 <MetricCard
-                  label="Kas Masuk"
-                  value={formatRupiah(cashReport.totalDebit)}
-                  color="green"
+                  label="Kas Masuk (Debit)"
+                  value={formatRupiah(formalReport.cashReport.totalDebit)}
+                  accent="emerald"
                 />
                 <MetricCard
-                  label="Kas Keluar"
-                  value={formatRupiah(cashReport.totalCredit)}
-                  color="red"
+                  label="Kas Keluar (Kredit)"
+                  value={formatRupiah(formalReport.cashReport.totalCredit)}
+                  accent="rose"
                 />
                 <MetricCard
                   label="Omzet"
-                  value={formatRupiah(cashReport.omzet)}
-                  color="blue"
+                  value={formatRupiah(formalReport.cashReport.omzet)}
+                  accent="blue"
                 />
                 <MetricCard
-                  label="Total Biaya"
+                  label="Total Biaya (Operasional + HPP)"
                   value={formatRupiah(
-                    cashReport.operationalExpenses + cashReport.cogs,
+                    formalReport.cashReport.operationalExpenses +
+                      formalReport.cashReport.cogs,
                   )}
-                  color="slate"
+                  detail={`Operasional ${formatRupiah(formalReport.cashReport.operationalExpenses)} · HPP ${formatRupiah(formalReport.cashReport.cogs)}`}
+                  accent="slate"
                 />
                 <MetricCard
                   label="Laba Bersih"
-                  value={formatRupiah(cashReport.netProfit)}
-                  color="amber"
+                  value={formatRupiah(formalReport.cashReport.netProfit)}
+                  accent="amber"
                 />
               </div>
               <FormalTable
                 columns={[
-                  "Tanggal",
-                  "Kategori",
-                  "Keterangan",
-                  "Debit",
-                  "Kredit",
-                  "Saldo",
+                  { label: "Tanggal" },
+                  { label: "Kategori" },
+                  { label: "Keterangan" },
+                  { label: "Debit", align: "right" },
+                  { label: "Kredit", align: "right" },
+                  { label: "Saldo", align: "right" },
                 ]}
-                rows={cashReport.rows.map((row) => [
-                  row.date,
+                rows={formalReport.cashReport.rows.map((row) => [
+                  formatDateLabel(row.date),
                   row.category,
                   row.description,
                   formatRupiah(row.debit),
@@ -543,62 +680,107 @@ function FormalReportPanel({
           )}
 
           {selectedReportType === "profit-loss" && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <MetricCard
-                label="Omzet"
-                value={formatRupiah(report.profitLoss.revenue)}
-                detail={`${report.profitLoss.salesCount} faktur`}
-                color="green"
-              />
-              <MetricCard
-                label="HPP"
-                value={formatRupiah(report.profitLoss.cogs)}
-                color="slate"
-              />
-              <MetricCard
-                label="Laba Kotor"
-                value={formatRupiah(report.profitLoss.grossProfit)}
-                detail={`Margin ${report.profitLoss.grossMargin.toFixed(2)}%`}
-                color="blue"
-              />
-              <MetricCard
-                label="Biaya Operasional"
-                value={formatRupiah(report.profitLoss.operationalExpenses)}
-                color="red"
-              />
-              <MetricCard
-                label="Laba Bersih"
-                value={formatRupiah(report.profitLoss.netProfit)}
-                detail={`Net margin ${report.profitLoss.netMargin.toFixed(2)}%`}
-                color="purple"
-                wide
-              />
-            </div>
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <MetricCard
+                  label="Pendapatan / Omzet"
+                  value={formatRupiah(formalReport.profitLoss.revenue)}
+                  detail={`${formalReport.profitLoss.salesCount} faktur penjualan`}
+                  accent="emerald"
+                />
+                <MetricCard
+                  label="Total HPP + Biaya Operasional"
+                  value={formatRupiah(
+                    formalReport.profitLoss.cogs +
+                      formalReport.profitLoss.operationalExpenses,
+                  )}
+                  detail={`HPP ${formatRupiah(formalReport.profitLoss.cogs)}`}
+                  accent="rose"
+                />
+                <MetricCard
+                  label="Laba Bersih"
+                  value={formatRupiah(formalReport.profitLoss.netProfit)}
+                  detail={`Net margin ${formalReport.profitLoss.netMargin.toFixed(2)}%`}
+                  accent="blue"
+                />
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                <div className="border-b border-slate-200 bg-[var(--navy)] px-4 py-3 text-white dark:border-slate-700">
+                  <h2 className="text-sm font-bold uppercase tracking-wide">
+                    Rincian Laba Rugi
+                  </h2>
+                </div>
+                <div className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                  <StatementRow
+                    label="Pendapatan / Omzet"
+                    detail={`${formalReport.profitLoss.salesCount} faktur`}
+                    value={formatRupiah(formalReport.profitLoss.revenue)}
+                    bold
+                  />
+                  <StatementRow
+                    label="Harga Pokok Penjualan (HPP)"
+                    value={`− ${formatRupiah(formalReport.profitLoss.cogs)}`}
+                    indent
+                  />
+                  <StatementRow
+                    label="Laba Kotor"
+                    detail={`Margin kotor ${formalReport.profitLoss.grossMargin.toFixed(2)}%`}
+                    value={formatRupiah(formalReport.profitLoss.grossProfit)}
+                    bold
+                    tone="blue"
+                  />
+                  <StatementRow
+                    label="Biaya Operasional"
+                    value={`− ${formatRupiah(formalReport.profitLoss.operationalExpenses)}`}
+                    indent
+                  />
+                  <StatementRow
+                    label="Laba Bersih"
+                    detail={`Net margin ${formalReport.profitLoss.netMargin.toFixed(2)}%`}
+                    value={formatRupiah(formalReport.profitLoss.netProfit)}
+                    bold
+                    tone={
+                      formalReport.profitLoss.netProfit >= 0
+                        ? "emerald"
+                        : "rose"
+                    }
+                  />
+                </div>
+              </div>
+            </>
           )}
 
           {selectedReportType === "inventory" && (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <MetricCard
                   label="Nilai Persediaan"
-                  value={formatRupiah(report.inventory.inventoryValue)}
-                  color="green"
+                  value={formatRupiah(formalReport.inventory.inventoryValue)}
+                  accent="emerald"
                 />
                 <MetricCard
                   label="Item Dilacak"
-                  value={String(report.inventory.trackedItems)}
-                  color="slate"
+                  value={String(formalReport.inventory.trackedItems)}
+                  accent="blue"
                 />
                 <MetricCard
                   label="Stok Menipis"
-                  value={String(report.inventory.lowStockItems)}
-                  color="red"
+                  value={String(formalReport.inventory.lowStockItems)}
+                  accent={
+                    formalReport.inventory.lowStockItems > 0 ? "rose" : "slate"
+                  }
                 />
               </div>
               <FormalTable
-                columns={["Barang", "Stok", "HPP Rata-rata", "Nilai"]}
-                rows={report.inventory.items.map((item) => [
-                  item.name,
+                columns={[
+                  { label: "Barang" },
+                  { label: "Stok", align: "right" },
+                  { label: "HPP Rata-rata", align: "right" },
+                  { label: "Nilai", align: "right" },
+                ]}
+                rows={formalReport.inventory.items.map((item) => [
+                  item.lowStock ? `${item.name} (Menipis)` : item.name,
                   `${item.stock.toLocaleString("id-ID")} ${item.unit}`,
                   formatRupiah(item.averageCost),
                   formatRupiah(item.value),
@@ -609,33 +791,33 @@ function FormalReportPanel({
 
           {selectedReportType === "pos" && (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <MetricCard
                   label="Faktur"
-                  value={String(report.salesMargin.invoiceCount)}
-                  color="blue"
+                  value={String(formalReport.salesMargin.invoiceCount)}
+                  accent="blue"
                 />
                 <MetricCard
                   label="Rata-rata Margin"
-                  value={`${report.salesMargin.averageMargin.toFixed(2)}%`}
-                  color="purple"
+                  value={`${formalReport.salesMargin.averageMargin.toFixed(2)}%`}
+                  accent="navy"
                 />
                 <MetricCard
                   label="Laba Kotor"
-                  value={formatRupiah(report.profitLoss.grossProfit)}
-                  color="green"
+                  value={formatRupiah(formalReport.profitLoss.grossProfit)}
+                  accent="emerald"
                 />
               </div>
               <FormalTable
                 columns={[
-                  "Faktur",
-                  "Pelanggan",
-                  "Omzet",
-                  "HPP",
-                  "Laba",
-                  "Margin",
+                  { label: "Faktur" },
+                  { label: "Pelanggan" },
+                  { label: "Omzet", align: "right" },
+                  { label: "HPP", align: "right" },
+                  { label: "Laba", align: "right" },
+                  { label: "Margin", align: "right" },
                 ]}
-                rows={report.salesMargin.rows.map((row) => [
+                rows={formalReport.salesMargin.rows.map((row) => [
                   row.invoice,
                   row.customerName,
                   formatRupiah(row.revenue),
@@ -649,39 +831,51 @@ function FormalReportPanel({
 
           {selectedReportType === "receivables" && (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <MetricCard
-                  label="Piutang Belum Lunas"
-                  value={formatRupiah(report.receivables.totalOutstanding)}
-                  detail={`${report.receivables.count} faktur`}
-                  color="green"
+                  label="Piutang Belum Lunas (Kas Masuk)"
+                  value={formatRupiah(
+                    formalReport.receivables.totalOutstanding,
+                  )}
+                  detail={`${formalReport.receivables.count} faktur terbuka`}
+                  accent="emerald"
                 />
                 <MetricCard
-                  label="Hutang Vendor"
-                  value={formatRupiah(report.payables.totalOutstanding)}
-                  detail={`${report.payables.count} tagihan`}
-                  color="amber"
+                  label="Hutang Vendor (Kas Keluar)"
+                  value={formatRupiah(formalReport.payables.totalOutstanding)}
+                  detail={`${formalReport.payables.count} tagihan terbuka`}
+                  accent="rose"
                 />
               </div>
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <FormalTable
-                  title="Piutang"
-                  columns={["Faktur", "Pelanggan", "Sisa", "Status"]}
-                  rows={report.receivables.rows.map((row) => [
+                  title="Piutang Pelanggan"
+                  columns={[
+                    { label: "Faktur" },
+                    { label: "Pelanggan" },
+                    { label: "Sisa", align: "right" },
+                    { label: "Status" },
+                  ]}
+                  rows={formalReport.receivables.rows.map((row) => [
                     row.invoice,
                     row.customerName,
                     formatRupiah(row.remaining),
-                    row.status,
+                    labelStatusTagihan(row.status),
                   ])}
                 />
                 <FormalTable
-                  title="Hutang"
-                  columns={["PO", "Vendor", "Sisa", "Status"]}
-                  rows={report.payables.rows.map((row) => [
+                  title="Hutang Vendor"
+                  columns={[
+                    { label: "Pembelian" },
+                    { label: "Vendor" },
+                    { label: "Sisa", align: "right" },
+                    { label: "Status" },
+                  ]}
+                  rows={formalReport.payables.rows.map((row) => [
                     row.purchaseNumber || row.invoiceNumber,
                     row.vendorName,
                     formatRupiah(row.remaining),
-                    row.status,
+                    labelStatusTagihan(row.status),
                   ])}
                 />
               </div>
@@ -689,6 +883,73 @@ function FormalReportPanel({
           )}
         </div>
       )}
+
+      {showModalLaporan && (
+        <ModalLaporanBulanan
+          onClose={() => setShowModalLaporan(false)}
+          showNotification={showMsg}
+        />
+      )}
+
+      {notice && (
+        <ToastNotifikasi type={notice.type} message={notice.message} />
+      )}
+    </div>
+  );
+}
+
+function StatementRow({
+  label,
+  detail,
+  value,
+  bold = false,
+  indent = false,
+  tone = "default",
+}: {
+  label: string;
+  detail?: string;
+  value: string;
+  bold?: boolean;
+  indent?: boolean;
+  tone?: "default" | "blue" | "emerald" | "rose";
+}) {
+  const toneCls = {
+    default: "bg-white dark:bg-slate-900",
+    blue: "bg-blue-50/70 dark:bg-blue-950/30",
+    emerald: "bg-emerald-50/80 dark:bg-emerald-950/30",
+    rose: "bg-rose-50/80 dark:bg-rose-950/30",
+  }[tone];
+
+  const valCls = {
+    default: "text-slate-900 dark:text-slate-100",
+    blue: "text-[var(--blue)] dark:text-[var(--cyan)]",
+    emerald: "text-emerald-700 dark:text-emerald-300",
+    rose: "text-rose-700 dark:text-rose-300",
+  }[tone];
+
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${toneCls}`}
+    >
+      <div className={indent ? "pl-4" : ""}>
+        <p
+          className={
+            bold
+              ? "font-bold text-slate-900 dark:text-white"
+              : "text-slate-700 dark:text-slate-300"
+          }
+        >
+          {label}
+        </p>
+        {detail && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">{detail}</p>
+        )}
+      </div>
+      <span
+        className={`tabular-nums ${bold ? "text-base font-bold" : "font-medium"} ${valCls}`}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -697,37 +958,37 @@ function MetricCard({
   label,
   value,
   detail,
-  color,
-  wide = false,
+  accent,
 }: {
   label: string;
   value: string;
   detail?: string;
-  color: "green" | "slate" | "blue" | "red" | "purple" | "amber";
-  wide?: boolean;
+  accent: "navy" | "blue" | "emerald" | "rose" | "amber" | "slate";
 }) {
-  const classes = {
-    green:
-      "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
-    slate:
-      "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200",
-    blue: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-    red: "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300",
-    purple:
-      "border-purple-200 bg-purple-50 text-purple-800 dark:border-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-    amber:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-  }[color];
+  const borderCls = {
+    navy: "border-l-[var(--navy)] dark:border-l-[var(--cyan)]",
+    blue: "border-l-[var(--blue)] dark:border-l-blue-400",
+    emerald: "border-l-emerald-500 dark:border-l-emerald-400",
+    rose: "border-l-rose-500 dark:border-l-rose-400",
+    amber: "border-l-amber-500 dark:border-l-amber-400",
+    slate: "border-l-slate-400 dark:border-l-slate-500",
+  }[accent];
 
   return (
     <div
-      className={`rounded-xl border p-4 shadow-sm ${classes} ${
-        wide ? "md:col-span-2" : ""
-      }`}
+      className={`rounded-xl border border-slate-200 border-l-4 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${borderCls}`}
     >
-      <p className="text-base font-semibold opacity-80">{label}</p>
-      <p className="text-2xl font-bold mt-0.5">{value}</p>
-      {detail && <p className="text-sm opacity-70 mt-1">{detail}</p>}
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        {label}
+      </p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+        {value}
+      </p>
+      {detail && (
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          {detail}
+        </p>
+      )}
     </div>
   );
 }
@@ -738,51 +999,96 @@ function FormalTable({
   rows,
 }: {
   title?: string;
-  columns: string[];
+  columns: Array<{ label: string; align?: "left" | "right" }>;
   rows: string[][];
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       {title && (
-        <div className="px-4 py-3 bg-gray-50 dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 font-bold text-gray-800 dark:text-slate-100">
-          {title}
+        <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+          {title} ({rows.length})
         </div>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-base">
-          <thead className="bg-slate-800 dark:bg-slate-700 text-white">
-            <tr>
-              {columns.map((column) => (
-                <th key={column} className="px-4 py-3 text-left font-bold">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-4 py-8 text-center text-gray-500 dark:text-slate-400"
-                >
-                  Tidak ada data untuk periode ini.
-                </td>
-              </tr>
-            ) : (
-              rows.map((row, i) => (
-                <tr key={i}>
-                  {row.map((cell, j) => (
-                    <td key={j} className="px-4 py-3">
-                      {cell}
-                    </td>
+
+      {rows.length === 0 ? (
+        <div className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          Tidak ada data untuk periode ini.
+        </div>
+      ) : (
+        <>
+          {/* Desktop */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead className="bg-[var(--navy)] text-xs font-semibold uppercase tracking-wide text-white">
+                <tr>
+                  {columns.map((col) => (
+                    <th
+                      key={col.label}
+                      className={`px-4 py-3 ${col.align === "right" ? "text-right" : "text-left"}`}
+                    >
+                      {col.label}
+                    </th>
                   ))}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-800 dark:divide-slate-800 dark:text-slate-200">
+                {rows.map((row, i) => (
+                  <tr
+                    key={i}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  >
+                    {row.map((cell, j) => (
+                      <td
+                        key={j}
+                        className={`px-4 py-3 ${
+                          columns[j]?.align === "right"
+                            ? "text-right tabular-nums"
+                            : "text-left"
+                        } ${j === 0 ? "font-semibold text-slate-900 dark:text-white" : ""}`}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Kartu ponsel */}
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 md:hidden">
+            {rows.map((row, i) => (
+              <div key={i} className="space-y-1.5 p-4 text-sm">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  {row[0]}
+                </p>
+                <div className="grid grid-cols-1 gap-1">
+                  {row.slice(1).map((cell, idx) => {
+                    const col = columns[idx + 1];
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-start justify-between gap-3 text-xs"
+                      >
+                        <span className="shrink-0 text-slate-500 dark:text-slate-400">
+                          {col?.label}
+                        </span>
+                        <span
+                          className={`text-right font-medium text-slate-800 dark:text-slate-200 ${
+                            col?.align === "right" ? "tabular-nums" : ""
+                          }`}
+                        >
+                          {cell}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

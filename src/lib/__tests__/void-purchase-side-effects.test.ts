@@ -18,7 +18,7 @@ jest.mock("@/lib/db-unified", () => {
     db: { ...real.__mock.db, getNativeSQLite: async () => null },
     generateId: real.__mock.generateId,
     getCurrentTimestamp: real.__mock.getCurrentTimestamp,
-    getServerSupabaseClient: () => null,
+    getDatasetSupabaseClient: async () => null,
     isCompositeTransactionAtomic: async () => false,
   };
 });

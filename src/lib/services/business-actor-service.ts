@@ -16,7 +16,7 @@ import {
   db,
   generateId,
   getCurrentTimestamp,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
 } from "@/lib/db-unified";
 
 /** Kategori tampilan untuk mengelompokkan jabatan di UI — bukan tipe formula. */
@@ -276,7 +276,7 @@ export async function createBusinessActor(
     updated_at: now,
   };
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     // Supabase butuh array JSONB, bukan string yang sudah di-serialisasi.
     const supaPayload = {
@@ -333,7 +333,7 @@ export async function updateBusinessActor(
       patch.bonus_source_formula_key?.trim() || null;
   }
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const supaFields = { ...fields };
     // Supabase butuh array JSONB, bukan string yang sudah di-serialisasi.
@@ -429,7 +429,7 @@ export async function deleteBusinessActor(
 
   // Hapus formula tertaut dulu supaya constraint FK tidak memblokir.
   try {
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
     if (sb) {
       await sb.from("rumus_buku_kas").delete().eq("actor_id", id);
     }
@@ -438,7 +438,7 @@ export async function deleteBusinessActor(
     // Best-effort; akan tertangkap di delete actor di bawah kalau benar-benar gagal.
   }
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb.from("pegawai").delete().eq("id", id);
     if (error && !error.message.includes("does not exist")) {

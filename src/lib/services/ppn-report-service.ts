@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db, getServerSupabaseClient } from "@/lib/db-unified";
+import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
 
 /**
  * Laporan PPN bulanan — agregasi PPN keluaran (penjualan) dan masukan
@@ -76,7 +76,7 @@ export async function getPpnReport(input: {
   const { from, to } = monthBounds(input.year, input.month);
 
   // Penjualan: pakai tanggal_faktur_pajak kalau ada, fallback ke dibuat_pada
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   let salesRows: any[] = [];
   let purchaseRows: any[] = [];
 

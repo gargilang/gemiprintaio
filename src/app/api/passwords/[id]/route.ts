@@ -14,11 +14,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const viewerId = request.headers.get("x-session-uid") || undefined;
+    const session = await requireNotDemo(await requireSession());
+    const viewerId = session.uid;
     const { id } = await params;
 
     try {
@@ -37,6 +38,12 @@ export async function GET(
       throw e;
     }
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     console.error("GET /api/passwords/[id] error:", error);
     return NextResponse.json(
       { error: "Gagal mengambil password" },

@@ -9,7 +9,8 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "@/lib/db-unified";
+import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
+import { resolveRequestDataset } from "@/lib/dataset-context";
 
 /** Map dari `formula_key` → nilai kumulatif sepanjang window query. */
 export type ComputedSummary = Record<string, number>;
@@ -79,7 +80,8 @@ export async function getMonthSummary(
 export async function getLatestPerFormulaKey(
   yearMonth?: string
 ): Promise<ComputedSummary> {
-  const sb = getServerSupabaseClient();
+  const dataset = await resolveRequestDataset();
+  const sb = await getDatasetSupabaseClient(dataset);
   if (sb) {
     let q = sb
       .from("keuangan")
@@ -123,7 +125,9 @@ export async function getLatestPerFormulaKey(
       }
       return out;
     }
+    if (dataset === "demo") return {};
   }
+  if (dataset === "demo") return {};
 
   try {
     const params: unknown[] = [];
@@ -241,7 +245,7 @@ export async function setOverride(
     override_value: value,
     overridden_at: new Date().toISOString(),
   };
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb
       .from("transaksi_penggantian")
@@ -269,7 +273,7 @@ export async function clearOverride(
   transactionId: string,
   formulaKey: string
 ): Promise<{ error: Error | null }> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb
       .from("transaksi_penggantian")

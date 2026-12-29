@@ -15,7 +15,10 @@ import { listAccountingPeriods } from "@/lib/services/accounting-periods-service
 import { generateLaporanBulananHTML } from "@/lib/laporan-bulanan-print";
 import { embedGemiprintFontsInHtml } from "@/lib/print-fonts-server";
 import { generateLaporanBulananSchema } from "@/lib/schemas/laporan";
-import { requireAdminOrManager } from "@/lib/auth-guard-server";
+import {
+  requireAdminManagerOrDemo,
+  requireAdminOrManager,
+} from "@/lib/auth-guard-server";
 import { AuthGuardError } from "@/lib/auth-guard-error";
 import { db } from "@/lib/db-unified";
 import { randomUUID } from "crypto";
@@ -43,7 +46,7 @@ export async function getClosedAccountingPeriodsAction(): Promise<
   }>
 > {
   try {
-    await requireAdminOrManager();
+    await requireAdminManagerOrDemo();
     const periods = await listAccountingPeriods();
     return periods
       .filter((p) => p.status === "CLOSED")

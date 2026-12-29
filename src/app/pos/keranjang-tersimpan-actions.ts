@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession } from "@/lib/auth-guard-server";
+import { requireNotDemo, requireSession } from "@/lib/auth-guard-server";
 import {
   jadikanPenawaranInputSchema,
   type ParkCartInput,
@@ -40,7 +40,7 @@ export async function parkCartAction(
   input: ParkCartInput,
 ): Promise<ParkedCart> {
   try {
-    const session = await requireSession();
+    const session = await requireNotDemo(await requireSession());
     return await parkCart(input, session.uid);
   } catch (error) {
     console.error("Gagal parkCartAction:", error);
@@ -50,7 +50,7 @@ export async function parkCartAction(
 
 export async function deleteParkedCartAction(id: string): Promise<void> {
   try {
-    await requireSession();
+    await requireNotDemo(await requireSession());
     await deleteParkedCart(id);
   } catch (error) {
     console.error("Gagal deleteParkedCartAction:", error);
@@ -60,7 +60,7 @@ export async function deleteParkedCartAction(id: string): Promise<void> {
 
 export async function markFinalAction(id: string): Promise<void> {
   try {
-    await requireSession();
+    await requireNotDemo(await requireSession());
     await markFinal(id);
   } catch (error) {
     console.error("Gagal markFinalAction:", error);
@@ -86,7 +86,7 @@ export async function jadikanPenawaranAction(
     if (!parsed.success) {
       throw new Error(parsed.error.issues.map((i) => i.message).join("; "));
     }
-    const session = await requireSession();
+    const session = await requireNotDemo(await requireSession());
     return await jadikanPenawaran(id, parsed.data.items as any, {
       ...(parsed.data.meta || {}),
       dibuatOleh: session.uid,

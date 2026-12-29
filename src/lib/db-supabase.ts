@@ -17,6 +17,11 @@ import "server-only";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { WEB_SERVER_MEDIATED_ONLY } from "./sync-config";
 import { supabaseTargetLabel } from "./supabase-target";
+import {
+  getExplicitDatasetContext,
+  type DatasetMode,
+} from "./dataset-context";
+import { createReadOnlyDemoClient } from "./supabase-demo-guard";
 
 // ── Re-export environment helpers used by both sqlite and unified ────────────
 export function isBrowser(): boolean {
@@ -53,29 +58,35 @@ export function getSupabaseClient(): SupabaseClient | null {
   return supabaseClient;
 }
 
-// ── Server-side Supabase client ──────────────────────────────────────────────
-let serverSupabaseClient: SupabaseClient | null = null;
+// ── Server-side Supabase clients (isolated per schema) ───────────────────────
+const serverSupabaseClients = new Map<DatasetMode, SupabaseClient>();
 
 /** Exported for server-side services that need PostgREST directly (Vercel / Supabase-only paths). */
 export function getServerSupabaseClient(): SupabaseClient | null {
   if (!isServerSide()) return null;
+  const dataset = getExplicitDatasetContext() ?? "public";
+  const existing = serverSupabaseClients.get(dataset);
+  if (existing) return existing;
 
-  if (!serverSupabaseClient) {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    if (!url || !serviceKey) {
-      console.warn("⚠️ Server Supabase not configured");
-      return null;
-    }
-
-    serverSupabaseClient = createClient(url, serviceKey);
-    console.info("✅ Server-side Supabase connected");
+  if (!url || !serviceKey) {
+    console.warn("⚠️ Server Supabase not configured");
+    return null;
   }
 
-  return serverSupabaseClient;
+  const rawClient = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    db: { schema: dataset },
+  }) as unknown as SupabaseClient;
+  const client =
+    dataset === "demo" ? createReadOnlyDemoClient(rawClient) : rawClient;
+  serverSupabaseClients.set(dataset, client);
+  console.info(`✅ Server-side Supabase connected (schema: ${dataset})`);
+  return client;
 }
 
 // ── Online-status helpers ────────────────────────────────────────────────────
@@ -191,7 +202,9 @@ export const serverSupabaseColumnsCache = new Map<string, Set<string>>();
 export async function getServerSupabaseTableColumns(
   table: string
 ): Promise<Set<string>> {
-  const cached = serverSupabaseColumnsCache.get(table);
+  const dataset = getExplicitDatasetContext() ?? "public";
+  const cacheKey = `${dataset}:${table}`;
+  const cached = serverSupabaseColumnsCache.get(cacheKey);
   if (cached) return cached;
 
   const supabase = getServerSupabaseClient();
@@ -209,7 +222,7 @@ export async function getServerSupabaseTableColumns(
     }
     if (data && data.length > 0) {
       const cols = new Set(Object.keys(data[0] as Record<string, unknown>));
-      serverSupabaseColumnsCache.set(table, cols);
+      serverSupabaseColumnsCache.set(cacheKey, cols);
       return cols;
     }
   } catch {

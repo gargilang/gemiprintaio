@@ -4,6 +4,7 @@
  * Server Actions for Login Page
  */
 
+import { requireAdminOrManager } from "@/lib/auth-guard-server";
 import { createUser } from "@/lib/services/users-service";
 
 /**
@@ -18,6 +19,7 @@ export async function createUserAction(data: {
   aktif_status?: number;
 }) {
   try {
+    await requireAdminOrManager();
     return await createUser(data);
   } catch (error) {
     console.error("Error in createUserAction:", error);

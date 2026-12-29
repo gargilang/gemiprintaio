@@ -12,12 +12,27 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const viewerId = request.headers.get("x-session-uid") || undefined;
-    const kredensial = await listCredentials(viewerId);
+    const session = await requireSession();
+    const kredensial = await listCredentials(session.uid);
+    if (session.role === "demo") {
+      // Pada mode demo, pastikan password tidak pernah dapat dibuka/didekripsi.
+      return NextResponse.json({
+        kredensial: kredensial.map((item) => ({
+          ...item,
+          dapat_melihat_password: false,
+        })),
+      });
+    }
     return NextResponse.json({ kredensial });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     console.error("GET /api/passwords error:", error);
     return NextResponse.json(
       { error: "Gagal memuat kredensial" },

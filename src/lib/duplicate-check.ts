@@ -4,15 +4,15 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "./db-unified";
+import { db, getDatasetSupabaseClient } from "./db-unified";
 import {
   existsPembelianForVendor,
   existsPenjualanForPelanggan,
   existsTableRow,
 } from "./server-data-supabase";
 
-function supabaseConfigured(): boolean {
-  return !!getServerSupabaseClient();
+async function supabaseConfigured(): Promise<boolean> {
+  return !!(await getDatasetSupabaseClient());
 }
 
 /**
@@ -24,7 +24,7 @@ export async function rowExistsEq(
   value: string | number,
   excludeId?: string
 ): Promise<boolean> {
-  if (supabaseConfigured()) {
+  if (await supabaseConfigured()) {
     return existsTableRow(table, column, value, excludeId);
   }
   const rows = await db.queryRaw<{ id: string }>(
@@ -37,7 +37,7 @@ export async function rowExistsEq(
 }
 
 export async function pelangganHasPenjualan(pelangganId: string): Promise<boolean> {
-  if (supabaseConfigured()) {
+  if (await supabaseConfigured()) {
     return existsPenjualanForPelanggan(pelangganId);
   }
   const rows = await db.queryRaw<{ id: string }>(
@@ -48,7 +48,7 @@ export async function pelangganHasPenjualan(pelangganId: string): Promise<boolea
 }
 
 export async function vendorHasPembelian(vendorId: string): Promise<boolean> {
-  if (supabaseConfigured()) {
+  if (await supabaseConfigured()) {
     return existsPembelianForVendor(vendorId);
   }
   const rows = await db.queryRaw<{ id: string }>(
@@ -64,7 +64,7 @@ export async function rowExistsCompositeEq(
   pairs: Array<[string, string | number]>,
   excludeId?: string
 ): Promise<boolean> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     let q = sb.from(table).select("id");
     for (const [col, val] of pairs) {

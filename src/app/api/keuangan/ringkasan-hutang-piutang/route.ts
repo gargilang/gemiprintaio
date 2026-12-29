@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-import { db, getServerSupabaseClient } from "@/lib/db-unified";
+import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
+import { resolveRequestDataset } from "@/lib/dataset-context";
 
 export async function GET() {
   try {
@@ -11,7 +12,8 @@ export async function GET() {
     let totalPiutang = 0;
     let jumlahPiutang = 0;
 
-    const supabase = getServerSupabaseClient();
+    const dataset = await resolveRequestDataset();
+    const supabase = await getDatasetSupabaseClient(dataset);
     if (supabase) {
       // Path Supabase: query langsung lewat PostgREST
       const [
@@ -47,6 +49,11 @@ export async function GET() {
         );
         jumlahPiutang = piutangData.length;
       }
+    } else if (dataset === "demo") {
+      return NextResponse.json(
+        { error: "Dataset demo tidak tersedia" },
+        { status: 503 },
+      );
     } else {
       // Path SQLite
       const hutangResult = await db.queryRaw<{ sisa: number; count: number }>(

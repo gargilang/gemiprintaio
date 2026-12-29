@@ -11,7 +11,7 @@ import {
   db,
   generateId,
   getCurrentTimestamp,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
 } from "../db-unified";
 import {
   createMaklonPurchase,
@@ -495,7 +495,7 @@ export async function getPOSInitData(): Promise<POSInitData> {
  */
 export async function getSales(limit: number = 100): Promise<Sale[]> {
   try {
-    const supabase = getServerSupabaseClient();
+    const supabase = await getDatasetSupabaseClient();
 
     // ── Jalur cepat Supabase (web) ────────────────────────────────────────────
     if (supabase) {

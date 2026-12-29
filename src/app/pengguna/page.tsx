@@ -48,7 +48,9 @@ export default function UsersPage() {
       : null;
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser);
   const isPrivileged =
-    initialUser?.role === "admin" || initialUser?.role === "manager";
+    initialUser?.role === "admin" ||
+    initialUser?.role === "manager" ||
+    initialUser?.role === "demo";
   const {
     data: usersData,
     isLoading: usersLoading,
@@ -127,7 +129,10 @@ export default function UsersPage() {
         return;
       }
       setCurrentUser(user as User);
-      const isAllowed = user.role === "admin" || user.role === "manager";
+      const isAllowed =
+        user.role === "admin" ||
+        user.role === "manager" ||
+        user.role === "demo";
       if (isAllowed) {
         await mutateUsers();
       }
@@ -171,7 +176,12 @@ export default function UsersPage() {
   };
 
   const loadUsers = async (viewer?: User) => {
-    if (viewer && viewer.role !== "admin" && viewer.role !== "manager") {
+    if (
+      viewer &&
+      viewer.role !== "admin" &&
+      viewer.role !== "manager" &&
+      viewer.role !== "demo"
+    ) {
       setUsers([]);
       return;
     }

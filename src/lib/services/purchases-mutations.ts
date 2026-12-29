@@ -7,7 +7,7 @@ import "server-only";
 
 import {
   db,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
   isCompositeTransactionAtomic,
 } from "../db-unified";
 import { fetchLastNomorPembelian } from "../server-data-supabase";
@@ -236,7 +236,7 @@ async function createPurchaseAttempt(data: {
     const sb: any =
       process.env.TAURI === "true" || process.env.TAURI === "1"
         ? null
-        : getServerSupabaseClient();
+        : await getDatasetSupabaseClient();
     if (usePgCompositeRpc() && sb) {
       const preparedItems = data.items.map((item) => {
         const itemId = generateId("pi");
@@ -1071,7 +1071,7 @@ export async function voidPurchase(
     const sb: any =
       process.env.TAURI === "true" || process.env.TAURI === "1"
         ? null
-        : getServerSupabaseClient();
+        : await getDatasetSupabaseClient();
     if (usePgCompositeRpc() && sb) {
       const { error } = await sb.rpc("void_purchase_with_inventory", {
         purchase_id: id,

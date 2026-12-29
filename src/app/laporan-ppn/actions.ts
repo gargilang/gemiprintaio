@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdminOrManager } from "@/lib/auth-guard-server";
+import { requireAdminManagerOrDemo } from "@/lib/auth-guard-server";
 import { getPpnReport } from "@/lib/services/ppn-report-service";
 
 export async function getPpnReportAction(input: {
@@ -8,7 +8,7 @@ export async function getPpnReportAction(input: {
   month: number;
 }) {
   try {
-    await requireAdminOrManager();
+    await requireAdminManagerOrDemo();
     return await getPpnReport(input);
   } catch (error) {
     console.error("Error in getPpnReportAction:", error);

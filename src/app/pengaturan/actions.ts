@@ -56,6 +56,7 @@ export async function getCategoriesAction() {
 
 export async function createCategoryAction(data: any) {
   try {
+    await requireAdminOrManager();
     return await createCategory(data);
   } catch (error) {
     console.error("Error in createCategoryAction:", error);
@@ -65,6 +66,7 @@ export async function createCategoryAction(data: any) {
 
 export async function updateCategoryAction(id: string, data: any) {
   try {
+    await requireAdminOrManager();
     return await updateCategory(id, data);
   } catch (error) {
     console.error("Error in updateCategoryAction:", error);
@@ -74,6 +76,7 @@ export async function updateCategoryAction(id: string, data: any) {
 
 export async function deleteCategoryAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await deleteCategory(id);
   } catch (error) {
     console.error("Error in deleteCategoryAction:", error);
@@ -92,6 +95,7 @@ export async function getSubcategoriesAction(kategori_id?: string) {
 
 export async function createSubcategoryAction(data: any) {
   try {
+    await requireAdminOrManager();
     return await createSubcategory(data);
   } catch (error) {
     console.error("Error in createSubcategoryAction:", error);
@@ -101,6 +105,7 @@ export async function createSubcategoryAction(data: any) {
 
 export async function updateSubcategoryAction(id: string, data: any) {
   try {
+    await requireAdminOrManager();
     return await updateSubcategory(id, data);
   } catch (error) {
     console.error("Error in updateSubcategoryAction:", error);
@@ -110,6 +115,7 @@ export async function updateSubcategoryAction(id: string, data: any) {
 
 export async function deleteSubcategoryAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await deleteSubcategory(id);
   } catch (error) {
     console.error("Error in deleteSubcategoryAction:", error);
@@ -128,6 +134,7 @@ export async function getUnitsAction() {
 
 export async function createUnitAction(data: any) {
   try {
+    await requireAdminOrManager();
     return await createUnit(data);
   } catch (error) {
     console.error("Error in createUnitAction:", error);
@@ -137,6 +144,7 @@ export async function createUnitAction(data: any) {
 
 export async function updateUnitAction(id: string, data: any) {
   try {
+    await requireAdminOrManager();
     return await updateUnit(id, data);
   } catch (error) {
     console.error("Error in updateUnitAction:", error);
@@ -146,6 +154,7 @@ export async function updateUnitAction(id: string, data: any) {
 
 export async function deleteUnitAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await deleteUnit(id);
   } catch (error) {
     console.error("Error in deleteUnitAction:", error);
@@ -165,6 +174,7 @@ export async function getQuickSpecsAction(kategori_id?: string) {
 
 export async function createQuickSpecAction(data: any) {
   try {
+    await requireAdminOrManager();
     return await createQuickSpec(data);
   } catch (error) {
     console.error("Error in createQuickSpecAction:", error);
@@ -174,6 +184,7 @@ export async function createQuickSpecAction(data: any) {
 
 export async function updateQuickSpecAction(id: string, data: any) {
   try {
+    await requireAdminOrManager();
     return await updateQuickSpec(id, data);
   } catch (error) {
     console.error("Error in updateQuickSpecAction:", error);
@@ -183,6 +194,7 @@ export async function updateQuickSpecAction(id: string, data: any) {
 
 export async function deleteQuickSpecAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await deleteQuickSpec(id);
   } catch (error) {
     console.error("Error in deleteQuickSpecAction:", error);
@@ -195,6 +207,7 @@ export async function reorderCategoriesAction(
   updates: Array<{ id: string; urutan_tampilan: number }>
 ) {
   try {
+    await requireAdminOrManager();
     return await reorderCategories(updates);
   } catch (error) {
     console.error("Error in reorderCategoriesAction:", error);
@@ -206,6 +219,7 @@ export async function reorderSubcategoriesAction(
   updates: Array<{ id: string; urutan_tampilan: number }>
 ) {
   try {
+    await requireAdminOrManager();
     return await reorderSubcategories(updates);
   } catch (error) {
     console.error("Error in reorderSubcategoriesAction:", error);
@@ -217,6 +231,7 @@ export async function reorderUnitsAction(
   updates: Array<{ id: string; urutan_tampilan: number }>
 ) {
   try {
+    await requireAdminOrManager();
     return await reorderUnits(updates);
   } catch (error) {
     console.error("Error in reorderUnitsAction:", error);
@@ -228,6 +243,7 @@ export async function reorderQuickSpecsAction(
   updates: Array<{ id: string; urutan_tampilan: number }>
 ) {
   try {
+    await requireAdminOrManager();
     return await reorderQuickSpecs(updates);
   } catch (error) {
     console.error("Error in reorderQuickSpecsAction:", error);
@@ -247,6 +263,7 @@ export async function getFinishingOptionsAction() {
 
 export async function createFinishingOptionAction(data: any) {
   try {
+    await requireAdminOrManager();
     return await createFinishingOption(data);
   } catch (error) {
     console.error("Error in createFinishingOptionAction:", error);
@@ -256,6 +273,7 @@ export async function createFinishingOptionAction(data: any) {
 
 export async function updateFinishingOptionAction(id: string, data: any) {
   try {
+    await requireAdminOrManager();
     return await updateFinishingOption(id, data);
   } catch (error) {
     console.error("Error in updateFinishingOptionAction:", error);
@@ -265,6 +283,7 @@ export async function updateFinishingOptionAction(id: string, data: any) {
 
 export async function deleteFinishingOptionAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await deleteFinishingOption(id);
   } catch (error) {
     console.error("Error in deleteFinishingOptionAction:", error);
@@ -276,6 +295,7 @@ export async function reorderFinishingOptionsAction(
   updates: Array<{ id: string; urutan_tampilan: number }>
 ) {
   try {
+    await requireAdminOrManager();
     return await reorderFinishingOptions(updates);
   } catch (error) {
     console.error("Error in reorderFinishingOptionsAction:", error);
@@ -286,6 +306,7 @@ export async function reorderFinishingOptionsAction(
 // Sync Operations Actions
 export async function startAutoSyncAction(intervalMinutes: number = 20) {
   try {
+    await requireAdminOrManager();
     return startAutoSync(intervalMinutes);
   } catch (error) {
     console.error("Error in startAutoSyncAction:", error);
@@ -295,6 +316,7 @@ export async function startAutoSyncAction(intervalMinutes: number = 20) {
 
 export async function stopAutoSyncAction() {
   try {
+    await requireAdminOrManager();
     return await stopAutoSync();
   } catch (error) {
     console.error("Error in stopAutoSyncAction:", error);
@@ -304,6 +326,7 @@ export async function stopAutoSyncAction() {
 
 export async function updateAutoSyncIntervalAction(intervalMs: number) {
   try {
+    await requireAdminOrManager();
     return await updateAutoSyncInterval(intervalMs);
   } catch (error) {
     console.error("Error in updateAutoSyncIntervalAction:", error);
@@ -313,6 +336,7 @@ export async function updateAutoSyncIntervalAction(intervalMs: number) {
 
 export async function triggerManualSyncAction() {
   try {
+    await requireAdminOrManager();
     return await triggerManualSync();
   } catch (error) {
     console.error("Error in triggerManualSyncAction:", error);
@@ -480,6 +504,7 @@ export async function getPendingSyncCountAction() {
 
 export async function syncToCloudAction() {
   try {
+    await requireAdminOrManager();
     return await db.syncToCloud();
   } catch (error) {
     console.error("Error in syncToCloudAction:", error);
@@ -489,6 +514,7 @@ export async function syncToCloudAction() {
 
 export async function processOfflineQueueAction() {
   try {
+    await requireAdminOrManager();
     return await db.processOfflineQueue();
   } catch (error) {
     console.error("Error in processOfflineQueueAction:", error);

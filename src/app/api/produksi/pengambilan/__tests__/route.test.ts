@@ -1,5 +1,6 @@
 jest.mock("@/lib/auth-guard-server", () => ({
   requireOperationalRole: jest.fn(async () => ({ uid: "user-1" })),
+  requireOperationalOrDemo: jest.fn(async () => ({ uid: "user-1" })),
   AuthGuardError: class AuthGuardError extends Error {
     status: number;
     constructor(message: string, status = 403) {

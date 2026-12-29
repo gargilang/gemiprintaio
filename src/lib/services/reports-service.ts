@@ -5,7 +5,7 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "../db-unified";
+import { db, getDatasetSupabaseClient } from "../db-unified";
 import { listFinanceCategories } from "./finance-config-service";
 import { aggregatePeriodMetricsFromRows } from "./periode-metrics-service";
 import { stripReferenceId } from "@/lib/keperluan-display";

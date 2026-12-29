@@ -5,7 +5,7 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "../db-unified";
+import { db, getDatasetSupabaseClient } from "../db-unified";
 import {
   fetchLastNomorPembelian,
   fetchLastNomorPembelianMaklon,
@@ -222,7 +222,7 @@ export async function reversePurchaseCostFromMaterial(item: {
 
 export async function nextNomorPembelian(): Promise<string> {
   let last: string | null | undefined;
-  if (getServerSupabaseClient()) {
+  if (await getDatasetSupabaseClient()) {
     last = await fetchLastNomorPembelian();
   } else {
     const rows = await db.queryRaw<{ nomor_pembelian: string }>(
@@ -248,7 +248,7 @@ export async function nextNomorPembelian(): Promise<string> {
  */
 export async function nextNomorPembelianMaklon(): Promise<string> {
   let last: string | null | undefined;
-  if (getServerSupabaseClient()) {
+  if (await getDatasetSupabaseClient()) {
     // Supabase: queryRaw balik kosong di server (SQLite di-skip), jadi WAJIB
     // lewat helper Supabase — kalau tidak, counter selalu MK-00001 dan PO
     // maklon kedua dst. gagal duplikat unik nomor_pembelian.

@@ -11,6 +11,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 import { db, isTauriApp } from "../db-unified";
+import { resolveRequestDataset } from "../dataset-context";
 import {
   CORE_SYNC_TABLES,
   BALANCE_SYNC_TABLES,
@@ -66,6 +67,16 @@ let autoSyncSettings: AutoSyncSettings = {
  */
 export async function getSyncStatus(): Promise<StatusSinkronisasi> {
   try {
+    // Mode demo tidak memeriksa atau membocorkan status sinkronisasi produksi.
+    if ((await resolveRequestDataset()) === "demo") {
+      return {
+        localDb: "active",
+        cloudBackup: "disconnected",
+        pendingChanges: 0,
+        lastSyncAt: null,
+      };
+    }
+
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const isConfigured = !!(supabaseUrl && supabaseKey);

@@ -22,6 +22,19 @@ export async function requireAdminOrManager(): Promise<SessionPayload> {
 }
 
 /**
+ * Guard khusus pembacaan (read-only) untuk halaman/data level admin/manager
+ * yang juga boleh ditinjau oleh akun `demo` memakai dataset fiktif `demo.*`.
+ * Jangan pernah dipakai untuk endpoint atau aksi mutasi.
+ */
+export async function requireAdminManagerOrDemo(): Promise<SessionPayload> {
+  const s = await requireSession();
+  if (s.role !== "admin" && s.role !== "manager" && s.role !== "demo") {
+    throw new AuthGuardError("Forbidden", 403);
+  }
+  return s;
+}
+
+/**
  * Blokir pengguna dengan role "demo" dari melakukan mutasi.
  * Panggil ini di route POST/PUT/PATCH/DELETE setelah requireSession().
  */
@@ -59,6 +72,25 @@ export async function requireOperationalRole(): Promise<SessionPayload> {
     s.role !== "staff" &&
     s.role !== "kasir" &&
     s.role !== "operator"
+  ) {
+    throw new AuthGuardError("Forbidden", 403);
+  }
+  return s;
+}
+
+/**
+ * Guard khusus pembacaan (read-only) operasional yang juga mengizinkan akun `demo`
+ * membaca dataset fiktif `demo.*`. Jangan dipakai untuk endpoint mutasi.
+ */
+export async function requireOperationalOrDemo(): Promise<SessionPayload> {
+  const s = await requireSession();
+  if (
+    s.role !== "admin" &&
+    s.role !== "manager" &&
+    s.role !== "staff" &&
+    s.role !== "kasir" &&
+    s.role !== "operator" &&
+    s.role !== "demo"
   ) {
     throw new AuthGuardError("Forbidden", 403);
   }

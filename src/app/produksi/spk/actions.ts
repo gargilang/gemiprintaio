@@ -20,6 +20,7 @@ import {
 } from "@/lib/services/production-service";
 import {
   requireProductionInventoryRole,
+  requireNotDemo,
   requireSession,
 } from "@/lib/auth-guard-server";
 import {
@@ -118,7 +119,7 @@ export async function updateSaleCustomerAction(
   data: { pelanggan_id?: string | null; pelanggan_nama_snapshot?: string | null }
 ) {
   try {
-    await requireSession();
+    await requireNotDemo(await requireSession());
     const parsed = updateSaleCustomerSchema.safeParse(data);
     if (!parsed.success) {
       throw new Error(parsed.error.issues[0]?.message || "Data nama tidak valid");
@@ -185,6 +186,7 @@ export async function voidProductionMaterialConsumptionAction(
 
 export async function deleteProductionOrderAction(orderId: string) {
   try {
+    await requireNotDemo(await requireSession());
     return await deleteProductionOrder(orderId);
   } catch (error) {
     console.error("Error in deleteProductionOrderAction:", error);

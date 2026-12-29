@@ -9,6 +9,7 @@
  */
 
 import { requireAdminOrManager } from "@/lib/auth-guard-server";
+import { resolveRequestDataset } from "@/lib/dataset-context";
 import {
   listBusinessActors,
   createBusinessActor,
@@ -140,7 +141,9 @@ export async function getMetrikKasAction(): Promise<{
   saldo_kasbon: number;
 }> {
   try {
-    await ensureLatestCashbookMetricsFresh();
+    if ((await resolveRequestDataset()) !== "demo") {
+      await ensureLatestCashbookMetricsFresh();
+    }
     const latestMap = await getLatestPerFormulaKey();
     return {
       kas: latestMap.kas ?? 0,

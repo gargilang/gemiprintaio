@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db, getServerSupabaseClient } from "@/lib/db-unified";
+import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
 import {
   deriveParticipantNameFromSourceColumn,
   resolveMetricParticipantName,
@@ -67,7 +67,7 @@ const DEFAULT_CATEGORIES: FinanceCategoryDefinition[] = [
 const DEFAULT_MAPPINGS: FinanceMetricMapping[] = [];
 
 async function nextDisplayOrderCategories(): Promise<number> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { data } = await sb
       .from("finance_category_definitions")
@@ -84,7 +84,7 @@ async function nextDisplayOrderCategories(): Promise<number> {
 }
 
 async function nextDisplayOrderMappings(): Promise<number> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { data } = await sb
       .from("finance_metric_mappings")
@@ -120,7 +120,7 @@ export async function getFinanceConfig(): Promise<FinanceConfigPayload> {
   }
 
   try {
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
     if (sb) {
       const { data: mappings, error: em } = await sb
         .from("finance_metric_mappings")
@@ -213,7 +213,7 @@ export async function listFinanceCategories(): Promise<
 
 /** Auto-provision finance_metric_column_rules di Supabase kalau belum ada. */
 async function ensureColumnRulesTable(): Promise<void> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (!sb) return;
   try {
     // Coba insert seed rows — kalau tabelnya tidak ada akan gagal lalu kita buat
@@ -275,7 +275,7 @@ async function ensureColumnRulesTable(): Promise<void> {
 export async function getColumnRules(): Promise<FinanceColumnRule[]> {
   await ensureColumnRulesTable();
   try {
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
     if (sb) {
       const { data, error } = await sb
         .from("finance_metric_column_rules")
@@ -328,7 +328,7 @@ export async function getColumnRulesForRecalc(): Promise<{
 
   let categories: CategoryWithContributions[] = [];
   try {
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
     if (sb) {
       const { data } = await sb
         .from("finance_category_definitions")
@@ -374,7 +374,7 @@ export async function updateColumnRule(
   }
   if (input.rule_type !== undefined) payload.rule_type = input.rule_type;
 
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb
       .from("finance_metric_column_rules")
@@ -403,7 +403,7 @@ export async function updateCategoryContributions(
   contributions: import("@/lib/formula-engine").CategoryContributionRule[]
 ) {
   const json = JSON.stringify(contributions);
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb
       .from("finance_category_definitions")
@@ -435,7 +435,7 @@ export async function createFinanceCategory(input: {
   // Kalau ada baris soft-deleted dengan category_code yang sama, reaktivasi
   // alih-alih menyisipkan baris baru (menghindari pelanggaran constraint unik
   // di category_code).
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { data: existing } = await sb
       .from("finance_category_definitions")
@@ -518,7 +518,7 @@ export async function updateFinanceMetricMapping(
 }
 
 export async function deleteFinanceMetricMapping(id: string) {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb
       .from("finance_metric_mappings")

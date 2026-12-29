@@ -11,7 +11,7 @@ import {
   db,
   generateId,
   getCurrentTimestamp,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
   isCompositeTransactionAtomic,
 } from "../db-unified";
 import {
@@ -1292,7 +1292,7 @@ export async function voidSale(
   const sb =
     process.env.TAURI === "true" || process.env.TAURI === "1"
       ? null
-      : getServerSupabaseClient();
+      : await getDatasetSupabaseClient();
   if (sb) {
     const { error } = await sb.rpc("void_sale_with_inventory", {
       sale_id: id,

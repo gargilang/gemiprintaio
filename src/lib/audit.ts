@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { resolveRequestDataset } from "@/lib/dataset-context";
 
 export type AuditInput = {
   userId: string | null;
@@ -14,6 +15,8 @@ export type AuditInput = {
 
 export async function logAudit(input: AuditInput): Promise<void> {
   try {
+    // Jangan pernah mencatat aktivitas akun demo ke audit_log produksi.
+    if ((await resolveRequestDataset()) === "demo") return;
     const supabase = getSupabaseAdmin();
     const { error } = await supabase.from("audit_log").insert({
       user_id: input.userId,

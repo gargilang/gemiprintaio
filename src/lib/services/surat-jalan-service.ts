@@ -14,7 +14,7 @@ import {
   db,
   generateId,
   getCurrentTimestamp,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
 } from "../db-unified";
 import { buildLookupMap, fetchChildrenByForeignKey } from "./enrich-utils";
 
@@ -95,7 +95,7 @@ async function generateSJNumber(tanggal: string): Promise<string> {
   const datePart = tanggal.replace(/-/g, ""); // YYYYMMDD
   const prefix = `SJ-${datePart}-`;
 
-  const supabase = getServerSupabaseClient();
+  const supabase = await getDatasetSupabaseClient();
   let lastNumber = "";
   if (supabase) {
     const { data } = await supabase
@@ -135,7 +135,7 @@ async function generateSJNumber(tanggal: string): Promise<string> {
  */
 export async function getSuratJalan(limit: number = 200): Promise<SuratJalan[]> {
   try {
-    const supabase = getServerSupabaseClient();
+    const supabase = await getDatasetSupabaseClient();
 
     if (supabase) {
       const { data: sjs, error: sjErr } = await supabase
@@ -369,7 +369,7 @@ export async function updateSuratJalan(
   // Replace items if provided
   if (data.items) {
     // Delete existing items for this SJ
-    const supabase = getServerSupabaseClient();
+    const supabase = await getDatasetSupabaseClient();
     if (supabase) {
       const del = await supabase
         .from("item_surat_jalan")

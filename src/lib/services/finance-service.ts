@@ -20,7 +20,7 @@ import {
   db,
   generateId,
   getCurrentTimestamp,
-  getServerSupabaseClient,
+  getDatasetSupabaseClient,
 } from "../db-unified";
 import {
   deleteKeuanganWhereNotArchived,
@@ -242,7 +242,7 @@ export function prevRowMissingGlobalTc(
  * Dipanggil sebelum membaca kartu ringkasan (Keuangan / Penggajian).
  */
 export async function ensureLatestCashbookMetricsFresh(): Promise<void> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (!sb) return;
 
   const { data: latest, error } = await sb
@@ -292,7 +292,7 @@ export async function recalculateAppendedCashbookEntry(
       listPartners(),
     ]);
 
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
     let prevRow: CashbookRecalcInputRow | null = null;
     let rowIndex = 0;
 
@@ -438,7 +438,7 @@ async function recalculateCashbookCore(): Promise<boolean> {
 }
 
 async function nextUrutanTampilanKeuangan(): Promise<number> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (sb) {
     const max = await getMaxUrutanTampilanKeuangan();
     return max + 1;
@@ -451,7 +451,7 @@ async function nextUrutanTampilanKeuangan(): Promise<number> {
 }
 
 async function recalculateCashbookViaSupabase(): Promise<boolean> {
-  const sb = getServerSupabaseClient();
+  const sb = await getDatasetSupabaseClient();
   if (!sb) return false;
 
   const { data: rows, error } = await sb
@@ -744,7 +744,7 @@ export async function clearCashBookManualOverride(
  */
 export async function deleteAllCashbook(): Promise<{ deleted: number }> {
   try {
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
     if (sb) {
       await deleteKeuanganWhereNotArchived();
       return { deleted: 0 };

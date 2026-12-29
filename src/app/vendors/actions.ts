@@ -4,6 +4,7 @@
  * Server Actions for Vendors Page
  */
 
+import { requireNotDemo, requireSession } from "@/lib/auth-guard-server";
 import {
   getVendors,
   createVendor,
@@ -23,6 +24,7 @@ export async function getVendorsAction() {
 
 export async function createVendorAction(data: any) {
   try {
+    await requireNotDemo(await requireSession());
     return await createVendor(data);
   } catch (error) {
     console.error("Error in createVendorAction:", error);
@@ -32,6 +34,7 @@ export async function createVendorAction(data: any) {
 
 export async function updateVendorAction(id: string, data: any) {
   try {
+    await requireNotDemo(await requireSession());
     return await updateVendor(id, data);
   } catch (error) {
     console.error("Error in updateVendorAction:", error);
@@ -41,6 +44,7 @@ export async function updateVendorAction(id: string, data: any) {
 
 export async function deleteVendorAction(id: string) {
   try {
+    await requireNotDemo(await requireSession());
     return await deleteVendor(id);
   } catch (error) {
     console.error("Error in deleteVendorAction:", error);

@@ -1,529 +1,291 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { resetClientCacheForLogin } from "@/lib/client-session";
 import Image from "next/image";
+import { PersonIcon } from "@/components/icons/ContentIcons";
+import { IkonSandi, IkonLihatSandi } from "@/components/icons/IkonSandi";
 
-export default function LoginPage() {
+const isian =
+  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none transition placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-950/50 dark:text-slate-50 dark:placeholder:text-slate-400 dark:focus:border-cyan-300 dark:focus:ring-cyan-400/20";
+const label = "mb-1.5 block text-base font-semibold";
+const ikon =
+  "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300";
+
+export default function Masuk() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [daftar, setDaftar] = useState(false);
+  const [terlihat, setTerlihat] = useState(false);
+  const [sibuk, setSibuk] = useState(false);
+  const mengirim = useRef(false);
+  const [galat, setGalat] = useState("");
+  const [pesan, setPesan] = useState("");
+  const [nama, setNama] = useState("");
+  const [sandi, setSandi] = useState("");
+  const judul = useRef<HTMLHeadingElement>(null);
+  function gantiMode(baru: boolean) {
+    setDaftar(baru);
+    setTerlihat(false);
+    setGalat("");
+    setPesan("");
+    setSandi("");
+    judul.current?.focus();
+  }
 
-  const handleLogin = async (e: React.FormEvent) => {
+  async function kirim(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
-    setError("");
-    setSuccess("");
-
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ username, password }),
-      });
-
-      const result = await res.json();
-
-      if (!res.ok || !result.success || !result.user) {
-        let errorMessage =
-          result.error || "Username atau password salah";
-        if (result.error === "Username tidak ditemukan") {
-          errorMessage = "Username tidak ditemukan. Silakan daftar akun baru.";
+    if (mengirim.current) return;
+    mengirim.current = true;
+    setSibuk(true);
+    setGalat("");
+    setPesan("");
+    const formulir = new FormData(e.currentTarget);
+    const isi = daftar
+      ? {
+          nama_pengguna: nama,
+          nama_lengkap: formulir.get("nama_lengkap"),
+          email: String(formulir.get("email") ?? "").trim() || undefined,
+          password: sandi,
         }
-        if (res.status === 429) {
-          errorMessage = "Terlalu banyak percobaan. Coba lagi nanti.";
-        }
-        throw new Error(errorMessage);
-      }
-
-        router.push("/beranda");
-    } catch (err) {
-      console.error("Login error:", err);
-      setError(err instanceof Error ? err.message : "Login gagal");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-    setSuccess("");
-
+      : { username: nama, password: sandi };
+    let pindah = false;
     try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          nama_pengguna: username,
-          email: email.trim() === "" ? undefined : email.trim(),
-          nama_lengkap: fullName,
-          password,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Pendaftaran gagal");
-      }
-
-      setSuccess(
-        data.message ||
-          "Pendaftaran diterima. Administrator harus mengaktifkan akun Anda sebelum dapat login."
+      const res = await fetch(
+        daftar ? "/api/auth/register" : "/api/auth/login",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(isi),
+        },
       );
-      // Switch to login tab and keep username/password for quick login
-      setMode("login");
-      setFullName("");
-      setEmail("");
-    } catch (err) {
-      console.error("Registration error:", err);
-      setError(err instanceof Error ? err.message : "Pendaftaran gagal");
+      if (res.status === 429) {
+        setGalat("Terlalu banyak percobaan. Coba lagi nanti.");
+        return;
+      }
+      if (!daftar && res.status === 401) {
+        setGalat("Nama pengguna atau kata sandi salah.");
+        return;
+      }
+      if (!daftar && res.status === 403) {
+        setGalat("Akun belum aktif. Hubungi administrator.");
+        return;
+      }
+      const hasil = await res.json();
+      if (!res.ok || !hasil.success || (!daftar && !hasil.user)) {
+        setGalat(
+          daftar &&
+            [400, 409].includes(res.status) &&
+            typeof hasil.error === "string"
+            ? hasil.error
+            : "Permintaan belum berhasil. Silakan coba lagi.",
+        );
+        return;
+      }
+      if (daftar) {
+        gantiMode(false);
+        setPesan(
+          "Pendaftaran diterima. Tunggu persetujuan administrator sebelum masuk.",
+        );
+        return;
+      }
+      await resetClientCacheForLogin(hasil.user);
+      router.push("/beranda");
+      pindah = true;
+    } catch {
+      setGalat("Tidak dapat terhubung. Periksa koneksi dan coba lagi.");
     } finally {
-      // Always release loading state so buttons are re-enabled
-      setLoading(false);
+      if (!pindah) {
+        mengirim.current = false;
+        setSibuk(false);
+      }
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0a1b3d] via-[#2266ff] to-[#00afef]">
-      {/* Subtle overlay for depth */}
-      <div className="absolute inset-0 bg-black opacity-10"></div>
-
-      {/* Login Card */}
-      <div className="relative z-10 bg-white dark:bg-slate-900 p-10 rounded-2xl shadow-2xl w-full max-w-md border-2 border-[#00afef]/20">
-        {/* Logo */}
-        <div className="flex justify-center mb-3">
+    <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_24%_60%,#c9efff,transparent_60%)] bg-slate-50 px-4 py-6 text-[var(--navy)] dark:bg-[radial-gradient(ellipse_at_24%_60%,#092745,transparent_60%)] dark:bg-[#050e1b] dark:text-slate-50 sm:p-8">
+      <div className="grid w-full max-w-[28rem] min-w-0 items-center gap-6 lg:max-w-[70rem] lg:grid-cols-[1.28fr_1fr] lg:gap-14 xl:gap-20">
+        <div className="flex flex-col items-center gap-3 lg:gap-8">
+          <div className="flex items-center justify-center gap-2.5 lg:gap-4">
+            <Image
+              src="/assets/images/logo-gemiprint-default.svg"
+              alt=""
+              width={68}
+              height={68}
+              priority
+              className="size-11 lg:size-16"
+            />
+            <span
+              className="font-bauhaus pr-1 text-4xl leading-tight italic lg:text-6xl"
+              aria-label="gemiprint"
+            >
+              <span className="text-sky-600 dark:text-[var(--cyan)]">gemi</span>
+              print
+            </span>
+          </div>
           <Image
-            src="/assets/images/logo-gemiprint-default.svg"
-            alt="gemiprint Logo"
-            width={80}
-            height={80}
-            className="w-20 h-20"
+            src="/assets/images/mesin-cetak.svg"
+            alt=""
+            width={700}
+            height={500}
+            unoptimized
+            priority
+            className={`h-auto w-full max-w-[12rem] lg:block lg:max-w-none ${daftar ? "hidden" : "max-lg:[@media(max-height:740px)]:hidden"}`}
           />
         </div>
-
-        <h1
-          className="text-5xl mb-1 text-center font-bauhaus italic leading-tight"
-          style={{ fontWeight: 400 }}
+        <section
+          aria-labelledby="judul-masuk"
+          className="min-w-0 rounded-3xl border border-blue-100 bg-white p-5 shadow-[0_20px_60px_-28px_#0a346555] dark:border-slate-700 dark:bg-[#0d1b2e] dark:shadow-black/30 sm:p-9 lg:p-10"
         >
-          <span className="text-[#00afef]">gemi</span>
-          <span className="text-[#0a1b3d] dark:text-slate-100">print</span>
-        </h1>
-        <p className="text-center text-[#6b7280] dark:text-slate-400 mb-6">
-          Sistem Manajemen Internal
-        </p>
-
-        {/* Mode Toggle */}
-        <div className="flex gap-2 mb-6">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError("");
-              setSuccess("");
-            }}
-            className={`flex-1 py-2.5 px-4 rounded-lg font-semibold transition-all ${
-              mode === "login"
-                ? "bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white shadow-md"
-                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-200"
-            }`}
+          <h1
+            id="judul-masuk"
+            tabIndex={-1}
+            ref={judul}
+            className="mb-6 text-3xl font-bold tracking-tight outline-none sm:text-4xl"
           >
-            Login
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError("");
-              setSuccess("");
-            }}
-            className={`flex-1 py-2.5 px-4 rounded-lg font-semibold transition-all ${
-              mode === "register"
-                ? "bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white shadow-md"
-                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-200"
-            }`}
-          >
-            Daftar
-          </button>
-        </div>
-
-        {success && (
-          <div className="mb-6 p-4 bg-green-50 dark:bg-slate-800 border-l-4 border-green-500 text-green-700 rounded">
-            <div className="flex items-center">
-              <svg
-                className="w-5 h-5 mr-2 flex-shrink-0"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span className="text-base">{success}</span>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/40 border-l-4 border-red-500 text-red-700 rounded animate-shake">
-            <div className="flex items-center">
-              <svg
-                className="w-5 h-5 mr-2 flex-shrink-0"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span className="text-base">{error}</span>
-            </div>
-          </div>
-        )}
-
-        {mode === "login" ? (
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-base font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2"
-              >
-                Username
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg
-                    className="h-5 w-5 text-[#6b7280] dark:text-slate-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                    />
-                  </svg>
-                </div>
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  autoComplete="username"
-                  className="w-full pl-10 pr-4 py-3 border-2 border-[#eef2f7] dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition bg-white dark:bg-slate-800 text-[#1b1f23] dark:text-slate-100 placeholder:text-[#6b7280]/50 dark:placeholder:text-slate-500"
-                  placeholder="Masukkan username"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-base font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg
-                    className="h-5 w-5 text-[#6b7280] dark:text-slate-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                    />
-                  </svg>
-                </div>
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  className="w-full pl-10 pr-12 py-3 border-2 border-[#eef2f7] dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition bg-white dark:bg-slate-800 text-[#1b1f23] dark:text-slate-100 placeholder:text-[#6b7280]/50 dark:placeholder:text-slate-500"
-                  placeholder="Masukkan password"
-                />
-                {/* Toggle Show/Hide Password */}
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center hover:text-[#00afef] transition-colors"
-                >
-                  {showPassword ? (
-                    // Eye Off Icon
-                    <svg
-                      className="h-5 w-5 text-[#6b7280] dark:text-slate-400 hover:text-[#00afef]"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-                      />
-                    </svg>
-                  ) : (
-                    // Eye Icon
-                    <svg
-                      className="h-5 w-5 text-[#6b7280] dark:text-slate-400 hover:text-[#00afef]"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                      />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                      />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white font-semibold py-3 px-4 rounded-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg transform hover:scale-[1.02] active:scale-[0.98]"
+            {daftar ? "Daftar" : "Masuk"}
+          </h1>
+          {galat && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl bg-rose-50 px-3 py-2.5 text-base text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
             >
-              {loading ? (
-                <span className="flex items-center justify-center">
-                  <svg
-                    className="animate-spin h-5 w-5 mr-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Memuat...
-                </span>
-              ) : (
-                "Login"
-              )}
-            </button>
-          </form>
-        ) : (
-          // Register Form
-          <form onSubmit={handleRegister} className="space-y-5">
-            <div>
-              <label
-                htmlFor="reg-fullname"
-                className="block text-base font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2"
-              >
-                Nama Lengkap
-              </label>
-              <input
-                id="reg-fullname"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-                className="w-full px-4 py-3 border-2 border-[#eef2f7] dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition bg-white dark:bg-slate-800 text-[#1b1f23] dark:text-slate-100 placeholder:text-[#6b7280]/50 dark:placeholder:text-slate-500"
-                placeholder="Nama lengkap Anda"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="reg-username"
-                className="block text-base font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2"
-              >
-                Username
-              </label>
-              <input
-                id="reg-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                className="w-full px-4 py-3 border-2 border-[#eef2f7] dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition bg-white dark:bg-slate-800 text-[#1b1f23] dark:text-slate-100 placeholder:text-[#6b7280]/50 dark:placeholder:text-slate-500"
-                placeholder="Pilih username"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="reg-email"
-                className="block text-base font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2"
-              >
-                Email{" "}
-                <span className="text-gray-500 dark:text-slate-400 font-normal">(opsional)</span>
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-[#eef2f7] dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition bg-white dark:bg-slate-800 text-[#1b1f23] dark:text-slate-100 placeholder:text-[#6b7280]/50 dark:placeholder:text-slate-500"
-                placeholder="email@example.com"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="reg-password"
-                className="block text-base font-semibold text-[#0a1b3d] dark:text-slate-100 mb-2"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="reg-password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={4}
-                  className="w-full px-4 py-3 pr-12 border-2 border-[#eef2f7] dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:border-[#00afef] transition bg-white dark:bg-slate-800 text-[#1b1f23] dark:text-slate-100 placeholder:text-[#6b7280]/50 dark:placeholder:text-slate-500"
-                  placeholder="Minimal 4 karakter"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showPassword ? (
-                    <svg
-                      className="h-5 w-5 text-[#6b7280] dark:text-slate-400 hover:text-[#00afef]"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-                      />
-                    </svg>
-                  ) : (
-                    <svg
-                      className="h-5 w-5 text-[#6b7280] dark:text-slate-400 hover:text-[#00afef]"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                      />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                      />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white font-semibold py-3 px-4 rounded-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-[#00afef] focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg transform hover:scale-[1.02] active:scale-[0.98]"
+              {galat}
+            </p>
+          )}
+          {pesan && (
+            <p
+              role="status"
+              className="mb-4 rounded-xl bg-emerald-50 px-3 py-2.5 text-base text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
             >
-              {loading ? (
-                <span className="flex items-center justify-center">
-                  <svg
-                    className="animate-spin h-5 w-5 mr-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Memuat...
-                </span>
-              ) : (
-                "Daftar"
+              {pesan}
+            </p>
+          )}
+          <form onSubmit={kirim} aria-busy={sibuk}>
+            <fieldset disabled={sibuk} className="min-w-0 space-y-4">
+              {daftar && (
+                <div>
+                  <label className={label} htmlFor="nama-lengkap">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    className={isian}
+                    id="nama-lengkap"
+                    name="nama_lengkap"
+                    required
+                    autoComplete="name"
+                    placeholder="Nama lengkap Anda"
+                  />
+                </div>
               )}
-            </button>
+              <div>
+                <label className={label} htmlFor="pengguna">
+                  Nama Pengguna
+                </label>
+                <div className="relative">
+                  <PersonIcon className={ikon} size={20} />
+                  <input
+                    className={isian + " pl-11"}
+                    id="pengguna"
+                    name="username"
+                    required
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder={
+                      daftar ? "Pilih nama pengguna" : "Masukkan nama pengguna"
+                    }
+                  />
+                </div>
+              </div>
+              {daftar && (
+                <div>
+                  <label className={label} htmlFor="surel">
+                    Email{" "}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      (opsional)
+                    </span>
+                  </label>
+                  <input
+                    className={isian}
+                    id="surel"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="nama@contoh.com"
+                  />
+                </div>
+              )}
+              <div>
+                <label className={label} htmlFor="sandi">
+                  Kata Sandi
+                </label>
+                <div className="relative">
+                  <IkonSandi className={ikon} />
+                  <input
+                    className={isian + " pl-11 pr-12"}
+                    id="sandi"
+                    name="password"
+                    required
+                    minLength={daftar ? 4 : undefined}
+                    autoComplete={daftar ? "new-password" : "current-password"}
+                    type={terlihat ? "text" : "password"}
+                    value={sandi}
+                    onChange={(e) => setSandi(e.target.value)}
+                    placeholder={
+                      daftar ? "Minimal 4 karakter" : "Masukkan kata sandi"
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      terlihat
+                        ? "Sembunyikan kata sandi"
+                        : "Tampilkan kata sandi"
+                    }
+                    onClick={() => setTerlihat((v) => !v)}
+                    className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-cyan-300"
+                  >
+                    <IkonLihatSandi terlihat={terlihat} />
+                  </button>
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-lg font-bold text-white transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-70 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+              >
+                {sibuk ? (
+                  <>
+                    <span
+                      aria-hidden
+                      className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent"
+                    />
+                    {daftar ? "Mendaftarkan…" : "Memeriksa…"}
+                  </>
+                ) : daftar ? (
+                  "Daftar"
+                ) : (
+                  "Masuk"
+                )}
+              </button>
+            </fieldset>
           </form>
-        )}
-
-        <div className="mt-8 text-center">
-          <p className="text-sm text-[#6b7280] dark:text-slate-400">
-            © 2025 gemiprint. All rights reserved.
+          <p className="mt-4 text-center text-base text-slate-600 dark:text-slate-300">
+            {daftar ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
+            <button
+              type="button"
+              disabled={sibuk}
+              className="min-h-10 px-1 font-bold text-blue-700 hover:underline disabled:opacity-60 dark:text-cyan-300"
+              onClick={() => gantiMode(!daftar)}
+            >
+              {daftar ? "Masuk" : "Daftar"}
+            </button>
           </p>
-        </div>
+        </section>
       </div>
-
-      <style jsx>{`
-        @keyframes shake {
-          0%,
-          100% {
-            transform: translateX(0);
-          }
-          25% {
-            transform: translateX(-10px);
-          }
-          75% {
-            transform: translateX(10px);
-          }
-        }
-        .animate-shake {
-          animation: shake 0.5s ease-in-out;
-        }
-      `}</style>
     </div>
   );
 }

@@ -4,7 +4,11 @@
  * Server Actions for Purchases Page
  */
 
-import { requireAdminOrManager } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireNotDemo,
+  requireSession,
+} from "@/lib/auth-guard-server";
 import { createVendor, getVendors } from "@/lib/services/vendors-service";
 import { createMaterial, getMaterials } from "@/lib/services/materials-service";
 import {
@@ -31,6 +35,7 @@ import {
 
 export async function createVendorAction(data: any) {
   try {
+    await requireNotDemo(await requireSession());
     return await createVendor(data);
   } catch (error) {
     console.error("Error in createVendorAction:", error);
@@ -40,6 +45,7 @@ export async function createVendorAction(data: any) {
 
 export async function createMaterialAction(data: any) {
   try {
+    await requireNotDemo(await requireSession());
     return await createMaterial(data);
   } catch (error) {
     console.error("Error in createMaterialAction:", error);
@@ -49,6 +55,7 @@ export async function createMaterialAction(data: any) {
 
 export async function createPurchaseAction(data: any) {
   try {
+    await requireNotDemo(await requireSession());
     return await createPurchase(data);
   } catch (error) {
     console.error("Error in createPurchaseAction:", error);
@@ -58,6 +65,7 @@ export async function createPurchaseAction(data: any) {
 
 export async function updatePurchaseAction(id: string, data: any) {
   try {
+    await requireNotDemo(await requireSession());
     return await updatePurchase(id, data);
   } catch (error) {
     console.error("Error in updatePurchaseAction:", error);
@@ -198,6 +206,7 @@ export async function getInventoryMovementsAction(filters: {
 
 export async function revertPaymentAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await revertPayment(id);
   } catch (error) {
     console.error("Error in revertPaymentAction:", error);
@@ -224,7 +233,11 @@ export async function payDebtAction(data: {
   dibuat_oleh?: string;
 }) {
   try {
-    return await payDebt(data);
+    const session = await requireNotDemo(await requireSession());
+    return await payDebt({
+      ...data,
+      dibuat_oleh: session.uid,
+    });
   } catch (error) {
     console.error("Error in payDebtAction:", error);
     throw error;

@@ -17,7 +17,7 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "@/lib/db-unified";
+import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
 
 export interface PeriodMetrics {
   omzet: number;
@@ -89,7 +89,7 @@ export async function computePeriodMetrics(
   periodeId: string,
 ): Promise<PeriodMetrics> {
   try {
-    const sb = getServerSupabaseClient();
+    const sb = await getDatasetSupabaseClient();
 
     if (sb) {
       const { data, error } = await sb

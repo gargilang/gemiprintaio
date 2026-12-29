@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireOperationalRole, AuthGuardError } from "@/lib/auth-guard-server";
+import { requireOperationalOrDemo, AuthGuardError } from "@/lib/auth-guard-server";
 import { friendlyPgError } from "@/lib/pg-error";
 import {
   listPengambilanBelumDiambil,
@@ -14,7 +14,7 @@ const statusQuerySchema = z.enum(["belum", "sudah"]);
 
 export async function GET(request: NextRequest | Request) {
   try {
-    await requireOperationalRole();
+    await requireOperationalOrDemo();
     const url = new URL(request.url);
     const rawStatus = url.searchParams.get("status") || "belum";
     const parse = statusQuerySchema.safeParse(rawStatus);

@@ -13,6 +13,15 @@ const SESSION_USER_KEY = "gp_session_user";
 const SESSION_USER_TIMESTAMP_KEY = "gp_session_user_ts";
 const SESSION_CACHE_TTL_MS = 5 * 60 * 1000;
 
+const ACCOUNT_LOCAL_STORAGE_KEYS = [
+  "user",
+  "gemiprint_notification_log",
+  "offline_queue",
+  "gp_offline_queue",
+  "sync.last.success.at",
+  "rollSizes",
+];
+
 let inflightFetch: Promise<SessionUser | null> | null = null;
 
 function readCachedUser(): { user: SessionUser; ageMs: number } | null {
@@ -30,31 +39,90 @@ function readCachedUser(): { user: SessionUser; ageMs: number } | null {
   }
 }
 
+function clearAccountLocalStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of ACCOUNT_LOCAL_STORAGE_KEYS) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    /* abaikan */
+  }
+}
+
+async function syncSwrScope(user: SessionUser | null): Promise<void> {
+  try {
+    const { setSwrCacheScope, clearSwrCache } = await import("./swr-provider");
+    if (!user) {
+      clearSwrCache();
+    } else {
+      setSwrCacheScope({ id: user.id, role: user.role });
+    }
+  } catch {
+    /* abaikan */
+  }
+}
+
 function writeCachedUser(user: SessionUser | null): void {
   if (typeof window === "undefined") return;
+  const previous = readCachedUser()?.user ?? null;
+  const switchedAccount =
+    !!previous &&
+    (!user || previous.id !== user.id || previous.role !== user.role);
+
   try {
     if (!user) {
       sessionStorage.removeItem(SESSION_USER_KEY);
       sessionStorage.removeItem(SESSION_USER_TIMESTAMP_KEY);
-      return;
+      clearAccountLocalStorage();
+    } else {
+      if (switchedAccount) {
+        clearAccountLocalStorage();
+      }
+      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+      sessionStorage.setItem(SESSION_USER_TIMESTAMP_KEY, String(Date.now()));
     }
+  } catch {
+    /* abaikan */
+  }
+
+  void syncSwrScope(user);
+}
+
+/**
+ * Siapkan cache klien untuk akun yang baru masuk.
+ * Membersihkan cache akun/dataset sebelumnya agar data produksi tidak pernah
+ * sempat tampil pada sesi demo (maupun sebaliknya).
+ */
+export async function resetClientCacheForLogin(
+  user: SessionUser,
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  clearAccountLocalStorage();
+  try {
     sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
     sessionStorage.setItem(SESSION_USER_TIMESTAMP_KEY, String(Date.now()));
   } catch {
-    /* ignore */
+    /* abaikan */
+  }
+  try {
+    const { clearSwrCache, setSwrCacheScope } = await import("./swr-provider");
+    clearSwrCache();
+    setSwrCacheScope({ id: user.id, role: user.role });
+  } catch {
+    /* abaikan */
   }
 }
 
 /**
- * Synchronous read of the cached session user, if any.
- * Useful for first paint to avoid showing a loading spinner.
+ * Baca sinkron pengguna sesi dari cache (untuk paint awal tanpa spinner).
  */
 export function getCachedSessionUser(): SessionUser | null {
   return readCachedUser()?.user ?? null;
 }
 
 async function fetchSessionUserFromNetwork(
-  opts: { refresh?: boolean } = {}
+  opts: { refresh?: boolean } = {},
 ): Promise<SessionUser | null> {
   const url = opts.refresh ? "/api/auth/me?refresh=1" : "/api/auth/me";
   try {
@@ -76,18 +144,10 @@ async function fetchSessionUserFromNetwork(
 }
 
 /**
- * Fetch the current session user.
- *
- * Behavior:
- * - If a fresh cached value exists (younger than 5 minutes), returns it
- *   immediately without hitting the network.
- * - If the cache is stale or missing, performs a single network request.
- * - Concurrent callers share the same inflight network request so we never
- *   fire /api/auth/me more than once at a time.
- * - Pass { refresh: true } to bypass cache (used after profile updates).
+ * Ambil pengguna sesi saat ini.
  */
 export async function fetchSessionUser(
-  opts: { refresh?: boolean } = {}
+  opts: { refresh?: boolean } = {},
 ): Promise<SessionUser | null> {
   if (!opts.refresh) {
     const cached = readCachedUser();
@@ -112,19 +172,19 @@ export async function logoutSession(): Promise<void> {
       credentials: "include",
     });
   } catch {
-    /* ignore */
+    /* abaikan */
   }
   try {
     sessionStorage.removeItem(SESSION_USER_KEY);
     sessionStorage.removeItem(SESSION_USER_TIMESTAMP_KEY);
-    localStorage.removeItem("user");
   } catch {
-    /* ignore */
+    /* abaikan */
   }
+  clearAccountLocalStorage();
   try {
     const { clearSwrCache } = await import("./swr-provider");
     clearSwrCache();
   } catch {
-    /* ignore */
+    /* abaikan */
   }
 }

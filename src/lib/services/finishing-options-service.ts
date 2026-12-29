@@ -5,7 +5,7 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "../db-unified";
+import { db, getDatasetSupabaseClient } from "../db-unified";
 import { existsTableRow } from "../server-data-supabase";
 
 export interface FinishingOption {
@@ -125,7 +125,7 @@ export async function updateFinishingOption(
       throw new Error("Nama opsi tidak boleh kosong");
     }
 
-    if (getServerSupabaseClient()) {
+    if (await getDatasetSupabaseClient()) {
       const dup = await existsTableRow(
         "opsi_finishing",
         "nama",

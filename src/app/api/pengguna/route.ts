@@ -1,22 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createUser, getUser, getUsers } from "@/lib/services/users-service";
+import {
+  AuthGuardError,
+  requireAdminOrManager,
+  requireSession,
+} from "@/lib/auth-guard-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function requireAdminOrManager(request: NextRequest): boolean {
-  const role = request.headers.get("x-session-role");
-  return role === "admin" || role === "manager";
-}
-
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    if (!requireAdminOrManager(request)) {
+    const session = await requireSession();
+    // Akun demo hanya membaca tabel tampilan fiktif `demo.profil` lewat isolasi dataset server.
+    if (
+      session.role !== "admin" &&
+      session.role !== "manager" &&
+      session.role !== "demo"
+    ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const users = await getUsers();
     return NextResponse.json({ users });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("GET /api/users error:", error);
     return NextResponse.json({ error: "Gagal memuat users" }, { status: 500 });
   }
@@ -24,9 +33,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!requireAdminOrManager(request)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    await requireAdminOrManager();
     const {
       nama_pengguna,
       email,
@@ -48,6 +55,9 @@ export async function POST(request: NextRequest) {
     const user = await getUser(id);
     return NextResponse.json({ success: true, user }, { status: 201 });
   } catch (error: any) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     const message = error?.message || "Gagal menambah user";
     if (
       message.includes("wajib") ||

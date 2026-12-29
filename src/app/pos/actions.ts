@@ -5,7 +5,11 @@
  * Menyediakan operasi data sisi-server untuk komponen klien.
  */
 
-import { requireAdminOrManager, requireSession } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireNotDemo,
+  requireSession,
+} from "@/lib/auth-guard-server";
 import { db } from "@/lib/db-unified";
 import {
   getPOSInitData,
@@ -78,6 +82,7 @@ export async function revertSalePaymentAction(data: {
   sale_id: string;
 }): Promise<number> {
   try {
+    await requireAdminOrManager();
     return await revertSalePayment(data);
   } catch (error) {
     console.error("Gagal revertSalePaymentAction:", error);
@@ -98,6 +103,7 @@ export async function createPelangganAction(data: {
   member_status: number;
 }) {
   try {
+    await requireNotDemo(await requireSession());
     return await createPelanggan(data as any);
   } catch (error) {
     console.error("Gagal createPelangganAction:", error);
@@ -130,7 +136,11 @@ export async function payReceivableAction(data: {
   dibuat_oleh?: string;
 }) {
   try {
-    return await payReceivable(data);
+    const session = await requireNotDemo(await requireSession());
+    return await payReceivable({
+      ...data,
+      dibuat_oleh: session.uid,
+    });
   } catch (error) {
     console.error("Gagal payReceivableAction:", error);
     throw error;

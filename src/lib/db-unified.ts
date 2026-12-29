@@ -33,6 +33,15 @@ import { hashPayload } from "./payload-hash-util";
 // deteksi boolean memakai whitelist yang aman + bisa di-unit-test.
 import { normalizeRecord } from "./normalize-record";
 import { supabaseTargetLabel } from "./supabase-target";
+import { AuthGuardError } from "./auth-guard-error";
+import {
+  DEMO_READONLY_MESSAGE,
+  DEMO_UNSUPPORTED_MESSAGE,
+  getExplicitDatasetContext,
+  resolveRequestDataset,
+  type DatasetMode,
+} from "./dataset-context";
+import { createReadOnlyDemoClient } from "./supabase-demo-guard";
 export { normalizeRecord };
 
 /**
@@ -185,13 +194,20 @@ async function getServerSQLiteTableColumns(
  */
 const serverSupabaseColumnsCache = new Map<string, Set<string>>();
 
+function getColumnsCacheKey(dataset: DatasetMode, table: string): string {
+  return `${dataset}:${table}`;
+}
+
 async function getServerSupabaseTableColumns(
   table: string,
+  datasetOverride?: DatasetMode,
 ): Promise<Set<string>> {
-  const cached = serverSupabaseColumnsCache.get(table);
+  const dataset = datasetOverride ?? (await resolveRequestDataset());
+  const cacheKey = getColumnsCacheKey(dataset, table);
+  const cached = serverSupabaseColumnsCache.get(cacheKey);
   if (cached) return cached;
 
-  const supabase = getServerSupabaseClient();
+  const supabase = await getDatasetSupabaseClient(dataset);
   if (!supabase) return new Set();
 
   try {
@@ -203,7 +219,7 @@ async function getServerSupabaseTableColumns(
     }
     if (data && data.length > 0) {
       const cols = new Set(Object.keys(data[0] as Record<string, unknown>));
-      serverSupabaseColumnsCache.set(table, cols);
+      serverSupabaseColumnsCache.set(cacheKey, cols);
       return cols;
     }
   } catch {
@@ -218,10 +234,16 @@ async function getServerSupabaseTableColumns(
  * usable schema info. Tries SQLite first (cheapest, available in Tauri /
  * server-with-mirror) and falls back to a live Supabase row sample.
  */
-async function getKnownTableColumns(table: string): Promise<Set<string>> {
-  const sqliteCols = await getServerSQLiteTableColumns(table);
-  if (sqliteCols.size > 0) return sqliteCols;
-  return await getServerSupabaseTableColumns(table);
+async function getKnownTableColumns(
+  table: string,
+  datasetOverride?: DatasetMode,
+): Promise<Set<string>> {
+  const dataset = datasetOverride ?? (await resolveRequestDataset());
+  if (dataset !== "demo") {
+    const sqliteCols = await getServerSQLiteTableColumns(table);
+    if (sqliteCols.size > 0) return sqliteCols;
+  }
+  return await getServerSupabaseTableColumns(table, dataset);
 }
 
 function getPostgrestMissingColumn(error: unknown): string | null {
@@ -253,29 +275,76 @@ function getSupabaseClient(): SupabaseClient | null {
   return supabaseClient;
 }
 
-// Supabase client for Server-side
-let serverSupabaseClient: SupabaseClient | null = null;
+// Klien Supabase server terpisah per skema (immutable, tidak pernah bermutasi lintas permintaan).
+const serverSupabaseClients = new Map<DatasetMode, SupabaseClient>();
 
-/** Exported for server-side services that need PostgREST directly (Vercel / Supabase-only paths). */
-export function getServerSupabaseClient(): SupabaseClient | null {
+function createServerSupabaseClientForDataset(
+  dataset: DatasetMode,
+): SupabaseClient | null {
   if (!isServerSide()) return null;
 
-  if (!serverSupabaseClient) {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const existing = serverSupabaseClients.get(dataset);
+  if (existing) return existing;
 
-    if (!url || !serviceKey) {
-      console.warn("⚠️ Server Supabase not configured");
-      return null;
-    }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    serverSupabaseClient = createClient(url, serviceKey);
-    console.info("✅ Server-side Supabase connected");
+  if (!url || !serviceKey) {
+    console.warn("⚠️ Server Supabase not configured");
+    return null;
   }
 
-  return serverSupabaseClient;
+  const rawClient = createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    db: {
+      schema: dataset,
+    },
+  }) as unknown as SupabaseClient;
+
+  const client =
+    dataset === "demo" ? createReadOnlyDemoClient(rawClient) : rawClient;
+
+  serverSupabaseClients.set(dataset, client);
+  console.info(`✅ Server-side Supabase connected (schema: ${dataset})`);
+  return client;
+}
+
+/**
+ * Ambil klien Supabase server yang sudah terisolasi per dataset permintaan.
+ * Gunakan fungsi ini untuk kueri PostgREST langsung agar permintaan demo dan
+ * produksi yang berjalan bersamaan tidak pernah tertukar skemanya.
+ */
+export async function getDatasetSupabaseClient(
+  datasetOverride?: DatasetMode,
+): Promise<SupabaseClient | null> {
+  if (!isServerSide()) return null;
+  const dataset = datasetOverride ?? (await resolveRequestDataset());
+  return createServerSupabaseClientForDataset(dataset);
+}
+
+/**
+ * Reset cache klien Supabase server (khusus pengujian terisolasi).
+ */
+export function resetServerSupabaseClientsForTest(): void {
+  serverSupabaseClients.clear();
+  serverSupabaseColumnsCache.clear();
+}
+
+/**
+ * Exported for server-side services that need PostgREST directly.
+ * Mengikuti konteks eksplisit `runWithDataset(...)` bila tersedia; selain itu
+ * gunakan `await getDatasetSupabaseClient()` agar pemilihan skema dari JWT
+ * selalu akurat untuk permintaan bersamaan.
+ */
+export function getServerSupabaseClient(): SupabaseClient | null {
+  if (!isServerSide()) return null;
+  const explicit = getExplicitDatasetContext() ?? "public";
+  return createServerSupabaseClientForDataset(explicit);
 }
 
 /**
@@ -349,11 +418,22 @@ function shouldSkipServerHealthCheck(): boolean {
   return false;
 }
 
-async function isServerSupabaseAvailable(): Promise<boolean> {
+async function isServerSupabaseAvailable(
+  datasetOverride?: DatasetMode,
+): Promise<boolean> {
   if (!isServerSide()) return false;
 
+  const dataset = datasetOverride ?? (await resolveRequestDataset());
+
+  // Mode demo tidak boleh fallback ke SQLite lokal dan tidak boleh berbagi
+  // status kesehatan lintas skema.
+  if (dataset === "demo") {
+    const supabase = await getDatasetSupabaseClient("demo");
+    return !!supabase;
+  }
+
   if (shouldSkipServerHealthCheck()) {
-    const supabase = getServerSupabaseClient();
+    const supabase = await getDatasetSupabaseClient("public");
     return !!supabase;
   }
 
@@ -366,7 +446,7 @@ async function isServerSupabaseAvailable(): Promise<boolean> {
   }
 
   try {
-    const supabase = getServerSupabaseClient();
+    const supabase = await getDatasetSupabaseClient("public");
     if (!supabase) return false;
 
     const { error } = await supabase.from("profil").select("id").limit(1);
@@ -504,9 +584,18 @@ class UnifiedDatabase {
 
       // Server-side: Try Supabase first, fallback to SQLite when available.
       if (isServerSide()) {
-        const supabaseAvailable = await isServerSupabaseAvailable();
+        const dataset = await resolveRequestDataset();
+        if (dataset === "demo") {
+          // Mode demo strictly reads from schema `demo` — never fall back to SQLite or `public`.
+          return await this.queryServerSupabase<T>(table, options, "demo");
+        }
+        const supabaseAvailable = await isServerSupabaseAvailable(dataset);
         if (supabaseAvailable) {
-          const result = await this.queryServerSupabase<T>(table, options);
+          const result = await this.queryServerSupabase<T>(
+            table,
+            options,
+            dataset,
+          );
           if (!result.error) {
             return result;
           }
@@ -594,9 +683,16 @@ class UnifiedDatabase {
 
       // Server-side: Try Supabase first, fallback to SQLite when available.
       if (isServerSide()) {
-        const supabaseAvailable = await isServerSupabaseAvailable();
+        const dataset = await resolveRequestDataset();
+        if (dataset === "demo") {
+          return {
+            data: null,
+            error: new AuthGuardError(DEMO_READONLY_MESSAGE, 403),
+          };
+        }
+        const supabaseAvailable = await isServerSupabaseAvailable(dataset);
         if (supabaseAvailable) {
-          const result = await this.insertServerSupabase(table, data);
+          const result = await this.insertServerSupabase(table, data, dataset);
           if (!result.error) {
             if (!skipServerSqliteMirror()) {
               await this.insertServerSQLite(table, data);
@@ -678,9 +774,21 @@ class UnifiedDatabase {
 
       // Server-side: Try Supabase first, fallback to SQLite when available.
       if (isServerSide()) {
-        const supabaseAvailable = await isServerSupabaseAvailable();
+        const dataset = await resolveRequestDataset();
+        if (dataset === "demo") {
+          return {
+            data: null,
+            error: new AuthGuardError(DEMO_READONLY_MESSAGE, 403),
+          };
+        }
+        const supabaseAvailable = await isServerSupabaseAvailable(dataset);
         if (supabaseAvailable) {
-          const result = await this.updateServerSupabase(table, id, updateData);
+          const result = await this.updateServerSupabase(
+            table,
+            id,
+            updateData,
+            dataset,
+          );
           if (!result.error) {
             if (!skipServerSqliteMirror()) {
               await this.updateServerSQLite(table, id, updateData);
@@ -758,9 +866,16 @@ class UnifiedDatabase {
 
       // Server-side: Try Supabase first, fallback to SQLite when available.
       if (isServerSide()) {
-        const supabaseAvailable = await isServerSupabaseAvailable();
+        const dataset = await resolveRequestDataset();
+        if (dataset === "demo") {
+          return {
+            data: null,
+            error: new AuthGuardError(DEMO_READONLY_MESSAGE, 403),
+          };
+        }
+        const supabaseAvailable = await isServerSupabaseAvailable(dataset);
         if (supabaseAvailable) {
-          const result = await this.deleteServerSupabase(table, id);
+          const result = await this.deleteServerSupabase(table, id, dataset);
           if (!result.error) {
             if (!skipServerSqliteMirror()) {
               await this.deleteServerSQLite(table, id);
@@ -1017,8 +1132,10 @@ class UnifiedDatabase {
   private async queryServerSupabase<T>(
     table: string,
     options: QueryOptions,
+    datasetOverride?: DatasetMode,
   ): Promise<QueryResult<T>> {
-    const supabase = getServerSupabaseClient();
+    const dataset = datasetOverride ?? (await resolveRequestDataset());
+    const supabase = await getDatasetSupabaseClient(dataset);
     if (!supabase) {
       return { data: null, error: new Error("Server Supabase not configured") };
     }
@@ -1060,7 +1177,10 @@ class UnifiedDatabase {
     const { data, error } = await query;
 
     if (error) {
-      console.error(`Server Supabase query error on ${table}:`, error);
+      console.error(
+        `Server Supabase query error on ${dataset}.${table}:`,
+        error,
+      );
       return { data: null, error: new Error(error.message) };
     }
 
@@ -1070,8 +1190,16 @@ class UnifiedDatabase {
   private async insertServerSupabase(
     table: string,
     data: Record<string, any>,
+    datasetOverride?: DatasetMode,
   ): Promise<MutationResult> {
-    const supabase = getServerSupabaseClient();
+    const dataset = datasetOverride ?? (await resolveRequestDataset());
+    if (dataset === "demo") {
+      return {
+        data: null,
+        error: new AuthGuardError(DEMO_READONLY_MESSAGE, 403),
+      };
+    }
+    const supabase = await getDatasetSupabaseClient(dataset);
     if (!supabase) {
       return { data: null, error: new Error("Server Supabase not configured") };
     }
@@ -1080,7 +1208,7 @@ class UnifiedDatabase {
     // SQLite lebih dulu (gratis), lalu fallback ke sampel baris Supabase.
     // Ini mencegah galat "could not find column X in schema cache" saat
     // mirror SQLite dinonaktifkan (Vercel / web dev).
-    const tableColumns = await getKnownTableColumns(table);
+    const tableColumns = await getKnownTableColumns(table, dataset);
     let payload =
       tableColumns.size > 0
         ? Object.fromEntries(
@@ -1088,7 +1216,9 @@ class UnifiedDatabase {
           )
         : data;
 
-    if (!(await this.registerMutationIfNeeded(table, data.id, payload))) {
+    if (
+      !(await this.registerMutationIfNeeded(table, data.id, payload, dataset))
+    ) {
       return { data: { id: data.id }, error: null };
     }
 
@@ -1113,7 +1243,9 @@ class UnifiedDatabase {
       const missingColumn = getPostgrestMissingColumn(error);
       if (missingColumn && Object.hasOwn(payload, missingColumn)) {
         droppedColumns.push(missingColumn);
-        serverSupabaseColumnsCache.get(table)?.delete(missingColumn);
+        serverSupabaseColumnsCache
+          .get(getColumnsCacheKey(dataset, table))
+          ?.delete(missingColumn);
         const { [missingColumn]: _dropped, ...nextPayload } = payload;
         payload = nextPayload;
         continue;
@@ -1135,15 +1267,23 @@ class UnifiedDatabase {
     table: string,
     id: string,
     data: Record<string, any>,
+    datasetOverride?: DatasetMode,
   ): Promise<MutationResult> {
-    const supabase = getServerSupabaseClient();
+    const dataset = datasetOverride ?? (await resolveRequestDataset());
+    if (dataset === "demo") {
+      return {
+        data: null,
+        error: new AuthGuardError(DEMO_READONLY_MESSAGE, 403),
+      };
+    }
+    const supabase = await getDatasetSupabaseClient(dataset);
     if (!supabase) {
       return { data: null, error: new Error("Server Supabase not configured") };
     }
 
     // Filter payload to columns that exist in the actual schema. See
     // insertServerSupabase for rationale.
-    const tableColumns = await getKnownTableColumns(table);
+    const tableColumns = await getKnownTableColumns(table, dataset);
     let payload =
       tableColumns.size > 0
         ? Object.fromEntries(
@@ -1151,7 +1291,7 @@ class UnifiedDatabase {
           )
         : data;
 
-    if (!(await this.registerMutationIfNeeded(table, id, payload))) {
+    if (!(await this.registerMutationIfNeeded(table, id, payload, dataset))) {
       return { data: { id }, error: null };
     }
 
@@ -1171,7 +1311,9 @@ class UnifiedDatabase {
       const missingColumn = getPostgrestMissingColumn(error);
       if (missingColumn && Object.hasOwn(payload, missingColumn)) {
         droppedColumns.push(missingColumn);
-        serverSupabaseColumnsCache.get(table)?.delete(missingColumn);
+        serverSupabaseColumnsCache
+          .get(getColumnsCacheKey(dataset, table))
+          ?.delete(missingColumn);
         const { [missingColumn]: _dropped, ...nextPayload } = payload;
         payload = nextPayload;
         continue;
@@ -1192,8 +1334,16 @@ class UnifiedDatabase {
   private async deleteServerSupabase(
     table: string,
     id: string,
+    datasetOverride?: DatasetMode,
   ): Promise<MutationResult> {
-    const supabase = getServerSupabaseClient();
+    const dataset = datasetOverride ?? (await resolveRequestDataset());
+    if (dataset === "demo") {
+      return {
+        data: null,
+        error: new AuthGuardError(DEMO_READONLY_MESSAGE, 403),
+      };
+    }
+    const supabase = await getDatasetSupabaseClient(dataset);
     if (!supabase) {
       return { data: null, error: new Error("Server Supabase not configured") };
     }
@@ -1212,8 +1362,11 @@ class UnifiedDatabase {
     table: string,
     recordId: string,
     data: Record<string, any>,
+    datasetOverride?: DatasetMode,
   ): Promise<boolean> {
-    const supabase = getServerSupabaseClient();
+    const dataset = datasetOverride ?? (await resolveRequestDataset());
+    if (dataset === "demo") return false;
+    const supabase = await getDatasetSupabaseClient(dataset);
     if (!supabase || !data.client_mutation_id) return true;
 
     const mutationId = data.client_mutation_id as string;
@@ -2394,6 +2547,10 @@ class UnifiedDatabase {
     // caller is expected to be using Supabase for actual writes; raw SQL
     // here is used only by legacy paths that have already been migrated.
     if (isServerSide()) {
+      const dataset = await resolveRequestDataset();
+      if (dataset === "demo") {
+        throw new AuthGuardError(DEMO_READONLY_MESSAGE, 403);
+      }
       const db = await getServerSQLite();
       if (!db) {
         // No-op in Supabase-only mode. Returning a benign result keeps
@@ -2424,6 +2581,12 @@ class UnifiedDatabase {
   async getNativeSQLite(): Promise<any> {
     if (!isServerSide()) {
       throw new Error("Native SQLite access is server-side only");
+    }
+    const dataset = await resolveRequestDataset();
+    if (dataset === "demo") {
+      // Mode demo tidak boleh menyentuh SQLite lokal; kembalikan null agar
+      // service otomatis memilih jalur Supabase skema `demo`.
+      return null;
     }
     return await getServerSQLite();
   }
@@ -2504,6 +2667,10 @@ class UnifiedDatabase {
     // Falls through to an empty result when SQLite is skipped — caller
     // should rely on Supabase queries via the higher-level db.query().
     if (isServerSide()) {
+      const dataset = await resolveRequestDataset();
+      if (dataset === "demo") {
+        throw new AuthGuardError(DEMO_UNSUPPORTED_MESSAGE, 403);
+      }
       const db = await getServerSQLite();
       if (!db) {
         return [] as T[];
@@ -2566,6 +2733,10 @@ class UnifiedDatabase {
     failed: number;
   }> {
     if (isServerSide()) {
+      const dataset = await resolveRequestDataset();
+      if (dataset === "demo") {
+        throw new AuthGuardError(DEMO_READONLY_MESSAGE, 403);
+      }
       try {
         await this.processSyncQueue();
         return { success: true, synced: 0, failed: 0 };
@@ -2606,7 +2777,11 @@ class UnifiedDatabase {
     failed: number;
   }> {
     if (isServerSide()) {
-      const supabase = getServerSupabaseClient();
+      const dataset = await resolveRequestDataset();
+      if (dataset === "demo") {
+        throw new AuthGuardError(DEMO_READONLY_MESSAGE, 403);
+      }
+      const supabase = await getDatasetSupabaseClient(dataset);
       const sqlite = await getServerSQLite();
       if (!supabase || !sqlite) {
         // Supabase not configured — this is a valid SQLite-only / local-dev

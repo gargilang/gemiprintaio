@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { getUser } from "@/lib/services/users-service";
 import { apiError } from "@/lib/api-error";
+import { runWithDataset } from "@/lib/dataset-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,8 @@ export async function GET(request: Request) {
       return res;
     }
 
-    const user = await getUser(session.uid);
+    // Penyegaran identitas sesi selalu membaca sumber akun asli (`public.profil`).
+    const user = await runWithDataset("public", () => getUser(session.uid));
     if (!user || !user.aktif_status) {
       return apiError("Unauthorized", 401);
     }

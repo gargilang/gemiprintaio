@@ -323,7 +323,8 @@ export default function FinancePage() {
       if (
         user.role !== "admin" &&
         user.role !== "manager" &&
-        user.role !== "staff"
+        user.role !== "staff" &&
+        user.role !== "demo"
       ) {
         router.push("/beranda");
         return;
@@ -931,71 +932,69 @@ export default function FinancePage() {
   return (
     <>
       {/* Header Section */}
-      <div className="bg-gradient-to-br from-orange-500 to-pink-600 rounded-2xl shadow-lg p-6 mb-6 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <MoneyIcon size={28} className="text-white" />
-            <div>
-              <h2 className="text-2xl font-bold mb-1 uppercase font-twcenmt tracking-wide">
-                Buku Keuangan
-              </h2>
-              <p className="text-white/90 text-base">
-                Area kerja buku kas —{" "}
-                <span className="font-semibold">{periodeLabel}</span>. Riwayat
-                tersedia di Laporan.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={handleOpenModal}
-              className="px-6 py-3 bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-300 rounded-xl font-semibold hover:shadow-xl transition-all flex items-center gap-2"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                />
-              </svg>
-              Tambah Transaksi
-            </button>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <MoneyIcon size={30} className="text-[var(--cyan)]" />
+            Buku Keuangan
+          </h1>
+          <p className="mt-1 text-sm text-blue-50">
+            Area kerja buku kas — <span className="font-semibold">{periodeLabel}</span>. Riwayat tersedia di Laporan.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={handleOpenModal}
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2.5 text-sm font-semibold text-[var(--navy)] shadow-sm transition-colors hover:bg-cyan-200"
+        >
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 6v6m0 0v6m0-6h6m-6 0H6"
+            />
+          </svg>
+          Tambah Transaksi
+        </button>
       </div>
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {/* Card 1: Saldo */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md p-4 border-l-4 border-pink-600">
-          <p className="text-base text-gray-500 dark:text-slate-400 font-semibold mb-1">Saldo</p>
-          <p className="text-2xl font-bold text-pink-600">
+        <div className="rounded-xl border border-blue-100 border-l-4 border-l-[var(--blue)] bg-white p-4 shadow-sm dark:border-slate-700 dark:border-l-[var(--cyan)] dark:bg-slate-900">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Saldo</p>
+          <p className="text-xl font-bold tabular-nums text-[var(--navy)] dark:text-[var(--cyan)]">
             {formatRupiah(summaryData.saldo)}
           </p>
         </div>
 
         {/* Card 2: Total Omzet */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md p-4 border-l-4 border-green-500">
-          <p className="text-base text-gray-500 dark:text-slate-400 font-semibold mb-1">
+        <div className="rounded-xl border border-blue-100 border-l-4 border-l-emerald-500 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             Total Omzet
           </p>
-          <p className="text-2xl font-bold text-green-600">
+          <p className="text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
             {formatRupiah(summaryData.omzet)}
           </p>
         </div>
 
         {/* Card 3: Total Biaya (Clickable) */}
-        <div
+        <button
+          type="button"
           onClick={() => setShowBiayaDetail(!showBiayaDetail)}
-          className="bg-white dark:bg-slate-900 rounded-xl shadow-md p-4 border-l-4 border-red-500 cursor-pointer hover:shadow-lg transition-all duration-200"
+          aria-expanded={showBiayaDetail}
+          className="rounded-xl border border-blue-100 border-l-4 border-l-rose-500 bg-white p-4 text-left shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800/70"
         >
-          <p className="text-base text-gray-500 dark:text-slate-400 font-semibold mb-1 flex items-center justify-between">
+          <p className="mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             <span>Total Biaya</span>
             <svg
-              className={`w-5 h-5 transform transition-transform ${
+              className={`h-4 w-4 transform transition-transform ${
                 showBiayaDetail ? "rotate-180" : ""
               }`}
               fill="none"
@@ -1010,52 +1009,52 @@ export default function FinancePage() {
               />
             </svg>
           </p>
-          <p className="text-2xl font-bold text-red-600">
+          <p className="text-xl font-bold tabular-nums text-rose-700 dark:text-rose-300">
             {formatRupiah(summaryData.totalBiaya)}
           </p>
           {showBiayaDetail && (
-            <div className="mt-3 pt-3 border-t border-gray-200 dark:border-slate-800 space-y-1">
-              <div className="flex justify-between items-center">
-                <span className="text-base text-gray-600 dark:text-slate-300">Operasional:</span>
-                <span className="text-base font-semibold text-red-700">
+            <div className="mt-2.5 space-y-1 border-t border-slate-200 pt-2.5 text-xs dark:border-slate-700">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600 dark:text-slate-300">Operasional:</span>
+                <span className="font-semibold tabular-nums text-rose-700 dark:text-rose-300">
                   {formatRupiah(summaryData.biayaOperasional)}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-base text-gray-600 dark:text-slate-300">HPP:</span>
-                <span className="text-base font-semibold text-red-700">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600 dark:text-slate-300">HPP:</span>
+                <span className="font-semibold tabular-nums text-rose-700 dark:text-rose-300">
                   {formatRupiah(summaryData.biayaBahan)}
                 </span>
               </div>
             </div>
           )}
-        </div>
+        </button>
 
-        {/* Card 4: Payables (NEW) */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md p-4 border-l-4 border-amber-500">
-          <p className="text-base text-gray-500 dark:text-slate-400 font-semibold mb-1">
+        {/* Card 4: Payables */}
+        <div className="rounded-xl border border-blue-100 border-l-4 border-l-amber-500 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             Tagihan Vendor
           </p>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-300">
+          <p className="text-xl font-bold tabular-nums text-amber-700 dark:text-amber-300">
             {formatRupiah(summaryData.hutang)}
           </p>
           {summaryData.hutangCount > 0 && (
-            <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {summaryData.hutangCount} pembelian
             </p>
           )}
         </div>
 
         {/* Card 5: Receivables */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md p-4 border-l-4 border-blue-500">
-          <p className="text-base text-gray-500 dark:text-slate-400 font-semibold mb-1">
+        <div className="rounded-xl border border-blue-100 border-l-4 border-l-[var(--gemi)] bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             Piutang Pelanggan
           </p>
-          <p className="text-2xl font-bold text-blue-600 dark:text-blue-300">
+          <p className="text-xl font-bold tabular-nums text-blue-700 dark:text-blue-300">
             {formatRupiah(summaryData.piutang)}
           </p>
           {summaryData.piutangCount > 0 && (
-            <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {summaryData.piutangCount} penjualan
             </p>
           )}
@@ -1065,7 +1064,8 @@ export default function FinancePage() {
       {currentUser &&
         (currentUser.role === "admin" ||
           currentUser.role === "manager" ||
-          currentUser.role === "staff") && (
+          currentUser.role === "staff" ||
+          currentUser.role === "demo") && (
           <RingkasanPengurus
             formatRupiah={formatRupiah}
             refreshKey={actorSummaryTick}
@@ -1083,8 +1083,9 @@ export default function FinancePage() {
           {/* Category filter dropdown with checkbox */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setShowKategoriDropdown(!showKategoriDropdown)}
-              className="bg-gradient-to-r from-cyan-500 to-cyan-600 hover:from-cyan-600 hover:to-cyan-700 text-white px-4 py-2.5 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 shadow-sm"
+              className="flex items-center gap-2 rounded-lg bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
             >
               <svg
                 className="w-5 h-5"
@@ -1216,41 +1217,41 @@ export default function FinancePage() {
         </div>
       </div>
       {/* Table Section */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div
           ref={tableContainerRef}
-          className="overflow-x-auto max-h-[600px] overflow-y-auto"
+          className="max-h-[650px] overflow-auto"
           style={{ scrollBehavior: "smooth" }}
         >
-          <table className="w-full table-fixed">
-            <thead className="bg-gradient-to-r from-orange-500 to-pink-600 text-white sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-3 text-left text-sm font-bold uppercase whitespace-nowrap w-28">
+          <table aria-label="Buku Keuangan" className="w-full table-fixed max-lg:block">
+            <thead className="sticky top-0 z-10 bg-[var(--navy)] text-white max-lg:block">
+              <tr className="max-lg:flex max-lg:justify-between max-lg:px-3 max-lg:[&>th]:w-auto">
+                <th className="w-28 whitespace-nowrap px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide">
                   Tanggal
                 </th>
-                <th className="px-3 py-3 text-left text-sm font-bold uppercase w-28">
+                <th className="w-40 px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide">
                   Kategori
                 </th>
-                <th className="px-3 py-3 text-right text-sm font-bold uppercase w-40">
+                <th className="w-40 px-3 py-3 text-right text-xs font-semibold uppercase tracking-wide max-lg:sr-only">
                   Nominal
                 </th>
-                <th className="px-3 py-3 text-left text-sm font-bold uppercase">
+                <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide max-lg:sr-only">
                   Keperluan
                 </th>
-                <th className="px-3 py-3 text-right text-sm font-bold uppercase w-32">
+                <th className="w-36 px-3 py-3 text-right text-xs font-semibold uppercase tracking-wide max-lg:sr-only">
                   Saldo
                 </th>
-                <th className="px-3 py-3 text-center text-sm font-bold uppercase w-32">
+                <th className="w-20 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wide max-lg:sr-only">
                   Aksi
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
+            <tbody className="max-lg:block">
               {filteredCashBooks.length === 0 ? (
-                <tr>
+                <tr className="max-lg:block">
                   <td
                     colSpan={6}
-                    className="px-4 py-8 text-center text-gray-500 dark:text-slate-400"
+                    className="px-4 py-12 text-center text-sm text-slate-600 dark:text-slate-300 max-lg:block"
                   >
                     {selectedKategoriFilters.size > 0
                       ? `Tidak ada transaksi dengan kategori yang dipilih.`

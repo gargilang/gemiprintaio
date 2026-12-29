@@ -10,7 +10,7 @@
 
 import "server-only";
 
-import { db, getServerSupabaseClient } from "../db-unified";
+import { db, getDatasetSupabaseClient } from "../db-unified";
 import { getReferencedHargaSatuanIds } from "../server-data-supabase";
 import {
   findDuplicateNamaProduk,
@@ -305,7 +305,7 @@ async function deleteOrphanUnitPricesSafe(
   if (idsToDelete.length === 0) return;
 
   let refSet: Set<string>;
-  if (getServerSupabaseClient()) {
+  if (await getDatasetSupabaseClient()) {
     refSet = await getReferencedHargaSatuanIds(idsToDelete);
   } else {
     const placeholders = idsToDelete.map(() => "?").join(",");

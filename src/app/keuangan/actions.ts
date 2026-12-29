@@ -5,6 +5,7 @@
  * Provides server-side data operations for client components
  */
 
+import { requireAdminOrManager } from "@/lib/auth-guard-server";
 import {
   deleteAllCashbook,
   deleteCashBookEntry,
@@ -42,6 +43,7 @@ export async function getReceivablesAction() {
  */
 export async function deleteAllCashbookAction() {
   try {
+    await requireAdminOrManager();
     return await deleteAllCashbook();
   } catch (error) {
     console.error("Error in deleteAllCashbookAction:", error);
@@ -54,6 +56,7 @@ export async function deleteAllCashbookAction() {
  */
 export async function deleteCashBookEntryAction(id: string) {
   try {
+    await requireAdminOrManager();
     return await deleteCashBookEntry(id);
   } catch (error) {
     console.error("Error in deleteCashBookEntryAction:", error);
@@ -74,7 +77,11 @@ export async function createCashBookEntryAction(data: {
   dibuat_oleh?: string;
 }) {
   try {
-    return await createCashBookEntry(data);
+    const session = await requireAdminOrManager();
+    return await createCashBookEntry({
+      ...data,
+      dibuat_oleh: session.uid,
+    });
   } catch (error) {
     console.error("Error in createCashBookEntryAction:", error);
     throw error;
