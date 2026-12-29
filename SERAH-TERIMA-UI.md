@@ -52,10 +52,12 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 4 | Penawaran | Siap ditinjau · kelompok A |
 | 4 | Surat Jalan | Siap ditinjau · kelompok A |
 | 4 | Retur Penjualan | Siap ditinjau · kelompok A |
-| 4 | POS / Kasir | Revisi lokal · kelompok B |
-| 4 | SPK | Revisi lokal · kelompok B |
-| 4 | Pengambilan, Prompt AI | Belum dikerjakan |
-| 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
+| 4 | POS / Kasir | Siap ditinjau · kelompok B |
+| 4 | SPK | Siap ditinjau · kelompok B |
+| 4 | Pengambilan | Siap ditinjau · kelompok B |
+| 4 | Prompt AI | Siap ditinjau · kelompok B |
+| 5 | Buku Keuangan | Siap ditinjau · kelompok B |
+| 5 | Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
 | 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
 
 Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
@@ -100,9 +102,15 @@ Catatan di bawah mendeskripsikan versi awal sebelum revisi A dan B. Hasil uji la
 
 - [Retur Penjualan](http://127.0.0.1:3000/retur-penjualan) — Siap ditinjau · Susunan seragam dengan Retur Pembelian tanpa istilah vendor/hutang: identitas pelanggan (`Pelanggan Umum` bila kosong), tautan faktur asal (`/pos?invoice=...`), filter periode + pencarian, ringkasan bercakupan jelas (`Pengurangan Piutang` & `Pengembalian Uang` kas keluar), tabel biru tua responsif kartu `< lg`, rincian dampak & stok kembali (`aria-expanded`), serta modal retur dalam `ModalFormShell` ber-padding rapi dengan validasi JS batas jumlah dan pemulihan draf + galat di dalam modal bila gagal. **Bukti:** 2 uji Jest lulus (termasuk cek tidak adanya istilah vendor/hutang), ESLint bersih, Chromium 1320/1024/390/320 tema terang & gelap tanpa geser mendatar; tangkapan layar daftar dan modal diperiksa. **Batasan:** rincian barang per baris pada riwayat belum tersedia dari `getSalesReturns`; pratinjau langsung belum dicoba dengan sesi produksi. **Berikutnya:** Kelompok B (POS / Kasir dan SPK).
 
-- [POS / Kasir](http://127.0.0.1:3000/pos) — Kartu judul merek gemiprint dengan status kasir aktif, tombol Bayar Piutang sian, kepala tabel Riwayat Penjualan biru tua, dan permukaan rapi dalam tema terang dan gelap tanpa mengubah alur kasir. ESLint lulus tanpa galat baru.
+- [POS / Kasir](http://127.0.0.1:3000/pos) — Siap ditinjau · Kartu judul merek gemiprint ringkas dengan status kasir aktif, `BarRingkasKeranjang` selaras palet merek & `flex-wrap` responsif ponsel, `TabelRiwayatPenjualan` responsif kartu `< lg` tanpa `min-w-[740px]`, nomor faktur sebagai tombol rincian (`aria-expanded`), perbaikan `stopPropagation` pada sel aksi, warna gelap rincian item, serta perbaikan wrapping nama barang di 390 px. **Bukti:** 1 uji Jest (`ModalTambahItemLainnya`) lulus, Chromium 1320/1024/390/320 tema terang & gelap tanpa geser mendatar pada komponen bar keranjang & riwayat. **Batasan:** alur penuh POS dengan sesi produksi belum diuji; rumus/stok/diskon tidak diubah. **Berikutnya:** SPK.
 
-- [SPK](http://127.0.0.1:3000/produksi/spk) — Kartu judul merek gemiprint dengan tombol Muat Ulang sian, filter status chip (Semua/Menunggu/Proses/Siap Diambil/Selesai) berhitungan aktual, pencarian & filter prioritas, dan kepala tabel biru tua. ESLint lulus.
+- [SPK](http://127.0.0.1:3000/produksi/spk) — Siap ditinjau · Menggabungkan 5 kartu statistik besar menjadi filter status berjumlah yang dihitung dari hasil pencarian (SPK, pelanggan, barang) & prioritas (`Kilat` berjumlah), antrean menjadi pusat halaman dengan tabel biru tua responsif kartu `< lg`, nomor SPK sebagai tombol membuka `SpkDetailModal` tanpa memicu perubahan tahap, dan tombol `Siap Diambil` / cetak terjangkau di ponsel. **Batasan:** belum diperiksa dengan sesi produksi. **Berikutnya:** Pengambilan.
+
+- [Pengambilan](http://127.0.0.1:3000/produksi/pengambilan) — Siap ditinjau · Kartu judul merek gemiprint dengan tombol `Muat Ulang`, tab `Belum Diambil` / `Sudah Diambil` berjumlah aktual mengikuti pencarian, tabel biru tua responsif kartu `< lg`, status bayar kontras, sisa tagihan `tabular-nums`, tombol `Terima Piutang` & `Sudah Diambil` dengan pencegahan klik ganda (`savingId`), serta penanganan galat `Coba Lagi`. **Batasan:** alur pelunasan piutang dengan data produksi belum diuji. **Berikutnya:** Prompt AI.
+
+- [Prompt AI](http://127.0.0.1:3000/produksi/ai-prompt) — Siap ditinjau · Kartu judul merek gemiprint dengan `Atur Ulang` dan `Salin Prompt`, menghapus bar kosong redundan, tombol `Salin Prompt` diletakkan langsung di panel `Hasil Prompt`, pesan peringatan jelas saat gagal salin tanpa menghilangkan masukan, dan mempertahankan pengecualian dwibahasa `Indonesia` / `English` untuk keluaran model luar. **Batasan:** penyalinan clipboard asli bergantung izin browser. **Berikutnya:** Buku Keuangan.
+
+- [Buku Keuangan](http://127.0.0.1:3000/keuangan) — Siap ditinjau · Kartu judul merek gemiprint dengan `+ Tambah Transaksi`, 5 kartu ringkasan ber-border merek & `tabular-nums` (termasuk rincian `Total Biaya` Operasional/HPP), tombol filter kategori merek, kepala tabel biru tua responsif kartu `< lg`, dan `CashBookRow` menampilkan `display_name` sebagai utama serta kode kategori kecil monospace amber bertanda kutip sesuai Iron Rule 13. Baris `role === "demo"` dari pekerjaan isolasi dataset demo tetap dipertahankan utuh. **Batasan:** perhitungan saldo & periode tertutup tidak diubah; belum diuji dengan sesi produksi. **Berikutnya:** Kelompok C (Piutang, Hutang, Laporan, Laporan PPN, Log Audit).
 
 ## Verifikasi kelompok pertama
 

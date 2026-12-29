@@ -179,29 +179,31 @@ export default function ProductionPage() {
     };
   }, [showDetailModal, selectedOrder]);
 
-  const filteredOrders = useMemo(() => {
-    // Pakai visibleOrders (sudah tanpa SPK penjualan VOID).
-    let filtered = [...visibleOrders];
-
-    if (filterStatus !== "ALL") {
-      filtered = filtered.filter((order) => order.status === filterStatus);
-    }
-
-    if (filterPriority !== "ALL") {
-      filtered = filtered.filter((order) => order.prioritas === filterPriority);
-    }
-
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (order) =>
-          order.nomor_spk.toLowerCase().includes(query) ||
-          order.pelanggan_nama?.toLowerCase().includes(query),
+  const ordersAfterSearchAndPriority = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return visibleOrders.filter((order) => {
+      if (filterPriority !== "ALL" && order.prioritas !== filterPriority) {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        order.nomor_spk.toLowerCase().includes(query) ||
+        order.pelanggan_nama?.toLowerCase().includes(query) ||
+        (order.items || []).some((it) =>
+          String((it as any).barang_nama || (it as any).nama_produk_jual || "")
+            .toLowerCase()
+            .includes(query),
+        )
       );
-    }
+    });
+  }, [visibleOrders, filterPriority, searchQuery]);
 
-    return filtered;
-  }, [visibleOrders, filterStatus, filterPriority, searchQuery]);
+  const filteredOrders = useMemo(() => {
+    if (filterStatus === "ALL") return ordersAfterSearchAndPriority;
+    return ordersAfterSearchAndPriority.filter(
+      (order) => order.status === filterStatus,
+    );
+  }, [ordersAfterSearchAndPriority, filterStatus]);
 
   const showMsg = (type: "success" | "error", message: string) => {
     setNotice({ type, message });
@@ -428,165 +430,109 @@ export default function ProductionPage() {
   }
 
   return (
-    <>
+    <div className="space-y-6">
       {notice && (
         <ToastNotifikasi type={notice.type} message={notice.message} />
       )}
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
-        <div className="bg-gradient-to-br from-yellow-500 to-yellow-600 text-white rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <svg
-                  className="w-5 h-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-base font-semibold uppercase tracking-wide">
-                Menunggu
-              </h3>
-            </div>
-          </div>
-          <p className="text-3xl font-bold">
-            {visibleOrders.filter((o) => o.status === "MENUNGGU").length}
+      {/* Kartu judul */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <PrinterIcon size={32} className="text-[var(--cyan)]" />
+            SPK
+          </h1>
+          <p className="mt-1 text-sm text-blue-50">
+            Pantau antrean produksi, status pengerjaan, dan prioritas pesanan
           </p>
-          <p className="text-base mt-2 text-yellow-100">Order baru</p>
         </div>
-
-        <div className="bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <PrinterIcon size={20} className="text-white" />
-              </div>
-              <h3 className="text-base font-semibold uppercase tracking-wide">
-                Proses
-              </h3>
-            </div>
-          </div>
-          <p className="text-3xl font-bold">
-            {visibleOrders.filter((o) => o.status === "PROSES").length}
-          </p>
-          <p className="text-base mt-2 text-blue-100">Sedang dikerjakan</p>
-        </div>
-
-        <div className="bg-gradient-to-br from-teal-500 to-teal-600 text-white rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <svg
-                  className="w-5 h-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-base font-semibold uppercase tracking-wide">
-                Siap Diambil
-              </h3>
-            </div>
-          </div>
-          <p className="text-3xl font-bold">
-            {visibleOrders.filter((o) => o.status === "SIAP_AMBIL").length}
-          </p>
-          <p className="text-sm mt-2 text-teal-100">Menunggu pelanggan</p>
-        </div>
-
-        <div className="bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <svg
-                  className="w-5 h-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-base font-semibold uppercase tracking-wide">
-                Selesai
-              </h3>
-            </div>
-          </div>
-          <p className="text-3xl font-bold">
-            {visibleOrders.filter((o) => o.status === "SELESAI").length}
-          </p>
-          <p className="text-base mt-2 text-green-100">Order selesai</p>
-        </div>
-
-        <div className="bg-gradient-to-br from-amber-700 to-amber-900 text-white rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <svg
-                  className="w-5 h-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-base font-semibold uppercase tracking-wide">
-                Kilat
-              </h3>
-            </div>
-          </div>
-          <p className="text-3xl font-bold">
-            {visibleOrders.filter((o) => o.prioritas === "KILAT").length}
-          </p>
-          <p className="text-base mt-2 opacity-90">Prioritas tinggi</p>
-        </div>
+        <button
+          type="button"
+          onClick={reloadOrders}
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2.5 text-sm font-semibold text-[var(--navy)] shadow-sm transition-colors hover:bg-cyan-200"
+        >
+          <svg
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
+          </svg>
+          Muat Ulang
+        </button>
       </div>
 
       {/* Filters & Search */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-4 mb-6">
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Search */}
-          <div className="flex-1 min-w-[250px]">
-            <div className="relative">
+      <div className="space-y-3 rounded-xl border border-blue-100 bg-white p-4 text-sm text-[var(--navy)] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Status filter chips */}
+          <div role="group" aria-label="Filter status SPK" className="flex flex-wrap gap-2">
+            {[
+              { id: "ALL", label: "Semua", jumlah: ordersAfterSearchAndPriority.length },
+              {
+                id: "MENUNGGU",
+                label: "Menunggu",
+                jumlah: ordersAfterSearchAndPriority.filter((o) => o.status === "MENUNGGU").length,
+              },
+              {
+                id: "PROSES",
+                label: "Proses",
+                jumlah: ordersAfterSearchAndPriority.filter((o) => o.status === "PROSES").length,
+              },
+              {
+                id: "SIAP_AMBIL",
+                label: "Siap Diambil",
+                jumlah: ordersAfterSearchAndPriority.filter((o) => o.status === "SIAP_AMBIL").length,
+              },
+              {
+                id: "SELESAI",
+                label: "Selesai",
+                jumlah: ordersAfterSearchAndPriority.filter((o) => o.status === "SELESAI").length,
+              },
+            ].map((chip) => {
+              const aktif = filterStatus === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={aktif}
+                  onClick={() => setFilterStatus(chip.id)}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                    aktif
+                      ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                      : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {chip.label}{" "}
+                  <span className="font-semibold tabular-nums">{chip.jumlah}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {/* Search */}
+            <div className="relative min-w-[200px] flex-1 sm:w-64">
               <input
-                type="text"
+                type="search"
+                aria-label="Cari SPK, pelanggan, atau barang"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari SPK atau Pelanggan..."
-                className="w-full pl-10 pr-4 py-2 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Cari SPK, pelanggan, barang..."
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
               />
               <svg
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -596,202 +542,148 @@ export default function ProductionPage() {
                 />
               </svg>
             </div>
-          </div>
 
-          {/* Status Filter */}
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-4 py-2.5 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="MENUNGGU">Menunggu</option>
-            <option value="PROSES">Proses</option>
-            <option value="SIAP_AMBIL">Siap Diambil</option>
-            <option value="SELESAI">Selesai</option>
-            <option value="DIBATALKAN">Dibatalkan</option>
-          </select>
-
-          {/* Priority Filter */}
-          <select
-            value={filterPriority}
-            onChange={(e) => setFilterPriority(e.target.value)}
-            className="px-4 py-2.5 border-2 border-gray-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="ALL">Semua Prioritas</option>
-            <option value="KILAT">Kilat</option>
-            <option value="NORMAL">Normal</option>
-          </select>
-
-          {/* Refresh Button */}
-          <button
-            onClick={reloadOrders}
-            className="px-4 py-2.5 bg-gradient-to-r from-amber-700 to-amber-900 text-white rounded-lg hover:shadow-lg transition-all flex items-center gap-2"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+            {/* Priority Filter */}
+            <select
+              aria-label="Filter prioritas SPK"
+              value={filterPriority}
+              onChange={(e) => setFilterPriority(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-            Refresh
-          </button>
+              <option value="ALL">Semua Prioritas</option>
+              <option value="KILAT">
+                Kilat ({visibleOrders.filter((o) => o.prioritas === "KILAT").length})
+              </option>
+              <option value="NORMAL">Normal</option>
+            </select>
+          </div>
         </div>
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden">
+      <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
         {filteredOrders.length === 0 ? (
-          <div className="text-center py-12">
-            <PrinterIcon size={48} className="mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-500 dark:text-slate-400 text-xl font-semibold">
+          <div className="py-12 text-center">
+            <PrinterIcon size={44} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
+            <p className="text-base font-semibold text-slate-600 dark:text-slate-300">
               {searchQuery || filterStatus !== "ALL" || filterPriority !== "ALL"
-                ? "Tidak ada order yang sesuai filter"
-                : "Belum ada order produksi"}
+                ? "Tidak ada SPK yang sesuai filter."
+                : "Belum ada order produksi."}
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gradient-to-r from-amber-700 to-amber-900 text-white sticky top-0 z-10">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold uppercase tracking-wider">
-                    SPK
-                  </th>
+          <table aria-label="Antrean SPK" className="w-full text-left text-sm max-lg:block">
+            <thead className="sticky top-0 z-10 bg-[var(--navy)] text-white max-lg:block">
+              <tr className="max-lg:flex max-lg:justify-between max-lg:px-3 max-lg:[&>th]:w-auto">
+                <th className="px-4 py-3 font-semibold">SPK</th>
+                <th className="px-3 py-3 font-semibold max-lg:sr-only">Pelanggan</th>
+                <th className="px-3 py-3 text-center font-semibold max-lg:sr-only">Item</th>
+                <th className="px-3 py-3 text-center font-semibold max-lg:sr-only">Prioritas</th>
+                <th className="px-3 py-3 text-center font-semibold">Status</th>
+                <th className="px-3 py-3 text-center font-semibold max-lg:sr-only">Tanggal</th>
+                <th className="px-4 py-3 text-right font-semibold max-lg:sr-only">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="max-lg:block">
+              {filteredOrders.map((order, idx) => (
+                <tr
+                  key={order.id}
+                  className={`border-b border-slate-200 transition-colors hover:bg-blue-50 dark:border-slate-700 dark:hover:bg-blue-950/60 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-2 max-lg:p-4 max-lg:[&>td]:p-0 ${
+                    idx % 2 === 0
+                      ? "bg-white dark:bg-slate-900"
+                      : "bg-slate-50/60 dark:bg-slate-800/40"
+                  }`}
+                >
+                  <td className="px-4 py-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        setShowDetailModal(true);
+                      }}
+                      className="text-left font-bold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)] dark:text-cyan-300 dark:focus-visible:outline-[var(--cyan)]"
+                    >
+                      {order.nomor_spk}
+                    </button>
+                    <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 lg:hidden">
+                      {order.pelanggan_nama || "Pelanggan Umum"} · {order.total_item} item
+                    </div>
+                  </td>
 
-                  <th className="px-6 py-3 text-left text-sm font-semibold uppercase tracking-wider">
-                    Pelanggan
-                  </th>
-                  <th className="px-6 py-3 text-center text-sm font-semibold uppercase tracking-wider">
-                    Item
-                  </th>
-                  <th className="px-6 py-3 text-center text-sm font-semibold uppercase tracking-wider">
-                    Prioritas
-                  </th>
-                  <th className="px-6 py-3 text-center text-sm font-semibold uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-center text-sm font-semibold uppercase tracking-wider">
-                    Tanggal
-                  </th>
-                  <th className="px-6 py-3 text-center text-sm font-semibold uppercase tracking-wider">
-                    Aksi
-                  </th>
+                  <td className="px-3 py-4 font-medium text-slate-900 dark:text-slate-100 max-lg:hidden">
+                    {order.pelanggan_nama || "Pelanggan Umum"}
+                  </td>
+                  <td className="px-3 py-4 text-center max-lg:hidden">
+                    <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-blue-100 px-2 text-xs font-bold tabular-nums text-blue-900 dark:bg-blue-950 dark:text-cyan-200">
+                      {order.total_item}
+                    </span>
+                  </td>
+                  <td className="px-3 py-4 lg:text-center max-lg:col-span-1">
+                    <span
+                      className={`inline-block rounded-md px-2.5 py-1 text-xs font-bold ${getPriorityColor(
+                        order.prioritas,
+                      )}`}
+                    >
+                      {order.prioritas}
+                    </span>
+                  </td>
+                  <td className="px-3 py-4 lg:text-center max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
+                    <span
+                      className={`inline-block rounded-md border px-2.5 py-1 text-xs font-semibold ${getStatusColor(
+                        order.status,
+                      )}`}
+                    >
+                      {labelStatus(order.status)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-4 text-center text-xs text-slate-600 dark:text-slate-300 max-lg:col-span-1 max-lg:text-right max-lg:self-center">
+                    {order.dibuat_pada
+                      ? new Date(order.dibuat_pada).toLocaleDateString("id-ID", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—"}
+                  </td>
+                  <td className="px-4 py-4 max-lg:col-span-2">
+                    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setShowDetailModal(true);
+                        }}
+                        className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--navy)] transition-colors hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-800 dark:text-cyan-200 dark:hover:bg-slate-700"
+                      >
+                        Rincian
+                      </button>
+                      {order.status === "PROSES" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateStatus(order.id, "SIAP_AMBIL")
+                          }
+                          className="rounded-lg bg-[var(--blue)] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+                          title="Tandai siap diambil"
+                        >
+                          Siap Diambil
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handlePrintSPK(order)}
+                        aria-label={`Cetak ${order.nomor_spk}`}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                        title="Cetak SPK"
+                      >
+                        <PrinterIcon size={18} />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {filteredOrders.map((order, idx) => (
-                  <tr
-                    key={order.id}
-                    className={`hover:bg-amber-50 transition-colors ${
-                      idx % 2 === 0
-                        ? "bg-white dark:bg-slate-900"
-                        : "bg-gray-50 dark:bg-slate-800"
-                    }`}
-                  >
-                    <td className="px-6 py-4">
-                      <div className="font-semibold text-amber-800 dark:text-amber-200">
-                        {order.nomor_spk}
-                      </div>
-                    </td>
-
-                    <td className="px-6 py-4">
-                      <div className="text-base font-medium text-gray-900 dark:text-slate-100">
-                        {order.pelanggan_nama || "Pelanggan Umum"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 font-semibold">
-                        {order.total_item}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span
-                        className={`px-3 py-1 rounded-full text-sm font-bold ${getPriorityColor(
-                          order.prioritas,
-                        )}`}
-                      >
-                        {order.prioritas}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span
-                        className={`inline-block px-3 py-1 rounded-full text-sm font-semibold border-2 ${getStatusColor(
-                          order.status,
-                        )}`}
-                      >
-                        {labelStatus(order.status)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-center text-base text-gray-600 dark:text-slate-300">
-                      {order.dibuat_pada
-                        ? new Date(order.dibuat_pada).toLocaleDateString(
-                            "id-ID",
-                          )
-                        : "-"}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          onClick={() => {
-                            setSelectedOrder(order);
-                            setShowDetailModal(true);
-                          }}
-                          className="p-2 text-amber-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/10 dark:bg-amber-900/30 rounded-lg transition-colors"
-                          title="Lihat Detail"
-                        >
-                          <svg
-                            className="w-5 h-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                            />
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                            />
-                          </svg>
-                        </button>
-                        {order.status === "PROSES" && (
-                          <button
-                            onClick={() =>
-                              handleUpdateStatus(order.id, "SIAP_AMBIL")
-                            }
-                            className="px-2.5 py-2 text-xs font-semibold text-teal-700 dark:text-teal-200 bg-teal-100 dark:bg-teal-900/30 hover:bg-teal-200 dark:hover:bg-teal-900/50 rounded-lg transition-colors"
-                            title="Tandai siap diambil"
-                          >
-                            Siap Diambil
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handlePrintSPK(order)}
-                          className="p-2 text-orange-600 dark:text-orange-300 hover:bg-slate-100 dark:hover:bg-white/10 dark:bg-orange-900/30 rounded-lg transition-colors"
-                          title="Cetak SPK"
-                        >
-                          <PrinterIcon size={20} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
 
@@ -876,6 +768,6 @@ export default function ProductionPage() {
         onCancel={closeConfirm}
         type={confirmState.type}
       />
-    </>
+    </div>
   );
 }

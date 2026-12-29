@@ -605,21 +605,23 @@ export default function TabelRiwayatPenjualan({
   return (
     <div className="space-y-4">
       {/* Search and Stats */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex-1 max-w-md">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="w-full sm:max-w-md sm:flex-1">
           <input
-            type="text"
+            type="search"
+            aria-label="Cari faktur atau pelanggan"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Cari faktur atau pelanggan..."
-            className="w-full px-4 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00afef] dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--blue)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-[var(--cyan)]"
           />
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {totalPiutang > 0 && onPayReceivable && (
             <button
+              type="button"
               onClick={onPayReceivable}
-              className="px-4 py-2.5 bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white rounded-lg font-semibold hover:from-[#0099dd] hover:to-[#1955ee] transition-all shadow-md text-base flex items-center gap-2"
+              className="flex items-center gap-2 rounded-lg bg-[var(--cyan)] px-4 py-2 text-sm font-semibold text-[var(--navy)] shadow-sm transition-colors hover:bg-cyan-200"
             >
               <svg
                 className="w-4 h-4"
@@ -707,102 +709,112 @@ export default function TabelRiwayatPenjualan({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto border border-gray-200 dark:border-slate-800 rounded-lg max-h-[700px] overflow-y-auto">
-          <table className="w-full">
-            <thead className="bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white">
-              <tr>
+        <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+          <table aria-label="Riwayat Penjualan" className="w-full max-lg:block">
+            <thead className="sticky top-0 z-10 bg-[var(--navy)] text-white max-lg:block">
+              <tr className="max-lg:flex max-lg:justify-between max-lg:px-3 max-lg:[&>th]:w-auto">
                 <th className="px-4 py-3 text-left text-sm font-semibold">
                   Faktur
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold">
+                <th className="px-4 py-3 text-left text-sm font-semibold max-lg:sr-only">
                   Pelanggan
                 </th>
                 <th className="px-4 py-3 text-right text-sm font-semibold">
                   Total
                 </th>
-                <th className="px-4 py-3 text-center text-sm font-semibold">
+                <th className="px-4 py-3 text-center text-sm font-semibold max-lg:sr-only">
                   Pembayaran
                 </th>
-                <th className="px-4 py-3 text-center text-sm font-semibold">
+                <th className="px-4 py-3 text-center text-sm font-semibold max-lg:sr-only">
                   Status
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold">
+                <th className="px-4 py-3 text-left text-sm font-semibold max-lg:sr-only">
                   Tanggal
                 </th>
-                <th className="px-4 py-3 text-center text-sm font-semibold">
+                <th className="px-4 py-3 text-center text-sm font-semibold max-lg:sr-only">
                   Aksi
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-lg:block">
               {filteredSales.map((sale, index) => (
                 <React.Fragment key={sale.id}>
                   <tr
                     onClick={() =>
                       setExpandedSale(expandedSale === sale.id ? null : sale.id)
                     }
-                    className={`border-b border-gray-200 dark:border-slate-800 hover:bg-cyan-50 transition-all cursor-pointer ${
+                    className={`cursor-pointer border-b border-slate-200 transition-colors hover:bg-blue-50 dark:border-slate-700 dark:hover:bg-blue-950/60 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-2 max-lg:p-4 max-lg:[&>td]:p-0 ${
                       isVoid(sale)
-                        ? "bg-red-50/40 dark:bg-red-900/10 opacity-60"
+                        ? "bg-rose-50/40 opacity-60 dark:bg-rose-950/20"
                         : index % 2 === 0
                           ? "bg-white dark:bg-slate-900"
-                          : "bg-gray-50 dark:bg-slate-800"
+                          : "bg-slate-50/60 dark:bg-slate-800/40"
                     }`}
                   >
                     <td className="px-4 py-3">
-                      <div
-                        className={`font-bold text-base text-gray-800 dark:text-slate-100 ${
-                          isVoid(sale)
-                            ? "line-through text-gray-500 dark:text-slate-400"
-                            : ""
+                      <button
+                        type="button"
+                        aria-label={`Rincian ${sale.nomor_faktur}`}
+                        aria-expanded={expandedSale === sale.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedSale(expandedSale === sale.id ? null : sale.id);
+                        }}
+                        className={`text-left text-base font-bold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)] dark:text-cyan-300 dark:focus-visible:outline-[var(--cyan)] ${
+                          isVoid(sale) ? "line-through text-slate-500 dark:text-slate-400" : ""
                         }`}
                       >
                         {sale.nomor_faktur}
-                      </div>
+                      </button>
                       {sale.status_transaksi === "VOIDED" && (
-                        <span className="inline-block mt-1 px-2 py-0.5 bg-red-100 dark:bg-red-900/30 text-red-700 rounded text-xs font-semibold">
+                        <span className="ml-2 inline-block rounded bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800 dark:bg-rose-900/40 dark:text-rose-200">
                           VOID
                         </span>
                       )}
                       {sale.kasir_nama && (
-                        <div className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           Kasir: {sale.kasir_nama}
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="text-base text-gray-800 dark:text-slate-100">
+                    <td className="px-4 py-3 max-lg:col-span-1">
+                      <div className="text-sm font-medium text-slate-800 dark:text-slate-100">
                         {sale.pelanggan_nama ||
                           sale.pelanggan_nama_snapshot || (
-                            <span className="text-gray-400 italic">Umum</span>
+                            <span className="italic text-slate-500 dark:text-slate-400">
+                              Pelanggan Umum
+                            </span>
                           )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="font-bold text-base text-gray-800 dark:text-slate-100">
+                    <td className="px-4 py-3 tabular-nums lg:text-right max-lg:col-start-2 max-lg:row-start-1 max-lg:text-right">
+                      <div className="text-base font-bold text-slate-900 dark:text-slate-100">
                         {formatRupiah(sale.total_jumlah)}
                       </div>
                       {sale.sisa_piutang > 0 && (
-                        <div className="text-sm text-red-600 mt-1">
+                        <div className="mt-0.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
                           Sisa: {formatRupiah(sale.sisa_piutang)}
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-100 dark:bg-slate-800 rounded-lg text-sm font-semibold text-gray-700 dark:text-slate-300">
+                    <td className="px-4 py-3 lg:text-center max-lg:col-span-1">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         {getPaymentMethodIcon(sale.metode_pembayaran)}
                         {sale.metode_pembayaran}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-4 py-3 lg:text-center max-lg:justify-self-end">
                       {getStatusBadge(sale.status_pembayaran)}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="text-base text-gray-700 dark:text-slate-300">
+                    <td className="px-4 py-3 max-lg:col-span-2">
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
                         {formatDate(sale.dibuat_pada)}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td
+                      className="px-4 py-3 text-center max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <MenuAksi
                         labelMenu={`Aksi untuk ${sale.nomor_faktur}`}
                         aksi={[
@@ -967,13 +979,13 @@ export default function TabelRiwayatPenjualan({
 
                   {/* Expanded Row - Items */}
                   {expandedSale === sale.id && sale.items && (
-                    <tr className="bg-gradient-to-r from-cyan-50/50 to-blue-50/50">
-                      <td colSpan={7} className="px-4 py-3">
+                    <tr className="bg-blue-50 dark:bg-blue-950/50 max-lg:block">
+                      <td colSpan={7} className="px-4 py-3 max-lg:block">
                         <div className="text-sm">
-                          <div className="font-semibold text-gray-700 dark:text-slate-300 mb-2">
+                          <div className="mb-2 font-semibold text-[var(--navy)] dark:text-slate-100">
                             Detail Item:
                           </div>
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             {sale.items.map((item, idx) => {
                               const cetakInput = {
                                 jumlah: Number(item.jumlah || 0),
@@ -998,24 +1010,24 @@ export default function TabelRiwayatPenjualan({
                               return (
                                 <div
                                   key={idx}
-                                  className="py-1 px-2 bg-white dark:bg-slate-900/60 rounded"
+                                  className="rounded-lg bg-white px-3 py-2 dark:bg-slate-900"
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex-1">
-                                      <span className="font-semibold text-gray-800 dark:text-slate-100">
+                                  <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+                                    <div className="min-w-0 sm:flex-1">
+                                      <span className="font-semibold text-slate-900 dark:text-slate-100">
                                         {idx + 1}. {getSaleItemNamaTampil(item)}
                                       </span>
                                       {ukuranCetak ? (
-                                        <span className="text-gray-500 dark:text-slate-400 ml-2">
+                                        <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">
                                           Ukuran: {ukuranCetak}
                                         </span>
                                       ) : (
-                                        <span className="text-gray-500 dark:text-slate-400 ml-2">
+                                        <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">
                                           ({item.nama_satuan})
                                         </span>
                                       )}
                                     </div>
-                                    <div className="flex items-center gap-4 text-gray-700 dark:text-slate-300">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-slate-700 dark:text-slate-300 sm:text-sm">
                                       <span>
                                         Qty:{" "}
                                         <span className="font-semibold">
@@ -1034,14 +1046,14 @@ export default function TabelRiwayatPenjualan({
                                         </span>
                                       </span>
                                       <span>=</span>
-                                      <span className="font-semibold text-[#00afef]">
+                                      <span className="font-semibold text-blue-700 dark:text-cyan-300">
                                         Rp{" "}
                                         {(item.subtotal ?? 0).toLocaleString(
                                           "id-ID",
                                         )}
                                       </span>
                                       {typeof item.hpp_total === "number" && (
-                                        <span className="text-slate-500">
+                                        <span className="text-slate-500 dark:text-slate-400">
                                           HPP Rp{" "}
                                           {item.hpp_total.toLocaleString(
                                             "id-ID",
@@ -1139,7 +1151,7 @@ export default function TabelRiwayatPenjualan({
             ref={fakturPromptRef}
             className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
           >
-            <div className="bg-gradient-to-r from-[#00afef] to-[#2266ff] px-5 py-4">
+            <div className="bg-gradient-to-r from-[var(--navy)] to-[var(--blue)] px-5 py-4">
               <h3 className="text-white font-bold text-lg">
                 {fakturPromptMode === "preview"
                   ? "Info untuk Pratinjau Faktur"

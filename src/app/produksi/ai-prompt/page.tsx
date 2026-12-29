@@ -508,42 +508,49 @@ export default function AiPromptPage() {
   return (
     <div className="space-y-6">
       {/* Kartu judul */}
-      <div className="bg-gradient-to-br from-[#00afef] to-[#dc2626] rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center gap-3">
-          <SparklesIcon size={28} className="text-white" />
-          <div>
-            <h2 className="text-2xl font-bold uppercase tracking-wide">Prompt AI</h2>
-            <p className="text-white/90 text-base">Ubah imajinasi pelanggan menjadi prompt gambar siap pakai untuk Generative AI</p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+            <SparklesIcon size={30} className="text-[var(--cyan)]" />
+            Prompt AI
+          </h1>
+          <p className="mt-1 text-sm text-blue-50">
+            Ubah brief pelanggan menjadi prompt gambar siap pakai untuk desain cetak gemiprint
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={resetForm}
+            className="rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+          >
+            Atur Ulang
+          </button>
+          <button
+            type="button"
+            onClick={copyPrompt}
+            className="rounded-lg bg-[var(--cyan)] px-4 py-2 text-sm font-semibold text-[var(--navy)] shadow-sm transition-colors hover:bg-cyan-200"
+          >
+            {copyState === "copied"
+              ? "Tersalin"
+              : copyState === "failed"
+                ? "Gagal menyalin"
+                : "Salin Prompt"}
+          </button>
         </div>
       </div>
-      <section className="rounded-lg border border-cyan-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-base font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={copyPrompt}
-              className="rounded-lg bg-gradient-to-r from-[#00afef] to-[#dc2626] px-4 py-2.5 text-base font-semibold text-white shadow-sm transition-all hover:shadow-md"
-            >
-              {copyState === "copied"
-                ? "Copied"
-                : copyState === "failed"
-                  ? "Gagal copy"
-                  : "Copy Prompt"}
-            </button>
-          </div>
-        </div>
-      </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]">
-        <div className="space-y-6">
+      {copyState === "failed" && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+        >
+          Browser memblokir salin otomatis. Silakan blok teks pada kotak Hasil Prompt lalu salin manual (Ctrl+C). Masukan Anda tetap tersimpan.
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]">
+        <div className="min-w-0 space-y-6">
           <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h3 className="text-xl font-bold text-[#0a1b3d] dark:text-slate-100">
               Arah Desain & Spesifikasi Cetak
@@ -972,29 +979,43 @@ export default function AiPromptPage() {
           </section>
         </div>
 
-        <aside className="xl:sticky xl:top-28 xl:self-start">
-          <section className="rounded-lg border border-[#00afef]/25 bg-white p-5 shadow-sm dark:border-cyan-900/60 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-xl font-bold text-[#0a1b3d] dark:text-slate-100">
-                Hasil Prompt
-              </h3>
-              <span className="rounded-full bg-cyan-50 px-3 py-1 text-sm font-bold text-[#007db0] dark:bg-cyan-950/40 dark:text-cyan-300">
-                {MODELS.find((m) => m.id === modelId)?.badge ?? "Universal"}
-              </span>
+        <aside className="min-w-0 xl:sticky xl:top-24 xl:self-start">
+          <section className="min-w-0 rounded-xl border border-blue-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-bold text-[var(--navy)] dark:text-slate-100">
+                  Hasil Prompt
+                </h3>
+                <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-cyan-200">
+                  {MODELS.find((m) => m.id === modelId)?.badge ?? "Universal"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={copyPrompt}
+                className="rounded-lg bg-[var(--blue)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200"
+              >
+                {copyState === "copied"
+                  ? "Tersalin"
+                  : copyState === "failed"
+                    ? "Gagal menyalin"
+                    : "Salin Prompt"}
+              </button>
             </div>
-            {/* Language toggle */}
-            <div className="mt-3 flex items-center gap-2">
-              <span className="text-sm font-semibold text-gray-500 dark:text-slate-400">Bahasa:</span>
-              <div className="flex rounded-lg border border-gray-300 p-0.5 dark:border-slate-700">
+            {/* Language toggle — pengecualian dwibahasa untuk vendor/model luar */}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Bahasa keluaran:</span>
+              <div className="flex rounded-lg border border-slate-300 p-0.5 dark:border-slate-600">
                 {(["id", "en"] as Language[]).map((lang) => (
                   <button
                     key={lang}
                     type="button"
+                    aria-pressed={language === lang}
                     onClick={() => setLanguage(lang)}
-                    className={`rounded-md px-3 py-1 text-sm font-bold uppercase transition-colors ${
+                    className={`rounded-md px-3 py-1 text-xs font-bold uppercase transition-colors ${
                       language === lang
-                        ? "bg-[#00afef] text-white"
-                        : "text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        ? "bg-[var(--blue)] text-white dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                        : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                     }`}
                   >
                     {lang === "id" ? "Indonesia" : "English"}
@@ -1003,12 +1024,13 @@ export default function AiPromptPage() {
               </div>
             </div>
             {/* Model selector */}
-            <div className="mt-3 flex items-center gap-2">
-              <span className="text-sm font-semibold text-gray-500 dark:text-slate-400 shrink-0">Model AI:</span>
+            <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <span className="shrink-0 text-xs font-semibold text-slate-600 dark:text-slate-400">Model AI:</span>
               <select
+                aria-label="Model AI"
                 value={modelId}
                 onChange={(e) => setModelId(e.target.value as ModelId)}
-                className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-base text-gray-900 outline-none transition focus:border-[#00afef] focus:ring-2 focus:ring-[#00afef]/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="w-full min-w-0 max-w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[var(--blue)] focus:ring-2 focus:ring-[var(--blue)]/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
               >
                 {MODELS.map((model) => (
                   <option key={model.id} value={model.id}>
@@ -1017,7 +1039,7 @@ export default function AiPromptPage() {
                 ))}
               </select>
             </div>
-            <pre className="mt-4 max-h-[calc(100vh-220px)] min-h-[520px] overflow-auto whitespace-pre-wrap rounded-lg border border-gray-200 bg-gray-50 p-4 text-base leading-relaxed text-gray-900 shadow-inner dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100">
+            <pre className="mt-4 max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-900 shadow-inner dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 sm:min-h-[460px]">
               {generatedPrompt}
             </pre>
           </section>

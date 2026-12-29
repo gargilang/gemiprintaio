@@ -17,7 +17,7 @@ export interface BarRingkasKeranjangProps {
 /**
  * Bar ringkas keranjang yang menempel (sticky) di bawah area kerja POS.
  * Menampilkan jumlah item, total, dan aksi cepat: Simpan (parkir),
- * Tersimpan (dropdown), serta tombol utama untuk membuka overlay keranjang.
+ * Tersimpan (dropdown), serta tombol utama untuk membuka keranjang & bayar.
  */
 export default function BarRingkasKeranjang({
   itemCount,
@@ -33,14 +33,15 @@ export default function BarRingkasKeranjang({
 
   return (
     <div className="sticky bottom-0 z-30 -mx-1 px-1 pb-1">
-      <div className="flex items-center gap-3 rounded-2xl border-2 border-[#00afef]/30 bg-gradient-to-r from-cyan-50 to-blue-50 dark:from-slate-800 dark:to-slate-900 shadow-lg px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-200 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 sm:px-4 sm:py-3">
         {/* Ikon keranjang */}
-        <div className="bg-gradient-to-br from-[#00afef] to-[#0088cc] p-2 rounded-lg shadow-sm shrink-0">
+        <div className="shrink-0 rounded-xl bg-[var(--navy)] p-2 text-[var(--cyan)] shadow-sm">
           <svg
-            className="w-5 h-5 text-white"
+            className="h-5 w-5"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
+            aria-hidden="true"
           >
             <path
               strokeLinecap="round"
@@ -53,61 +54,65 @@ export default function BarRingkasKeranjang({
 
         {/* Jumlah item + total */}
         <div className="min-w-0">
-          <p className="text-sm text-gray-500 dark:text-slate-400 leading-tight">
-            {itemCount} item
+          <p className="text-xs font-medium leading-tight text-slate-600 dark:text-slate-300">
+            {itemCount} item di keranjang
           </p>
-          <p className="text-lg font-bold text-[#00afef] leading-tight">
+          <p className="text-lg font-bold leading-tight tabular-nums text-[var(--navy)] dark:text-[var(--cyan)]">
             Rp {total.toLocaleString("id-ID")}
           </p>
         </div>
 
         {/* Aksi cepat */}
-        <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
-          {onParkClick && (
-            <button
-              type="button"
-              onClick={onParkClick}
-              disabled={kosong}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-sm font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-colors hover:bg-emerald-200 dark:hover:bg-emerald-900/50"
-              title="Simpan keranjang"
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-between">
+          <div className="flex items-center gap-2">
+            {onParkClick && (
+              <button
+                type="button"
+                onClick={onParkClick}
+                disabled={kosong}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+                title="Simpan keranjang"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-                />
-              </svg>
-              Simpan
-            </button>
-          )}
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                  />
+                </svg>
+                Simpan
+              </button>
+            )}
 
-          {onLoadParked && onJadikanPenawaran && onDeleteParked && (
-            <DropdownKeranjangTersimpan
-              parkedCarts={parkedCarts}
-              onLoad={onLoadParked}
-              onJadikanPenawaran={onJadikanPenawaran}
-              onDelete={onDeleteParked}
-            />
-          )}
+            {onLoadParked && onJadikanPenawaran && onDeleteParked && (
+              <DropdownKeranjangTersimpan
+                parkedCarts={parkedCarts}
+                onLoad={onLoadParked}
+                onJadikanPenawaran={onJadikanPenawaran}
+                onDelete={onDeleteParked}
+              />
+            )}
+          </div>
 
           <button
             type="button"
             onClick={onOpenOverlay}
             disabled={kosong}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-[#00afef] to-[#2266ff] text-white font-bold text-base hover:from-[#0099dd] hover:to-[#1955ee] transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--blue)] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--cyan)] dark:text-[var(--navy)] dark:hover:bg-cyan-200 max-sm:flex-1 sm:px-5 sm:text-base"
           >
             <svg
-              className="w-5 h-5"
+              className="h-5 w-5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
