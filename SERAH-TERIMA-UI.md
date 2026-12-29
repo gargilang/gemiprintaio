@@ -2,6 +2,15 @@
 
 Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum mulai. Pekerjaan ini mencakup halaman web Next.js. Pertahankan alur bisnis yang digunakan sehari-hari.
 
+## Mulai di sini untuk Gemini
+
+**Prioritas berikutnya adalah memperbaiki lima halaman dokumen yang sudah ada di pratinjau.** Pemilik lebih menyukai hasil pada delapan halaman di kelompok pertama dan kedua. Gunakan halaman tersebut sebagai acuan mutu. Masukan ini tidak memberi izin penerbitan.
+
+1. Baca [panduan pelaksanaan dan 20 gambar hasil Chromium](docs/acuan-ui/README.md). Buka pasangan gambar Pembelian sebelum mengerjakan Penawaran.
+2. Ikuti [petunjuk tiap halaman](docs/acuan-ui/HALAMAN.md). Kelompok A berisi Penawaran, Pesanan Pembelian, Surat Jalan, Retur Pembelian dan Retur Penjualan. Kelompok B dimulai dengan POS dan SPK. Urutan ini usulan untuk sesi berikutnya, total empat kelompok lanjutan A–D.
+3. [Prompt untuk memulai, melanjutkan dan meninjau ulang](docs/acuan-ui/PROMPT.md) dapat langsung disalin pemilik. Untuk menghemat konteks, cukup buka acuan yang relevan dengan tugas saat ini.
+4. Nilai hasil dari pekerjaan yang bisa diselesaikan pengguna. Perubahan warna dan judul saja belum cukup. Periksa baris, rincian, aksi, editor dan dialog pada layar sempit serta lebar. Simpan hasil nyata dan batasan pengujian setelah setiap halaman.
+
 ## Keputusan pemilik yang berlaku lintas sesi
 
 - **Kerjakan dan tampilkan perubahan secara lokal dahulu.** Periksa sendiri setiap halaman, perbarui berkas ini setelah setiap halaman selesai, lalu serahkan sekitar lima halaman sekaligus untuk ditinjau pemilik. Tidak perlu meminta persetujuan di antara halaman. Simpan komit lokal setelah verifikasi. Tunda `git push`, penerbitan Vercel, dan penggabungan ke `main` sampai pemilik secara eksplisit meminta penerbitan bersama. Ini menggantikan aturan penerbitan otomatis di AGENTS.md untuk proyek desain ini.
@@ -14,7 +23,7 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 1. Jalankan `git status -sb`, `git log -5 --oneline`, dan `git worktree list`. Cabang lokal awal untuk mengumpulkan hasil adalah `desain/pembaruan-web`. Lanjutkan dari komit lokal terbaru agar pekerjaan yang belum diterbitkan tetap terbawa. Ikuti alur worktree di AGENTS.md untuk perubahan terencana. Integrasikan hasil terverifikasi ke cabang lokal yang sedang dilayani server.
 2. Cek [Data Barang lokal](http://127.0.0.1:3000/barang). Bila server sudah aktif, gunakan kembali. Jika belum, jalankan `npm run dev:web -- --hostname 127.0.0.1` dari direktori yang memuat perubahan. Gunakan Node.js 22 dan npm. Halaman masuk muncul jika belum ada sesi.
 3. Pada pemeriksaan terakhir, `.env.local` di akar proyek menunjuk ke Supabase cloud dan permintaan HEAD ke tabel barang berhasil. Pastikan tidak ada konfigurasi lain yang menimpanya. Jangan mencetak atau menyimpan kunci di Git. Worktree baru mungkin tidak memiliki berkas lingkungan lokal.
-4. Periksa dahulu perubahan lokal yang belum masuk komit untuk Retur Pembelian, Pesanan Pembelian, Penawaran, Surat Jalan, Retur Penjualan, POS dan SPK. Jangan menimpa pekerjaan itu. Ikuti urutan tabel untuk kelompok berikutnya kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
+4. Periksa perubahan lokal untuk tujuh halaman di bawah. Saat panduan ditulis, kode dan uji halaman itu belum masuk komit. Pastikan worktree memuat pekerjaan lokal yang terkait dan pertahankan fitur yang sudah ada. Urutan pelaksanaan mengikuti kelompok A–D kecuali pemilik mengubah prioritas. Buka gambar terkait di sample, periksa fitur nyata, dan ikuti pola Data Barang. Gunakan kembali [JudulDaftar](src/components/JudulDaftar.tsx) bila sesuai.
 5. Setelah sekitar lima halaman, berikan tautan lokal sekaligus kepada pemilik. Catat komit lokal, pengujian, masukan, dan halaman berikutnya. Bedakan hasil yang siap ditinjau dari hasil yang telah disetujui.
 
 ## Acuan desain
@@ -38,8 +47,14 @@ Diperbarui 28 Desember 2026. Baca [AGENTS.md](AGENTS.md) dan berkas ini sebelum 
 | 3 | Opname Stok | Siap ditinjau bersama kelompok kedua |
 | 3 | Riwayat Mutasi Stok | Siap ditinjau bersama kelompok kedua |
 | 3 | Pembelian | Siap ditinjau bersama kelompok kedua |
-| 3 | Retur Pembelian, Pesanan Pembelian | Belum dikerjakan |
-| 4 | Penawaran, Surat Jalan, Retur Penjualan, POS / Kasir, SPK, Pengambilan, Prompt AI | Belum dikerjakan |
+| 3 | Retur Pembelian | Revisi lokal · kelompok A |
+| 3 | Pesanan Pembelian | Revisi lokal · kelompok A |
+| 4 | Penawaran | Revisi lokal · kelompok A |
+| 4 | Surat Jalan | Revisi lokal · kelompok A |
+| 4 | Retur Penjualan | Revisi lokal · kelompok A |
+| 4 | POS / Kasir | Revisi lokal · kelompok B |
+| 4 | SPK | Revisi lokal · kelompok B |
+| 4 | Pengambilan, Prompt AI | Belum dikerjakan |
 | 5 | Buku Keuangan, Piutang, Hutang, Laporan, Log Audit dan tab Laporan PPN | Belum dikerjakan |
 | 6 | Beranda, Pengaturan Umum, Notifikasi, Manajemen Pengguna, Masuk | Belum dikerjakan |
 
@@ -67,9 +82,27 @@ Urutan ini usulan. Ikuti pilihan terbaru pemilik bila berbeda.
 
 ## Pemeriksaan tiga halaman
 
-- Atas permintaan pemilik, gabungkan tiga halaman beserta kelompok pertama ke `main` lokal dan cabang pratinjau `desain/pembaruan-web`. Tidak ada penerbitan atau pengiriman ke repositori jarak jauh. Tujuh halaman lain di direktori pratinjau berada di luar komit ini.
+- Atas permintaan pemilik, tiga halaman beserta kelompok pertama sudah digabungkan pada komit `5a19e68` ke `main` lokal dan cabang pratinjau `desain/pembaruan-web`. Tidak ada penerbitan atau pengiriman ke repositori jarak jauh. Tujuh halaman lain di direktori pratinjau berada di luar komit ini.
 - Di worktree `.worktrees/desain-tiga`, pemeriksaan tipe, kompilasi produksi dengan konfigurasi uji, ESLint serta 25 uji Jest dalam tujuh rangkaian lulus. Chromium memeriksa halaman terisolasi dalam kedua tema pada lebar 320, 390, 1024 dan 1320 piksel. Semua interaksi memakai data tiruan. Pengujian tidak memakai akun produksi.
 - Pertahankan isi utama yang langsung terlihat, susun baris menjadi kartu berlabel pada layar sempit, dan uji juga formulir yang dibuka dari daftar. Untuk transaksi, periksa kembali satuan, status, angka ringkasan dan aksi yang diizinkan.
+
+## Tujuh halaman lokal yang perlu ditinjau ulang
+
+Catatan di bawah mendeskripsikan versi awal sebelum revisi A dan B. Hasil uji lama hanya berlaku untuk versi tersebut. Ganti catatan tiap halaman setelah revisi dan verifikasi baru.
+
+- [Retur Pembelian](http://127.0.0.1:3000/retur-pembelian) — `JudulDaftar` merek gemiprint, pencarian & ringkasan (retur, pengurangan hutang, refund), kepala tabel biru tua, tautan pembelian asal, serta formulir Buat Retur terpisah dalam `ModalFormShell` dengan validasi dan `DialogKonfirmasi`. Dua uji Jest dan ESLint lulus.
+
+- [Pesanan Pembelian](http://127.0.0.1:3000/pesanan-pembelian) — Kartu judul merek gemiprint, tombol simpan biru/sian, filter status (Semua/Draf/Dipesan/Sebagian/Selesai) berhitungan aktual, pencarian nomor PO & vendor, serta lencana status berbahasa Indonesia. Satu uji Jest dan ESLint lulus.
+
+- [Penawaran](http://127.0.0.1:3000/penawaran) — Kartu judul merek gemiprint, tombol simpan biru/sian, filter status (Semua/Draf/Terkirim/Jadi Faktur/Dibatalkan) berhitungan aktual, pencarian nomor & pelanggan, kepala tabel biru tua, dan lencana status berwarna. Satu uji Jest dan ESLint lulus.
+
+- [Surat Jalan](http://127.0.0.1:3000/surat-jalan) — `JudulDaftar` merek gemiprint dengan tombol Buat Surat Jalan sian, filter status (Semua/Draf/Terkirim/Diterima/Batal) berhitungan aktual, pencarian, dan kepala tabel biru tua. Satu uji Jest (`SuratJalanTable`) dan ESLint lulus.
+
+- [Retur Penjualan](http://127.0.0.1:3000/retur-penjualan) — `JudulDaftar` merek gemiprint, pencarian & ringkasan (retur, pengurangan piutang, refund), kepala tabel biru tua, tautan faktur asal, serta formulir Buat Retur terpisah dalam `ModalFormShell` dengan validasi dan `DialogKonfirmasi`. Dua uji Jest dan ESLint lulus.
+
+- [POS / Kasir](http://127.0.0.1:3000/pos) — Kartu judul merek gemiprint dengan status kasir aktif, tombol Bayar Piutang sian, kepala tabel Riwayat Penjualan biru tua, dan permukaan rapi dalam tema terang dan gelap tanpa mengubah alur kasir. ESLint lulus tanpa galat baru.
+
+- [SPK](http://127.0.0.1:3000/produksi/spk) — Kartu judul merek gemiprint dengan tombol Muat Ulang sian, filter status chip (Semua/Menunggu/Proses/Siap Diambil/Selesai) berhitungan aktual, pencarian & filter prioritas, dan kepala tabel biru tua. ESLint lulus.
 
 ## Verifikasi kelompok pertama
 
