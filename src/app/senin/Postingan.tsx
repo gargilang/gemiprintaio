@@ -31,7 +31,7 @@ function Identitas({ papan, k }: Konten) {
   const orang = nama(papan, k.pembuat);
   return (
     <span className="flex items-center gap-2">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-base font-semibold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 text-lg font-semibold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100">
         {orang[0].toUpperCase()}
       </span>
       <span className="min-w-0">
@@ -41,7 +41,7 @@ function Identitas({ papan, k }: Konten) {
         </span>
       </span>
       {k.baru && (
-        <span className="ml-auto rounded-full bg-indigo-600 px-2 py-1 text-xs font-semibold text-white dark:bg-indigo-500 dark:text-white">
+        <span className="ml-auto rounded-full bg-indigo-600 px-2 py-1 text-base font-semibold text-white dark:bg-indigo-500 dark:text-white">
           Baru
         </span>
       )}
@@ -86,13 +86,13 @@ export function Kartu({ papan, k, buka }: Konten & { buka: () => void }) {
     <button
       onClick={buka}
       className={
-        "mb-4 block w-full break-inside-avoid space-y-3 rounded-2xl border p-5 text-left text-sm shadow-sm transition hover:-translate-y-0.5 hover:shadow-md [overflow-wrap:anywhere] " +
+        "mb-4 block w-full break-inside-avoid space-y-3 rounded-2xl border p-5 text-left text-lg shadow-sm transition hover:-translate-y-0.5 hover:shadow-md [overflow-wrap:anywhere] " +
         (warna[k.warna] ?? warna.putih)
       }
     >
       <Identitas papan={papan} k={k} />
       {k.judul && (
-        <span className="line-clamp-3 text-lg font-bold">{k.judul}</span>
+        <span className="line-clamp-3 text-2xl font-bold">{k.judul}</span>
       )}
       {k.isi && (
         <span className="line-clamp-6 whitespace-pre-wrap">{k.isi}</span>
@@ -135,7 +135,7 @@ export function Kartu({ papan, k, buka }: Konten & { buka: () => void }) {
         k.status !== "Belum Dimulai" ? (
           <span
             className={
-              "rounded-lg px-2 py-1 text-xs font-semibold " + status[k.status]
+              "rounded-lg px-2 py-1 text-base font-semibold " + status[k.status]
             }
           >
             {k.status}
@@ -196,7 +196,7 @@ export function Rincian({
       }
     >
       <Identitas papan={papan} k={k} />
-      {k.judul && <h3 className="text-xl font-bold">{k.judul}</h3>}
+      {k.judul && <h3 className="text-2xl font-bold">{k.judul}</h3>}
       {k.isi && <p className="whitespace-pre-wrap">{k.isi}</p>}
       <Pratinjau kiriman={k.id} daftar={k.lampiran} />
       {!!k.daftar.length && (
@@ -206,7 +206,7 @@ export function Rincian({
             return (
               <label key={indeks} className="flex items-center gap-3 py-2">
                 <input
-                  className="size-4 shrink-0"
+                  className="size-5 shrink-0"
                   type="checkbox"
                   disabled={k.arsip}
                   checked={!!tanda}
@@ -257,7 +257,7 @@ export function Rincian({
           <select
             aria-label="Status tugas"
             className={
-              "max-w-44 rounded-xl p-2.5 font-semibold " + status[k.status]
+              "max-w-full rounded-xl p-2.5 font-semibold " + status[k.status]
             }
             value={k.status}
             onChange={(e) =>

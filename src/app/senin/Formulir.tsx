@@ -226,7 +226,7 @@ export function Formulir({
             maxLength={200}
             value={judul}
             onChange={(e) => beriJudul(e.target.value)}
-            className="w-full bg-transparent p-1 text-lg font-bold dark:bg-transparent"
+            className="w-full bg-transparent p-1 text-2xl font-bold dark:bg-transparent"
           />
           <textarea
             maxLength={12000}
