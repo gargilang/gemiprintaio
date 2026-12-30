@@ -271,7 +271,7 @@ export default function Masuk() {
               {daftar && (
                 <div>
                   <label className={label} htmlFor="surel">
-                    Surel{" "}
+                    Email{" "}
                     <span className="font-normal text-slate-500 dark:text-slate-400">
                       (opsional)
                     </span>
