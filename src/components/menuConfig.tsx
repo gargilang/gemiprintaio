@@ -352,14 +352,14 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <SettingsIcon size={18} />,
         label: "Umum",
         color: "from-gray-500 to-gray-600",
-        allowedRoles: ADMIN_ONLY,
+        // Terlihat untuk semua peran (aksi ubah pengaturan sensitif tetap dijaga di server).
       },
       {
         href: "/pengaturan/notifikasi",
         icon: <AuditLogIcon size={18} />,
         label: "Notifikasi",
         color: "from-slate-600 to-slate-900",
-        allowedRoles: ADMIN_ONLY,
+        // Terlihat untuk semua peran.
       },
       {
         href: "/pengguna",
