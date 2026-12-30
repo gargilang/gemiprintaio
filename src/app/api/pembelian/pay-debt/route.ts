@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     if (error instanceof AuthGuardError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    const msg = error?.message || "Failed to process payment";
+    const msg = error?.message || "Gagal memproses pembayaran hutang";
     if (
       msg.includes("harus diisi") ||
       msg.includes("harus lebih") ||

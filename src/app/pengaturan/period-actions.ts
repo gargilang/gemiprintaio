@@ -9,6 +9,7 @@ import {
 
 export async function listAccountingPeriodsAction() {
   try {
+    await requireAdminOrManager();
     return await listAccountingPeriods();
   } catch (error) {
     console.error("Error in listAccountingPeriodsAction:", error);

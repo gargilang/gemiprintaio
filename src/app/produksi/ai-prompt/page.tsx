@@ -545,7 +545,7 @@ export default function AiPromptPage() {
           role="alert"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
         >
-          Browser memblokir salin otomatis. Silakan blok teks pada kotak Hasil Prompt lalu salin manual (Ctrl+C). Masukan Anda tetap tersimpan.
+          Browser memblokir salin otomatis. Silakan blok teks pada kotak Hasil Prompt lalu salin manual (Ctrl+C). Masukan kamu tetap tersimpan.
         </div>
       )}
 

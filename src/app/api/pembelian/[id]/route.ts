@@ -33,7 +33,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching purchase:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch purchase" },
+      { error: error.message || "Gagal memuat detail pembelian" },
       { status: 500 }
     );
   }
@@ -80,7 +80,7 @@ export async function PUT(
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error("Error updating purchase:", error);
-    const msg = error?.message || "Failed to update purchase";
+    const msg = error?.message || "Gagal memperbarui pembelian";
     if (msg.includes("tidak ditemukan")) {
       return NextResponse.json({ error: msg }, { status: 404 });
     }
@@ -107,7 +107,7 @@ export async function DELETE(
     }
     console.error("Error voiding purchase:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to void purchase" },
+      { error: error.message || "Gagal membatalkan pembelian" },
       { status: 500 }
     );
   }

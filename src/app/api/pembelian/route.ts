@@ -18,7 +18,7 @@ export async function GET(_req: NextRequest) {
   } catch (error: any) {
     console.error("Error fetching purchases:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch purchases" },
+      { error: error.message || "Gagal memuat data pembelian" },
       { status: 500 }
     );
   }
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error("Error creating purchase:", error);
-    const msg = error.message || "Failed to create purchase";
+    const msg = error.message || "Gagal mencatat pembelian";
     const conflict = msg.includes("Nomor faktur sudah digunakan");
     return NextResponse.json(
       { error: msg },

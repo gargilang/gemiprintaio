@@ -15,7 +15,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching categories:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch categories" },
+      { error: error.message || "Gagal memuat daftar kategori" },
       { status: 500 }
     );
   }
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Error creating category:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create category" },
+      { error: error.message || "Gagal menambahkan kategori" },
       { status: 500 }
     );
   }

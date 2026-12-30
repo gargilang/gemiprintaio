@@ -1225,7 +1225,7 @@ export default function POSPage() {
     setConfirmDialog({
       show: true,
       title: "Batalkan Pembayaran Piutang",
-      message: `Apakah Anda yakin ingin membatalkan pembayaran piutang untuk transaksi ${
+      message: `Apakah kamu yakin ingin membatalkan pembayaran piutang untuk transaksi ${
         sale.nomor_faktur
       }?\n\nPelanggan: ${
         sale.pelanggan_nama || "Pelanggan Umum"

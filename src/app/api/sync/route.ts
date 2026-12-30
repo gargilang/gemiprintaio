@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Invalid action. Use: push, pull, sync-cycle, stats, metrics, or process-queue",
+              "Aksi tidak valid. Gunakan: push, pull, sync-cycle, stats, metrics, atau process-queue",
           },
           { status: 400 },
         );

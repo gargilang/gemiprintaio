@@ -29,7 +29,7 @@ type QueueOp = {
 export async function POST(request: NextRequest) {
   const session = await getSession();
   if (!session?.uid) {
-    return apiError("Unauthorized", 401);
+    return apiError("Silakan masuk terlebih dahulu.", 401);
   }
   if (session.role === "demo") {
     return apiError("Akun demo tidak dapat melakukan perubahan data", 403);
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return apiError("Invalid JSON body", 400);
+    return apiError("Format JSON permintaan tidak valid", 400);
   }
 
   const queue = Array.isArray(body.queue) ? body.queue : [];

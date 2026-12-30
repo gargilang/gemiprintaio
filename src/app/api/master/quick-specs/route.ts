@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("Error fetching quick specs:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch quick specs" },
+      { error: error.message || "Gagal memuat spesifikasi cepat" },
       { status: 500 }
     );
   }
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Error creating quick spec:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create quick spec" },
+      { error: error.message || "Gagal menambahkan spesifikasi cepat" },
       { status: 500 }
     );
   }

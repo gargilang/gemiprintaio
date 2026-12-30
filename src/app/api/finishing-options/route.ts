@@ -20,7 +20,7 @@ export async function GET() {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to fetch finishing options",
+        error: error.message || "Gagal memuat opsi finishing",
       },
       { status: 500 }
     );

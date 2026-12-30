@@ -55,7 +55,7 @@ export async function POST(request: Request) {
         { status: error.status },
       );
     }
-    const msg = error?.message || "Failed to process receivable payment";
+    const msg = error?.message || "Gagal memproses pembayaran piutang";
     if (
       msg.includes("tidak ditemukan") ||
       msg.includes("melebihi") ||

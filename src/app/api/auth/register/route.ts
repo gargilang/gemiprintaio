@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const limited = await limitOrPass(registerLimiter, request, "register");
   if (!limited.ok) {
-    return apiError("Too many attempts", 429);
+    return apiError("Terlalu banyak percobaan. Coba lagi beberapa saat.", 429);
   }
 
   try {

@@ -298,7 +298,7 @@ export default function PeriodCloseTab() {
         ) : periods.length === 0 ? (
           <div className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
             Belum ada periode tercatat. Sistem akan membuat catatan otomatis
-            saat Anda menutup periode pertama.
+            saat kamu menutup periode pertama.
           </div>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-700">

@@ -21,7 +21,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching vendor:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch vendor" },
+      { error: error.message || "Gagal memuat data vendor" },
       { status: 500 },
     );
   }
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Error creating vendor:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create vendor" },
+      { error: error.message || "Gagal menambahkan vendor" },
       { status: 500 },
     );
   }
@@ -171,7 +171,7 @@ export async function PUT(req: NextRequest) {
     }
     console.error("Error updating vendor:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update vendor" },
+      { error: error.message || "Gagal memperbarui vendor" },
       { status: 500 },
     );
   }
@@ -217,7 +217,7 @@ export async function DELETE(req: NextRequest) {
     }
     console.error("Error deleting vendor:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete vendor" },
+      { error: error.message || "Gagal menghapus vendor" },
       { status: 500 },
     );
   }

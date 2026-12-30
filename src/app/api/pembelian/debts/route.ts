@@ -12,7 +12,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching debts:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch debts" },
+      { error: error.message || "Gagal memuat data hutang" },
       { status: 500 }
     );
   }

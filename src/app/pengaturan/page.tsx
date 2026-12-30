@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { SettingsIcon } from "@/components/icons/PageIcons";
+import { fetchSessionUser, getCachedSessionUser } from "@/lib/client-session";
 import PpnTab from "./PpnTab";
 import PeriodCloseTab from "./PeriodCloseTab";
 import { CompanyTab } from "./PengaturanTokoTab";
@@ -42,18 +43,42 @@ const TABS: Array<{ id: TabType; label: string; ringkasan: string }> = [
 export default function SettingsPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+  const [role, setRole] = useState<string | null>(() =>
+    typeof window !== "undefined"
+      ? (getCachedSessionUser()?.role ?? null)
+      : null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchSessionUser().then((user) => {
+      if (!cancelled && user?.role) setRole(user.role);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const canSeePeriodClose = role === "admin" || role === "manager";
+  const visibleTabs = useMemo(
+    () => (canSeePeriodClose ? TABS : TABS.filter((t) => t.id !== "period")),
+    [canSeePeriodClose],
+  );
+
   const initialTab: TabType =
     tabParam === "setup" ||
     tabParam === "company" ||
     tabParam === "system" ||
     tabParam === "ppn" ||
-    tabParam === "period"
+    (tabParam === "period" && canSeePeriodClose)
       ? (tabParam as TabType)
       : tabParam === "materials"
         ? "setup"
         : "system";
 
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
+  const effectiveTab: TabType =
+    activeTab === "period" && !canSeePeriodClose ? "system" : activeTab;
 
   // Lazy-mount (U-C3): hanya tab yang sudah pernah dibuka yang di-render. Saat
   // muat awal hanya 1 tab yang mount (bukan 5 permintaan paralel). Setelah dibuka,
@@ -64,6 +89,7 @@ export default function SettingsPage() {
   );
 
   const selectTab = (id: TabType) => {
+    if (id === "period" && !canSeePeriodClose) return;
     setActiveTab(id);
     setVisitedTabs((prev) => {
       if (prev.has(id)) return prev;
@@ -73,7 +99,8 @@ export default function SettingsPage() {
     });
   };
 
-  const tabAktif = TABS.find((tab) => tab.id === activeTab) ?? TABS[0];
+  const tabAktif =
+    visibleTabs.find((tab) => tab.id === effectiveTab) ?? visibleTabs[0];
 
   return (
     <div className="space-y-6">
@@ -107,8 +134,8 @@ export default function SettingsPage() {
           aria-label="Bagian Pengaturan Umum"
           className="flex flex-wrap gap-2"
         >
-          {TABS.map((tab) => {
-            const dipilih = activeTab === tab.id;
+          {visibleTabs.map((tab) => {
+            const dipilih = effectiveTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -131,18 +158,18 @@ export default function SettingsPage() {
         </div>
         <p className="mt-2.5 px-1 text-xs text-slate-600 dark:text-slate-300">
           {tabAktif.ringkasan}. Perubahan yang belum disimpan tetap tersimpan
-          sementara saat Anda berpindah tab.
+          sementara saat kamu berpindah tab.
         </p>
       </div>
 
       {/* Isi Tab — tetap terpasang dengan CSS hidden agar draf tidak hilang */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-        {visitedTabs.has("system") && (
+        {(visitedTabs.has("system") || effectiveTab === "system") && (
           <div
             role="tabpanel"
             id="panel-system"
             aria-labelledby="tab-system"
-            className={activeTab === "system" ? undefined : "hidden"}
+            className={effectiveTab === "system" ? undefined : "hidden"}
           >
             <SystemTab />
           </div>
@@ -152,7 +179,7 @@ export default function SettingsPage() {
             role="tabpanel"
             id="panel-company"
             aria-labelledby="tab-company"
-            className={activeTab === "company" ? undefined : "hidden"}
+            className={effectiveTab === "company" ? undefined : "hidden"}
           >
             <CompanyTab />
           </div>
@@ -162,7 +189,7 @@ export default function SettingsPage() {
             role="tabpanel"
             id="panel-setup"
             aria-labelledby="tab-setup"
-            className={activeTab === "setup" ? undefined : "hidden"}
+            className={effectiveTab === "setup" ? undefined : "hidden"}
           >
             <SetupTab />
           </div>
@@ -172,17 +199,17 @@ export default function SettingsPage() {
             role="tabpanel"
             id="panel-ppn"
             aria-labelledby="tab-ppn"
-            className={activeTab === "ppn" ? undefined : "hidden"}
+            className={effectiveTab === "ppn" ? undefined : "hidden"}
           >
             <PpnTab />
           </div>
         )}
-        {visitedTabs.has("period") && (
+        {canSeePeriodClose && visitedTabs.has("period") && (
           <div
             role="tabpanel"
             id="panel-period"
             aria-labelledby="tab-period"
-            className={activeTab === "period" ? undefined : "hidden"}
+            className={effectiveTab === "period" ? undefined : "hidden"}
           >
             <PeriodCloseTab />
           </div>

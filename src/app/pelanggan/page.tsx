@@ -251,7 +251,7 @@ export default function PelangganPage() {
             <SearchIcon size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input
               type="search"
-              aria-label="Cari nama, surel, telepon, perusahaan atau alamat"
+              aria-label="Cari nama, email, telepon, perusahaan atau alamat"
               placeholder="Cari pelanggan..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -401,7 +401,7 @@ export default function PelangganPage() {
 
             <div>
               <label htmlFor="pelanggan-email" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                Surel
+                Email
               </label>
               <input
                 type="email"

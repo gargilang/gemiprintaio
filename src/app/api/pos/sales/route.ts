@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         { status: error.status },
       );
     }
-    const msg = error?.message || "Failed to create sale";
+    const msg = error?.message || "Gagal mencatat penjualan";
     if (
       msg.includes("kosong") ||
       msg.includes("lebih dari 0") ||

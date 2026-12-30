@@ -39,7 +39,7 @@ export async function PATCH(
     if (error instanceof AuthGuardError) {
       return apiError(error.message, error.status);
     }
-    return apiError("Failed to update cash book entry", 500, error);
+    return apiError("Gagal memperbarui data buku kas", 500, error);
   }
 }
 
@@ -63,7 +63,7 @@ export async function DELETE(
     const outcome = await clearCashBookManualOverride(id, field);
 
     if (outcome === "invalid_field") {
-      return NextResponse.json({ error: "Invalid field" }, { status: 400 });
+      return NextResponse.json({ error: "Kolom tidak valid" }, { status: 400 });
     }
     if (outcome === "not_found") {
       return NextResponse.json(
@@ -80,6 +80,6 @@ export async function DELETE(
     if (error instanceof AuthGuardError) {
       return apiError(error.message, error.status);
     }
-    return apiError("Failed to remove override", 500, error);
+    return apiError("Gagal menghapus penggantian nilai", 500, error);
   }
 }

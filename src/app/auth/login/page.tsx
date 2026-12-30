@@ -208,7 +208,7 @@ export default function Masuk() {
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {daftar
                 ? "Daftarkan akun untuk menunggu aktivasi administrator."
-                : "Masuk dengan akun Anda untuk mulai bekerja di gemiprint."}
+                : "Masuk dengan akun kamu untuk mulai bekerja di gemiprint."}
             </p>
           </div>
 
@@ -242,7 +242,7 @@ export default function Masuk() {
                     name="nama_lengkap"
                     required
                     autoComplete="name"
-                    placeholder="Nama lengkap Anda"
+                    placeholder="Nama lengkap kamu"
                   />
                 </div>
               )}
@@ -271,7 +271,7 @@ export default function Masuk() {
               {daftar && (
                 <div>
                   <label className={label} htmlFor="surel">
-                    Surel{" "}
+                    Email{" "}
                     <span className="font-normal text-slate-500 dark:text-slate-400">
                       (opsional)
                     </span>

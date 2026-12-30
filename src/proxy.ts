@@ -128,7 +128,7 @@ export async function proxy(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return applyApiCors(
         request,
-        NextResponse.json({ error: "Server misconfigured" }, { status: 503 })
+        NextResponse.json({ error: "Konfigurasi server belum lengkap" }, { status: 503 })
       );
     }
     return NextResponse.redirect(new URL("/auth/login", request.url));
@@ -141,7 +141,7 @@ export async function proxy(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return applyApiCors(
         request,
-        NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+        NextResponse.json({ error: "Silakan masuk terlebih dahulu" }, { status: 401 })
       );
     }
     return NextResponse.redirect(new URL("/auth/login", request.url));
@@ -169,7 +169,7 @@ export async function proxy(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return applyApiCors(
         request,
-        NextResponse.json({ error: "Session invalid" }, { status: 401 })
+        NextResponse.json({ error: "Sesi tidak valid. Silakan masuk kembali." }, { status: 401 })
       );
     }
     return NextResponse.redirect(new URL("/auth/login", request.url));

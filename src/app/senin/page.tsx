@@ -46,7 +46,7 @@ const pilihan = [
   "Tugas Saya",
   "Belum Diambil",
   "Mendesak",
-  "Disematkan",
+  "Pin",
   "Selesai",
   "Arsip",
 ] as const;
@@ -157,7 +157,7 @@ function PapanKerja() {
         (filter === "Mendesak" &&
           item.prioritas !== "mendesak" &&
           item.prioritas !== "segera") ||
-        (filter === "Disematkan" && !item.semat) ||
+        (filter === "Pin" && !item.semat) ||
         (filter === "Selesai" && item.status !== "Selesai")
       )
         return false;
@@ -202,7 +202,7 @@ function PapanKerja() {
             aksi: "atur",
             id: item.id,
             semat: !item.semat,
-          }).catch(() => setGalat("Gagal mengubah sematan postingan."))
+          }).catch(() => setGalat("Gagal mengubah pin postingan."))
         }
       />
     );
@@ -464,7 +464,7 @@ function PapanKerja() {
                 kumpulan.length > 0 && (
                   <section key={String(semat)}>
                     <h3 className="mb-3 text-lg font-bold">
-                      {semat ? "Disematkan" : "Postingan Terbaru"}{" "}
+                      {semat ? "Pin" : "Postingan Terbaru"}{" "}
                       <span className={redup}>· {kumpulan.length}</span>
                     </h3>
                     <div

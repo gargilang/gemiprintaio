@@ -6,6 +6,7 @@ import UsersPage from "../page";
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
+  usePathname: () => "/pengguna",
 }));
 
 const mockFetchSessionUser = jest.fn();
@@ -108,7 +109,7 @@ describe("Halaman Manajemen Pengguna", () => {
     render(<UsersPage />);
 
     expect(await screen.findByText("Aldo Rachman")).toBeInTheDocument();
-    expect(screen.getByText("Akun Anda")).toBeInTheDocument();
+    expect(screen.getByText("Akun Kamu")).toBeInTheDocument();
 
     // Untuk akun sendiri hanya 1 aksi (Ubah Pengguna) -> MenuAksi merender tombol langsung tanpa Hapus/Nonaktifkan
     expect(
@@ -167,5 +168,60 @@ describe("Halaman Manajemen Pengguna", () => {
       screen.queryByRole("button", { name: /Tambah Pengguna/i }),
     ).not.toBeInTheDocument();
     expect(screen.getAllByText("Hanya lihat").length).toBeGreaterThan(0);
+  });
+
+  it("mengizinkan peran selain admin melihat akun sendiri di Kelola Pengguna untuk ubah nama dan sandi", async () => {
+    const operatorUser = {
+      id: "u-op",
+      nama_pengguna: "budi",
+      nama_lengkap: "Budi Operator",
+      email: "budi@example.com",
+      role: "operator" as const,
+      aktif_status: 1,
+    };
+    mockGetCachedSessionUser.mockReturnValue(operatorUser);
+    mockFetchSessionUser.mockResolvedValue(operatorUser);
+    mockGetUsers.mockResolvedValue([operatorUser]);
+    mockUpdateUser.mockResolvedValue(undefined);
+    mockChangePassword.mockResolvedValue(undefined);
+
+    render(<UsersPage />);
+
+    expect(await screen.findByText("Budi Operator")).toBeInTheDocument();
+    expect(screen.getByText("Akun Kamu")).toBeInTheDocument();
+    expect(screen.queryByText("Aldo Rachman")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Tambah Pengguna/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: /Kelola Pengguna/i }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    // Buka modal ubah akun sendiri: tidak ada pilihan Peran atau status aktif
+    fireEvent.click(screen.getByRole("button", { name: "Ubah Akun" }));
+    expect(await screen.findByText("Ubah Akun Saya")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Peran")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Pengguna Aktif/i)).not.toBeInTheDocument();
+
+    // Ubah nama lengkap & kata sandi
+    fireEvent.change(screen.getByLabelText(/Nama Lengkap/i), {
+      target: { value: "Budi Santoso" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi/i), {
+      target: { value: "sandibaru123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => {
+      expect(mockUpdateUser).toHaveBeenCalledWith("u-op", {
+        email: "budi@example.com",
+        nama_lengkap: "Budi Santoso",
+      });
+      expect(mockChangePassword).toHaveBeenCalledWith(
+        "u-op",
+        "",
+        "sandibaru123",
+      );
+    });
   });
 });

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { addNotificationLog } from "@/lib/notification-log";
+import { formatNotifikasiUntukTampil } from "@/lib/pesan-notifikasi";
 
 export interface NotificationToastProps {
   type: "success" | "error";
@@ -69,9 +70,18 @@ export default function ToastNotifikasi({
   message,
 }: NotificationToastProps) {
   const pathname = usePathname();
+  const { pesan: pesanTampil, kode } = formatNotifikasiUntukTampil(
+    type,
+    message,
+  );
+  const pesanTersimpan = kode ? `[${kode}] ${pesanTampil}` : pesanTampil;
 
   useEffect(() => {
-    const entry = addNotificationLog({ type, message, pathname });
+    const entry = addNotificationLog({
+      type,
+      message: pesanTersimpan,
+      pathname,
+    });
     if (!entry) return;
 
     void fetch("/api/notifikasi", {
@@ -88,7 +98,7 @@ export default function ToastNotifikasi({
     }).catch(() => {
       // Log lokal tetap menjadi fallback saat offline atau API belum siap.
     });
-  }, [message, pathname, type]);
+  }, [pesanTersimpan, pathname, type]);
 
   return (
     <div
@@ -104,7 +114,14 @@ export default function ToastNotifikasi({
         <span className="shrink-0 mt-0.5">
           <ToastStatusIcon type={type} />
         </span>
-        <span className="leading-snug break-words">{message}</span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <span className="block leading-snug break-words">{pesanTampil}</span>
+          {kode && (
+            <span className="inline-block rounded bg-red-200/80 px-1.5 py-0.5 font-mono text-xs font-bold text-red-900 dark:bg-red-900/70 dark:text-red-100">
+              {kode}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

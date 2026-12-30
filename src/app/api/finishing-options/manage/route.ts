@@ -20,7 +20,7 @@ export async function GET() {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to fetch finishing options",
+        error: error.message || "Gagal memuat opsi finishing",
       },
       { status: 500 }
     );
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
     console.error("Error creating finishing option:", error);
-    const msg = error.message || "Failed to create finishing option";
+    const msg = error.message || "Gagal menambahkan opsi finishing";
     const clientError =
       msg.includes("kosong") ||
       msg.includes("sudah ada") ||
@@ -87,7 +87,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
     console.error("Error updating finishing option:", error);
-    const msg = error.message || "Failed to update finishing option";
+    const msg = error.message || "Gagal memperbarui opsi finishing";
     const clientError =
       msg.includes("kosong") ||
       msg.includes("sudah ada") ||
@@ -126,7 +126,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to delete finishing option",
+        error: error.message || "Gagal menghapus opsi finishing",
       },
       { status: 500 }
     );
@@ -156,7 +156,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to update order",
+        error: error.message || "Gagal memperbarui urutan",
       },
       { status: 500 }
     );

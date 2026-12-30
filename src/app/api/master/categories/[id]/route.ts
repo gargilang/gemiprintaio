@@ -28,7 +28,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching category:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch category" },
+      { error: error.message || "Gagal memuat kategori" },
       { status: 500 }
     );
   }
@@ -91,7 +91,7 @@ export async function PUT(
     }
     console.error("Error updating category:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update category" },
+      { error: error.message || "Gagal memperbarui kategori" },
       { status: 500 }
     );
   }
@@ -133,7 +133,7 @@ export async function DELETE(
     }
     console.error("Error deleting category:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete category" },
+      { error: error.message || "Gagal menghapus kategori" },
       { status: 500 }
     );
   }

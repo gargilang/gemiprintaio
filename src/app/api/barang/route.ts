@@ -15,7 +15,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching materials:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch materials" },
+      { error: error.message || "Gagal memuat data barang" },
       { status: 500 }
     );
   }
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Error creating material:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create material" },
+      { error: error.message || "Gagal menambahkan barang" },
       { status: 500 }
     );
   }

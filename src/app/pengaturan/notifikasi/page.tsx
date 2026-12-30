@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
 import {
@@ -12,6 +13,7 @@ import {
 import { AuditLogIcon } from "@/components/icons/PageIcons";
 import { SearchIcon } from "@/components/icons/ContentIcons";
 import { PAGE_TITLE_MAP } from "@/components/menuConfig";
+import { formatNotifikasiUntukTampil } from "@/lib/pesan-notifikasi";
 import { useCachedData } from "@/lib/use-cached-data";
 
 type FilterType = "all" | NotificationLogType;
@@ -25,7 +27,7 @@ const FILTER_OPTIONS: Array<{
   dotClass?: string;
 }> = [
   { id: "all", label: "Semua" },
-  { id: "error", label: "Galat", dotClass: "bg-rose-500" },
+  { id: "error", label: "Gagal", dotClass: "bg-rose-500" },
   { id: "warning", label: "Peringatan", dotClass: "bg-amber-400" },
   { id: "success", label: "Berhasil", dotClass: "bg-emerald-500" },
   { id: "info", label: "Info", dotClass: "bg-sky-500" },
@@ -50,7 +52,7 @@ function apiToLogEntry(item: ApiNotification): NotificationLogEntry {
 }
 
 function getTypeLabel(type: NotificationLogType) {
-  if (type === "error") return "Galat";
+  if (type === "error") return "Gagal";
   if (type === "success") return "Berhasil";
   if (type === "warning") return "Peringatan";
   return "Info";
@@ -236,8 +238,14 @@ export default function NotifikasiPage() {
 
     return logs.filter((log) => {
       const pageTitle = resolvePageTitle(log.pathname).toLowerCase();
+      const { pesan, kode } = formatNotifikasiUntukTampil(
+        log.type,
+        log.message,
+      );
       return (
+        pesan.toLowerCase().includes(normalizedQuery) ||
         log.message.toLowerCase().includes(normalizedQuery) ||
+        (kode?.toLowerCase().includes(normalizedQuery) ?? false) ||
         log.pathname.toLowerCase().includes(normalizedQuery) ||
         pageTitle.includes(normalizedQuery)
       );
@@ -314,6 +322,12 @@ export default function NotifikasiPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dokumentasi?tab=troubleshooting"
+            className="rounded-lg bg-white/15 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-white/25 transition-colors"
+          >
+            Panduan Kode Error
+          </Link>
           <button
             type="button"
             onClick={() => void refresh()}
@@ -401,10 +415,10 @@ export default function NotifikasiPage() {
           />
           <input
             type="search"
-            aria-label="Cari pesan, halaman, atau path notifikasi"
+            aria-label="Cari pesan, kode galat, halaman, atau path notifikasi"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari pesan atau halaman..."
+            placeholder="Cari pesan, kode ERR, atau halaman..."
             className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
           />
         </label>
@@ -426,7 +440,7 @@ export default function NotifikasiPage() {
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {logs.length > 0
               ? "Coba ubah kata kunci pencarian atau pilih filter tipe lainnya."
-              : "Notifikasi yang muncul saat Anda menggunakan aplikasi akan tercatat otomatis di sini."}
+              : "Notifikasi yang muncul saat kamu menggunakan aplikasi akan tercatat otomatis di sini."}
           </p>
         </div>
       ) : (
@@ -446,6 +460,8 @@ export default function NotifikasiPage() {
                 {group.items.map((log) => {
                   const typeClasses = getTypeClasses(log.type);
                   const pageTitle = resolvePageTitle(log.pathname);
+                  const { pesan: pesanBersih, kode } =
+                    formatNotifikasiUntukTampil(log.type, log.message);
 
                   return (
                     <article
@@ -465,6 +481,15 @@ export default function NotifikasiPage() {
                               >
                                 {getTypeLabel(log.type)}
                               </span>
+                              {kode && (
+                                <Link
+                                  href={`/dokumentasi?tab=troubleshooting&cari=${encodeURIComponent(kode)}`}
+                                  title={`Lihat solusi untuk ${kode}`}
+                                  className="rounded-md bg-rose-600 px-2 py-0.5 font-mono text-xs font-bold text-white transition-colors hover:bg-rose-700 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-600"
+                                >
+                                  {kode}
+                                </Link>
+                              )}
                               <span className="text-sm font-bold text-[var(--navy)] dark:text-slate-100">
                                 {pageTitle}
                               </span>
@@ -473,7 +498,7 @@ export default function NotifikasiPage() {
                               </span>
                             </div>
                             <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 dark:text-slate-100">
-                              {log.message}
+                              {pesanBersih}
                             </p>
                           </div>
                         </div>

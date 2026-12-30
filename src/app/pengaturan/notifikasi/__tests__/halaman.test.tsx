@@ -56,7 +56,9 @@ describe("Halaman Notifikasi", () => {
 
     // Cari "faktur" -> hanya entri error yang tersisa
     fireEvent.change(
-      screen.getByLabelText("Cari pesan, halaman, atau path notifikasi"),
+      screen.getByLabelText(
+        "Cari pesan, kode galat, halaman, atau path notifikasi",
+      ),
       { target: { value: "faktur" } },
     );
 
@@ -67,7 +69,7 @@ describe("Halaman Notifikasi", () => {
       screen.queryByText("Data barang berhasil diperbarui"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Semua 1/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Galat 1/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gagal 1/i })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Berhasil 0/i }),
     ).toBeInTheDocument();

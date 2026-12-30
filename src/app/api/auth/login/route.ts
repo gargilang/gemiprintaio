@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   try {
     const limited = await limitOrPass(loginLimiter, request, "login");
     if (!limited.ok) {
-      return apiError("Too many attempts", 429);
+      return apiError("Terlalu banyak percobaan. Coba lagi beberapa saat.", 429);
     }
 
     const { username, password } = await request.json();

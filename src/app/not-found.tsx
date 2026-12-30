@@ -11,7 +11,7 @@ export default function NotFound() {
         Halaman tidak ditemukan
       </h2>
       <p className="text-slate-600 dark:text-slate-400 max-w-md">
-        Halaman yang Anda cari tidak ada atau sudah dipindahkan.
+        Halaman yang kamu cari tidak ada atau sudah dipindahkan.
       </p>
       <Link
         href="/beranda"

@@ -283,7 +283,7 @@ export function startAutoSync(intervalMinutes: number = 20): {
     return {
       success: false,
       message:
-        error instanceof Error ? error.message : "Failed to start auto-sync",
+        error instanceof Error ? error.message : "Gagal memulai sinkronisasi otomatis",
       settings: autoSyncSettings,
     };
   }
@@ -318,7 +318,7 @@ export function stopAutoSync(): {
     return {
       success: false,
       message:
-        error instanceof Error ? error.message : "Failed to stop auto-sync",
+        error instanceof Error ? error.message : "Gagal menghentikan sinkronisasi otomatis",
       settings: autoSyncSettings,
     };
   }

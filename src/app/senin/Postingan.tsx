@@ -308,8 +308,8 @@ export function Kartu({
           disabled={sibuk}
           onClick={() => void ubahSemat()}
           aria-pressed={k.semat}
-          aria-label={k.semat ? "Lepas sematan" : "Sematkan postingan"}
-          title={k.semat ? "Lepas sematan" : "Sematkan postingan"}
+          aria-label={k.semat ? "Lepas pin" : "Pin postingan"}
+          title={k.semat ? "Lepas pin" : "Pin postingan"}
           className={
             "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-lg border transition disabled:opacity-50 " +
             (k.semat

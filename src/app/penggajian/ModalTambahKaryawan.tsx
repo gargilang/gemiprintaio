@@ -180,7 +180,7 @@ export default function ModalTambahKaryawan({
             </select>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
               Orang ini sudah terdaftar sebagai pengurus (penerima bagi hasil).
-              Setelah ini Anda atur komponen gajinya, lalu dia juga bisa pinjam
+              Setelah ini kamu atur komponen gajinya, lalu dia juga bisa pinjam
               kasbon lewat halaman Karyawan.
             </p>
           </div>

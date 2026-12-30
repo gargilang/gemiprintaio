@@ -545,7 +545,7 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
               </svg>
               <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
                 <span className="font-bold">Mode Demo — Data Simulasi</span>{" "}
-                · Akses hanya baca. Anda dapat menelusuri seluruh fitur dan
+                · Akses hanya baca. Kamu dapat menelusuri seluruh fitur dan
                 contoh transaksi fiktif, namun perubahan data tidak akan
                 disimpan.
               </p>

@@ -26,7 +26,7 @@ import {
   MovementLedgerIcon,
   PurchaseOrderFlowIcon,
 } from "./icons/PageIcons";
-import { BoxIcon, ClipboardIcon } from "./icons/ContentIcons";
+import { BoxIcon, ClipboardIcon, DocumentIcon } from "./icons/ContentIcons";
 import type { UserRole } from "@/types/database";
 
 export interface MenuItem {
@@ -315,7 +315,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <MoneyIcon size={18} />,
         label: "Keuangan",
         color: "from-orange-500 to-pink-600",
-        allowedRoles: FULL_STAFF,
+        allowedRoles: ADMIN_ONLY,
       },
       {
         href: "/penggajian",
@@ -336,7 +336,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <ChartIcon size={18} />,
         label: "Laporan",
         color: "from-[#ff2f91] to-[#2266ff]",
-        allowedRoles: FULL_STAFF,
+        allowedRoles: ADMIN_ONLY,
       },
     ],
   },
@@ -352,21 +352,28 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <SettingsIcon size={18} />,
         label: "Umum",
         color: "from-gray-500 to-gray-600",
-        allowedRoles: ADMIN_ONLY,
+        // Terlihat untuk semua peran (aksi ubah pengaturan sensitif tetap dijaga di server).
       },
       {
         href: "/pengaturan/notifikasi",
         icon: <AuditLogIcon size={18} />,
         label: "Notifikasi",
         color: "from-slate-600 to-slate-900",
-        allowedRoles: ADMIN_ONLY,
+        // Terlihat untuk semua peran.
       },
       {
         href: "/pengguna",
         icon: <UserIcon size={18} />,
         label: "Manajemen Pengguna",
         color: "from-[#0a1b3d] to-[#00afef]",
-        allowedRoles: ADMIN_ONLY,
+        // Terlihat untuk semua peran; selain admin hanya melihat & mengubah akun sendiri.
+      },
+      {
+        href: "/dokumentasi",
+        icon: <DocumentIcon size={18} />,
+        label: "Dokumentasi",
+        color: "from-[#2266ff] to-[#00afef]",
+        // Panduan penggunaan aplikasi & kamus kode galat untuk semua peran.
       },
     ],
   },
@@ -402,6 +409,7 @@ export const PAGE_TITLE_MAP: { [key: string]: string } = {
   "/laporan-ppn": "Laporan PPN",
   "/aktivitas": "Log Audit",
   "/pengguna": "Manajemen Pengguna",
+  "/dokumentasi": "Dokumentasi",
   "/pengaturan/notifikasi": "Notifikasi",
   "/pengaturan": "Pengaturan",
 };

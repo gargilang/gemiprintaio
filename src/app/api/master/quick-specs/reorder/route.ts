@@ -27,7 +27,7 @@ export async function PUT(req: NextRequest) {
     }
     console.error("Error reordering quick specs:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to reorder quick specs" },
+      { error: error.message || "Gagal mengubah urutan spesifikasi cepat" },
       { status: 500 }
     );
   }
