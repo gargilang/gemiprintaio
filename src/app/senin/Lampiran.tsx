@@ -8,8 +8,13 @@ import {
 } from "@/components/icons/ContentIcons";
 import type { Lampiran, RiwayatLampiran } from "@/lib/senin";
 import {
+  BATAS_PRATINJAU_DOKUMEN,
+  BATAS_UNGGAH_LANGSUNG,
   bisaPratinjauDokumen,
   deteksiKategoriPratinjau,
+  labelKategori,
+  MAKS_UKURAN_LAMPIRAN,
+  UKURAN_POTONGAN_RESUMABLE,
 } from "@/lib/pratinjau-dokumen";
 import {
   formatSelisihUkuran,
@@ -114,7 +119,9 @@ function KartuLampiranItem({
   const [lihatRiwayat, setLihatRiwayat] = useState(false);
   const url = alamatLampiran(lampiran.id, kiriman);
   const kategori = deteksiKategoriPratinjau(lampiran.nama, lampiran.jenis);
-  const punyaDokumenPratinjau = bisaPratinjauDokumen(kategori);
+  const bolehPratinjau = lampiran.ukuran <= BATAS_PRATINJAU_DOKUMEN;
+  const punyaDokumenPratinjau =
+    bolehPratinjau && bisaPratinjauDokumen(kategori);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900/70">
@@ -123,7 +130,7 @@ function KartuLampiranItem({
         onClick={() => bukaPratinjau(lampiran, infoVersi)}
         className="block w-full text-left focus:outline-2 focus:outline-indigo-500 rounded-lg"
       >
-        {kategori === "gambar" && (
+        {bolehPratinjau && kategori === "gambar" && (
           <Image
             src={url}
             alt={lampiran.nama}
@@ -140,6 +147,20 @@ function KartuLampiranItem({
               kategori={kategori}
               nama={lampiran.nama}
             />
+          </span>
+        )}
+        {!bolehPratinjau && (
+          <span className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+            <span className="inline-flex items-center gap-2">
+              <DocumentIcon size={16} />
+              <span>
+                {labelKategori(kategori)} besar (
+                {formatUkuranBerkas(lampiran.ukuran)})
+              </span>
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Tanpa pratinjau otomatis
+            </span>
           </span>
         )}
       </button>
@@ -282,10 +303,14 @@ export function Pratinjau({
   if (!daftarEfektif.length) return null;
 
   if (singkat) {
-    const pertamaGambar = daftarEfektif.find(adalahGambar);
+    const pertamaGambar = daftarEfektif.find(
+      (l) => adalahGambar(l) && l.ukuran <= BATAS_PRATINJAU_DOKUMEN,
+    );
     const pertamaDokumen = !pertamaGambar
-      ? daftarEfektif.find((l) =>
-          bisaPratinjauDokumen(deteksiKategoriPratinjau(l.nama, l.jenis)),
+      ? daftarEfektif.find(
+          (l) =>
+            l.ukuran <= BATAS_PRATINJAU_DOKUMEN &&
+            bisaPratinjauDokumen(deteksiKategoriPratinjau(l.nama, l.jenis)),
         )
       : undefined;
     const adaRevisi =
@@ -380,6 +405,97 @@ export function Pratinjau({
   );
 }
 
+/** Mengunggah berkas besar (> 3,5 MB hingga 100 MB) bertahap langsung ke Google Drive. */
+async function unggahBertahapDrive(
+  berkas: File,
+  onProgres: (persen: number) => void,
+): Promise<Lampiran> {
+  const jenis = berkas.type || "application/octet-stream";
+  onProgres(2);
+  const { urlUnggah } = await minta<{ urlUnggah: string }>(
+    "/api/senin/lampiran/sesi",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nama: berkas.name.trim(),
+        jenis,
+        ukuran: berkas.size,
+      }),
+    },
+  );
+
+  const total = berkas.size;
+  let offset = 0;
+  let idDrive = "";
+
+  while (offset < total) {
+    const akhir = Math.min(offset + UKURAN_POTONGAN_RESUMABLE, total) - 1;
+    const potongan = berkas.slice(offset, akhir + 1);
+    const rentang = `bytes ${offset}-${akhir}/${total}`;
+
+    let selesaiPotongan = false;
+    for (let coba = 1; coba <= 3; coba++) {
+      try {
+        const res = await fetch(urlUnggah, {
+          method: "PUT",
+          headers: {
+            "Content-Type": jenis,
+            "Content-Range": rentang,
+          },
+          body: potongan,
+        });
+        if (res.status === 308) {
+          selesaiPotongan = true;
+          break;
+        }
+        if (res.ok) {
+          const data = (await res.json().catch(() => null)) as {
+            id?: string;
+          } | null;
+          if (!data?.id) {
+            throw new Error("Respons unggahan Google Drive tidak lengkap.");
+          }
+          idDrive = data.id;
+          selesaiPotongan = true;
+          break;
+        }
+        if (res.status < 500 && res.status !== 429) {
+          throw new Error("Unggahan ke Google Drive ditolak.");
+        }
+      } catch (e) {
+        if (coba === 3) {
+          throw e instanceof Error
+            ? e
+            : new Error("Koneksi terputus saat mengunggah ke Google Drive.");
+        }
+      }
+      await new Promise((r) => setTimeout(r, coba * 800));
+    }
+    if (!selesaiPotongan) {
+      throw new Error("Gagal menyelesaikan unggahan ke Google Drive.");
+    }
+    offset = akhir + 1;
+    onProgres(Math.min(95, Math.round((offset / total) * 95)));
+  }
+
+  if (!idDrive) {
+    throw new Error("ID berkas Google Drive tidak diterima.");
+  }
+
+  const tersimpan = await minta<Lampiran>("/api/senin/lampiran/sesi", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id_drive: idDrive,
+      nama: berkas.name.trim(),
+      jenis,
+    }),
+  });
+  onProgres(100);
+  return tersimpan;
+}
+
 // Pertahankan ID unggahan yang berhasil jika pengiriman postingan perlu diulang.
 export function useLampiran(
   awal: Lampiran[] = [],
@@ -390,6 +506,7 @@ export function useLampiran(
   const [statusVersi, setStatusVersi] = useState<
     Record<number, HasilKandidatVersi>
   >({});
+  const [progres, setProgres] = useState<Record<number, number>>({});
   const tempelan = useRef(new WeakSet<File>());
   const berhasil = useRef(new WeakMap<File, Lampiran>());
 
@@ -402,7 +519,11 @@ export function useLampiran(
     Promise.all(
       daftar.map(async (item, i): Promise<[number, HasilKandidatVersi] | null> => {
         if ("id" in item) return null;
-        const sidik = await hitungSidikBerkas(item);
+        // Untuk berkas > 25 MB, hindari hashing penuh di peramban agar UI tetap responsif.
+        const sidik =
+          item.size <= 25 * 1024 * 1024
+            ? await hitungSidikBerkas(item)
+            : undefined;
         return [i, periksaKandidatVersi(item.name, item.size, sidik, riwayat)];
       }),
     ).then((hasil) => {
@@ -424,8 +545,8 @@ export function useLampiran(
       setGalat("Maksimal 10 lampiran.");
       return;
     }
-    if (baru.some((f) => !f.size || f.size > 4 * 1024 * 1024)) {
-      setGalat("Pilih berkas yang tidak kosong dan berukuran maksimal 4 MB.");
+    if (baru.some((f) => !f.size || f.size > MAKS_UKURAN_LAMPIRAN)) {
+      setGalat("Pilih berkas yang tidak kosong dan berukuran maksimal 100 MB.");
       return;
     }
     if (tempel) baru.forEach((item) => tempelan.current.add(item));
@@ -435,27 +556,41 @@ export function useLampiran(
 
   async function unggah() {
     const hasil: Lampiran[] = [];
-    for (const item of daftar) {
-      if ("id" in item) {
-        hasil.push(item);
-        continue;
+    setProgres({});
+    try {
+      for (let i = 0; i < daftar.length; i++) {
+        const item = daftar[i];
+        if ("id" in item) {
+          hasil.push(item);
+          continue;
+        }
+        let data = berhasil.current.get(item);
+        if (!data) {
+          const siap = tempelan.current.has(item) ? await ringkas(item) : item;
+          const catat = (persen: number) =>
+            setProgres((prev) => ({ ...prev, [i]: persen }));
+          if (siap.size > BATAS_UNGGAH_LANGSUNG) {
+            data = await unggahBertahapDrive(siap, catat);
+          } else {
+            catat(20);
+            const body = new FormData();
+            body.set("berkas", siap);
+            data = await minta<Lampiran>("/api/senin/lampiran", {
+              method: "POST",
+              body,
+            });
+            catat(100);
+          }
+          berhasil.current.set(item, data);
+        } else {
+          setProgres((prev) => ({ ...prev, [i]: 100 }));
+        }
+        hasil.push(data);
       }
-      let data = berhasil.current.get(item);
-      if (!data) {
-        const body = new FormData();
-        body.set(
-          "berkas",
-          tempelan.current.has(item) ? await ringkas(item) : item,
-        );
-        data = await minta<Lampiran>("/api/senin/lampiran", {
-          method: "POST",
-          body,
-        });
-        berhasil.current.set(item, data);
-      }
-      hasil.push(data);
+      return hasil;
+    } finally {
+      setProgres({});
     }
-    return hasil;
   }
 
   return {
@@ -465,6 +600,7 @@ export function useLampiran(
     unggah,
     galat,
     setGalat,
+    progres,
     statusVersi: punyaKandidatBaru ? statusVersi : {},
   };
 }
@@ -476,7 +612,8 @@ export function Unggah({
   berkas: ReturnType<typeof useLampiran>;
   children: ReactNode;
 }) {
-  const { daftar, atur, tambah, galat, setGalat, statusVersi } = berkas;
+  const { daftar, atur, tambah, galat, setGalat, statusVersi, progres } =
+    berkas;
   const input = useRef<HTMLInputElement>(null);
   const hitungSeret = useRef(0);
   const [seretAktif, setSeretAktif] = useState(false);
@@ -543,7 +680,7 @@ export function Unggah({
           Lampiran
         </button>
         <span className={redup}>
-          Tempel gambar atau seret berkas · Maks. 4 MB per berkas
+          Tempel gambar atau seret berkas · Maks. 100 MB per berkas
         </span>
       </div>
       {galat && (
@@ -553,36 +690,63 @@ export function Unggah({
       )}
       {daftar.map((item, i) => {
         const nama = "nama" in item ? item.nama : item.name;
+        const ukuran = "ukuran" in item ? item.ukuran : item.size;
         const info = statusVersi[i];
+        const persen = progres[i];
         return (
           <div
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800/60"
+            className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800/60"
             key={i}
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="truncate font-medium">{nama}</span>
-              {info?.status === "versi_baru" && (
-                <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white dark:bg-indigo-500 dark:text-white">
-                  Versi baru → v{info.versiBerikutnya}
-                </span>
-              )}
-              {info?.status === "identik" && (
-                <span className="rounded-full bg-amber-600 px-2 py-0.5 text-xs font-bold text-white dark:bg-amber-500 dark:text-white">
-                  Sama persis dengan v{info.versiSebelumnya}
-                </span>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate font-medium">{nama}</span>
+                <span className={redup}>· {formatUkuranBerkas(ukuran)}</span>
+                {info?.status === "versi_baru" && (
+                  <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white dark:bg-indigo-500 dark:text-white">
+                    Versi baru → v{info.versiBerikutnya}
+                  </span>
+                )}
+                {info?.status === "identik" && (
+                  <span className="rounded-full bg-amber-600 px-2 py-0.5 text-xs font-bold text-white dark:bg-amber-500 dark:text-white">
+                    Sama persis dengan v{info.versiSebelumnya}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {typeof persen === "number" && (
+                  <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                    {persen}%
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="p-1.5"
+                  aria-label={"Hapus " + nama}
+                  onClick={() => {
+                    atur(daftar.filter((_, j) => j !== i));
+                    setGalat("");
+                  }}
+                >
+                  <TutupIcon />
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="p-1.5"
-              aria-label={"Hapus " + nama}
-              onClick={() => {
-                atur(daftar.filter((_, j) => j !== i));
-                setGalat("");
-              }}
-            >
-              <TutupIcon />
-            </button>
+            {typeof persen === "number" && (
+              <div
+                role="progressbar"
+                aria-label={`Progres unggah ${nama}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={persen}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+              >
+                <div
+                  className="h-full rounded-full bg-indigo-600 transition-[width] duration-200 dark:bg-indigo-400"
+                  style={{ width: `${persen}%` }}
+                />
+              </div>
+            )}
           </div>
         );
       })}

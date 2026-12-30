@@ -1,5 +1,6 @@
 import {
   cariKueriSebutan,
+  daftarIdDisebut,
   menyebutPengguna,
   saringAnggotaSebutan,
   sisipkanSebutan,
@@ -66,5 +67,20 @@ describe("sebutan-senin", () => {
     expect(menyebutPengguna("Tolong @Siti Rahma cek", "u1", anggota)).toBe(
       false,
     );
+  });
+
+  it("menutup kueri saat nama lengkap sudah selesai diikuti spasi dan menyaring anggota yang sudah disebut", () => {
+    expect(cariKueriSebutan("@Siti Rahma ", 12, anggota)).toBeNull();
+    expect(cariKueriSebutan("@Siti Rahma tolong", 18, anggota)).toBeNull();
+    // "Budi " masih terbuka karena ada "Budi Santoso", tapi "Budi Santoso " langsung tutup.
+    expect(cariKueriSebutan("@Budi ", 6, anggota)).not.toBeNull();
+    expect(cariKueriSebutan("@Budi Santoso ", 14, anggota)).toBeNull();
+
+    const sudah = daftarIdDisebut("Halo @Siti Rahma ", anggota);
+    expect(sudah.has("u3")).toBe(true);
+    expect(saringAnggotaSebutan(anggota, "", sudah).map((u) => u.id)).toEqual([
+      "u1",
+      "u2",
+    ]);
   });
 });

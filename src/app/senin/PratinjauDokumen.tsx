@@ -12,6 +12,7 @@ import type { Lampiran } from "@/lib/senin";
 import {
   ambilBufferLampiran,
   ambilThumbnailDokumen,
+  BATAS_PRATINJAU_DOKUMEN,
   deteksiKategoriPratinjau,
   labelKategori,
   renderHalamanPdfKeDataUrl,
@@ -205,6 +206,7 @@ type MuatanPratinjau =
   | { tipe: "xlsx"; data: HasilXlsx }
   | { tipe: "pptx"; data: HasilPptx }
   | { tipe: "teks"; data: HasilTeks }
+  | { tipe: "terlalu_besar" }
   | { tipe: "lainnya" };
 
 /** Jendela pratinjau penuh untuk gambar, PDF, Word, Excel/CSV, PowerPoint, dan teks. */
@@ -220,22 +222,25 @@ export function ModalPratinjauLampiran({
   onClose: () => void;
 }) {
   const kategori = deteksiKategoriPratinjau(lampiran.nama, lampiran.jenis);
+  const terlaluBesar = lampiran.ukuran > BATAS_PRATINJAU_DOKUMEN;
   const [muatan, setMuatan] = useState<MuatanPratinjau | null>(() =>
-    kategori === "gambar"
-      ? { tipe: "gambar" }
-      : kategori === "lainnya"
-        ? { tipe: "lainnya" }
-        : null,
+    terlaluBesar
+      ? { tipe: "terlalu_besar" }
+      : kategori === "gambar"
+        ? { tipe: "gambar" }
+        : kategori === "lainnya"
+          ? { tipe: "lainnya" }
+          : null,
   );
   const [memuat, setMemuat] = useState(
-    kategori !== "gambar" && kategori !== "lainnya",
+    !terlaluBesar && kategori !== "gambar" && kategori !== "lainnya",
   );
   const [galat, setGalat] = useState("");
   const [lembarAktif, setLembarAktif] = useState(0);
   const [pindahHalaman, setPindahHalaman] = useState(false);
 
   useEffect(() => {
-    if (kategori === "gambar" || kategori === "lainnya") return;
+    if (terlaluBesar || kategori === "gambar" || kategori === "lainnya") return;
     let aktif = true;
     setMemuat(true);
     setGalat("");
@@ -271,7 +276,7 @@ export function ModalPratinjauLampiran({
     return () => {
       aktif = false;
     };
-  }, [url, kategori]);
+  }, [url, kategori, terlaluBesar]);
 
   async function bukaHalamanPdf(nomorBaru: number) {
     if (muatan?.tipe !== "pdf" || pindahHalaman) return;
@@ -612,6 +617,19 @@ export function ModalPratinjauLampiran({
                 seluruhnya.
               </p>
             )}
+          </div>
+        )}
+
+        {muatan?.tipe === "terlalu_besar" && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-800/70">
+            <p className="text-base font-semibold text-slate-800 dark:text-slate-100">
+              Berkas berukuran {formatUkuranBerkas(lampiran.ukuran)} (&gt; 15 MB)
+            </p>
+            <p className={redup}>
+              Pratinjau otomatis dibatasi hingga 15 MB agar papan tetap cepat.
+              Klik tombol <strong>Unduh</strong> di bawah untuk membuka berkas
+              ini.
+            </p>
           </div>
         )}
 

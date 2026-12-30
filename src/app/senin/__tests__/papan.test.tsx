@@ -309,6 +309,15 @@ it("mendukung sebutan @Nama di komentar serta menampilkan penanda @ Kamu disebut
   expect(opsi).toBeVisible();
   fireEvent.mouseDown(opsi);
   expect(kotak).toHaveValue("Siap @Siti ");
+  // Menu saran langsung tertutup setelah memilih orang.
+  expect(screen.queryByRole("listbox")).toBeNull();
+
+  // Mengetik @ lagi tidak menampilkan Siti yang sudah disebut, hanya Andi.
+  fireEvent.change(kotak, {
+    target: { value: "Siap @Siti dan @", selectionStart: 16 },
+  });
+  expect(await screen.findByRole("option", { name: /@Andi/i })).toBeVisible();
+  expect(screen.queryByRole("option", { name: /@Siti/i })).toBeNull();
 });
 
 it("menyediakan tombol pin di luar kartu, color picker warna bebas, dan hapus postingan dengan konfirmasi", async () => {
@@ -362,6 +371,83 @@ it("menyediakan tombol pin di luar kartu, color picker warna bebas, dan hapus po
     expect(
       tiruan.mock.calls.some(([, init]) =>
         String(init?.body ?? "").includes('"aksi":"hapus"'),
+      ),
+    ).toBe(true),
+  );
+});
+
+it("menonaktifkan pratinjau otomatis untuk berkas > 15 MB dan memakai resumable upload untuk berkas > 3,5 MB", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/senin/lampiran/sesi" && init?.method === "POST") {
+      return {
+        ok: true,
+        json: async () => ({
+          urlUnggah: "https://www.googleapis.com/upload/drive/v3/files?upload_id=tes",
+        }),
+      };
+    }
+    if (url.startsWith("https://www.googleapis.com/upload/drive/v3/files")) {
+      return { ok: true, status: 200, json: async () => ({ id: "drv_besar" }) };
+    }
+    if (url === "/api/senin/lampiran/sesi" && init?.method === "PUT") {
+      return {
+        ok: true,
+        json: async () => ({
+          id: "33333333-3333-4333-8333-333333333333",
+          nama: "spanduk-besar.pdf",
+          jenis: "application/pdf",
+          ukuran: 5 * 1024 * 1024,
+        }),
+      };
+    }
+    if (url === "/api/senin" && init?.method === "POST") {
+      return { ok: true, json: async () => ({ ok: true, id: "baru1" }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ...papan,
+        kiriman: [
+          {
+            ...papan.kiriman[0],
+            lampiran: [
+              {
+                id: "44444444-4444-4444-8444-444444444444",
+                nama: "cetak-raksasa.pdf",
+                jenis: "application/pdf",
+                ukuran: 20 * 1024 * 1024,
+              },
+            ],
+          },
+        ],
+      }),
+    };
+  });
+
+  render(<Halaman />);
+  fireEvent.click(await screen.findByText("Cetak Banner"));
+  expect(await screen.findByText(/Tanpa pratinjau otomatis/i)).toBeVisible();
+  expect(
+    tiruan.mock.calls.some(([u]) => String(u).startsWith("/api/senin/lampiran?")),
+  ).toBe(false);
+
+  // Uji unggah berkas 5 MB memakai jalur Resumable Upload (/api/senin/lampiran/sesi).
+  const berkasBesar = new File([new Uint8Array(5 * 1024 * 1024)], "spanduk-besar.pdf", {
+    type: "application/pdf",
+  });
+  fireEvent.drop(screen.getByLabelText("Isi komentar"), {
+    dataTransfer: { files: [berkasBesar] },
+  });
+  expect(await screen.findByText("spanduk-besar.pdf")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Kirim Komentar" }));
+
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(
+        ([u, init]) =>
+          String(u) === "/api/senin/lampiran/sesi" && init?.method === "PUT",
       ),
     ).toBe(true),
   );

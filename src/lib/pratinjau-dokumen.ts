@@ -1,3 +1,12 @@
+/** Batas maksimal unggahan lampiran (100 MB) via Google Drive Resumable Upload. */
+export const MAKS_UKURAN_LAMPIRAN = 100 * 1024 * 1024;
+/** Batas unggah satu tahap lewat API Vercel; di atas ini otomatis memakai Resumable Upload langsung ke Drive. */
+export const BATAS_UNGGAH_LANGSUNG = Math.floor(3.5 * 1024 * 1024);
+/** Batas ukuran berkas yang dipratinjau otomatis di peramban agar halaman tetap cepat (15 MB). */
+export const BATAS_PRATINJAU_DOKUMEN = 15 * 1024 * 1024;
+/** Ukuran potongan unggah bertahap ke Google Drive (8 MB, kelipatan 256 KB). */
+export const UKURAN_POTONGAN_RESUMABLE = 8 * 1024 * 1024;
+
 export type KategoriPratinjau =
   | "gambar"
   | "pdf"

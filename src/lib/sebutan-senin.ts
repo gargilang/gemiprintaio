@@ -16,10 +16,13 @@ export type BagianTeksSebutan =
 /**
  * Mendeteksi apakah posisi kursor sedang mengetik sebutan `@...`.
  * Hanya aktif jika `@` berada di awal teks atau didahului spasi/tanda baca pembuka.
+ * Jika nama lengkap anggota sudah selesai diikuti spasi (tanpa ada kandidat nama lebih panjang),
+ * kueri dihentikan agar menu saran langsung tertutup.
  */
 export function cariKueriSebutan(
   teks: string,
   kursor: number,
+  daftar?: AnggotaSebutan[],
 ): KueriSebutan | null {
   const aman = Math.max(0, Math.min(kursor, teks.length));
   const sebelum = teks.slice(0, aman);
@@ -36,6 +39,19 @@ export function cariKueriSebutan(
   // Izinkan maksimal dua spasi agar nama lengkap seperti "Budi Santoso" tetap bisa dicari.
   if ((kata.match(/\s/g) ?? []).length > 2) return null;
 
+  if (daftar?.length && /\s/.test(kata)) {
+    const kataRendah = kata.toLowerCase();
+    const cocokUtuh = daftar.some((u) => {
+      const nama = u.nama.trim().toLowerCase();
+      return nama.length > 0 && kataRendah.startsWith(nama + " ");
+    });
+    const adaLebihPanjang = daftar.some((u) => {
+      const nama = u.nama.trim().toLowerCase();
+      return nama.startsWith(kataRendah) && nama.length > kataRendah.length;
+    });
+    if (cocokUtuh && !adaLebihPanjang) return null;
+  }
+
   return { mulai: indeksAt, akhir: aman, kata };
 }
 
@@ -43,11 +59,12 @@ export function cariKueriSebutan(
 export function saringAnggotaSebutan(
   daftar: AnggotaSebutan[],
   kata: string,
+  kecualiIds?: ReadonlySet<string>,
 ): AnggotaSebutan[] {
   const kunci = kata.trim().toLowerCase();
-  const urut = [...daftar].sort((a, b) =>
-    a.nama.localeCompare(b.nama, "id-ID"),
-  );
+  const urut = [...daftar]
+    .filter((u) => !kecualiIds?.has(u.id))
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id-ID"));
   if (!kunci) return urut.slice(0, 8);
   return urut
     .filter((u) => u.nama.toLowerCase().includes(kunci))
@@ -132,6 +149,18 @@ export function uraiTeksSebutan(
     hasil.push({ tipe: "teks", teks: teks.slice(posisi) });
   }
 
+  return hasil;
+}
+
+/** Mengambil himpunan ID pengguna yang sudah disebut lewat `@Nama` di dalam teks. */
+export function daftarIdDisebut(
+  teks: string,
+  daftar: AnggotaSebutan[],
+): Set<string> {
+  const hasil = new Set<string>();
+  for (const bagian of uraiTeksSebutan(teks, daftar)) {
+    if (bagian.tipe === "sebutan") hasil.add(bagian.uid);
+  }
   return hasil;
 }
 

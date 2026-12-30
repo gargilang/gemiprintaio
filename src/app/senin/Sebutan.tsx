@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import {
   cariKueriSebutan,
+  daftarIdDisebut,
   saringAnggotaSebutan,
   sisipkanSebutan,
   uraiTeksSebutan,
@@ -76,12 +77,19 @@ export function KotakTeksSebutan({
   const [ditutupPada, setDitutupPada] = useState<number | null>(null);
 
   const kueri = useMemo(
-    () => (kursor === null ? null : cariKueriSebutan(value, kursor)),
-    [value, kursor],
+    () => (kursor === null ? null : cariKueriSebutan(value, kursor, anggota)),
+    [value, kursor, anggota],
   );
+  // Kecualikan anggota yang sudah disebut di bagian teks selain kueri aktif saat ini.
+  const sudahDisebut = useMemo(() => {
+    if (!kueri) return new Set<string>();
+    const teksLain = value.slice(0, kueri.mulai) + value.slice(kueri.akhir);
+    return daftarIdDisebut(teksLain, anggota);
+  }, [value, kueri, anggota]);
   const saran = useMemo(
-    () => (kueri ? saringAnggotaSebutan(anggota, kueri.kata) : []),
-    [kueri, anggota],
+    () =>
+      kueri ? saringAnggotaSebutan(anggota, kueri.kata, sudahDisebut) : [],
+    [kueri, anggota, sudahDisebut],
   );
 
   const terbuka = Boolean(
@@ -94,7 +102,8 @@ export function KotakTeksSebutan({
     const hasil = sisipkanSebutan(value, kueri, u.nama);
     onChange(hasil.teks);
     setKursor(hasil.kursor);
-    setDitutupPada(null);
+    // Kunci posisi @ yang baru diselesaikan agar daftar saran langsung tertutup dan tidak muncul lagi.
+    setDitutupPada(kueri.mulai);
     setIndeksAktif(0);
     requestAnimationFrame(() => {
       const el = textareaRef.current;
@@ -124,9 +133,14 @@ export function KotakTeksSebutan({
         }
         aria-autocomplete="list"
         onChange={(e) => {
-          onChange(e.target.value);
-          setKursor(e.target.selectionStart ?? e.target.value.length);
-          setDitutupPada(null);
+          const nilaiBaru = e.target.value;
+          const posisiBaru = e.target.selectionStart ?? nilaiBaru.length;
+          onChange(nilaiBaru);
+          setKursor(posisiBaru);
+          const kueriBaru = cariKueriSebutan(nilaiBaru, posisiBaru, anggota);
+          if (!kueriBaru || kueriBaru.mulai !== ditutupPada) {
+            setDitutupPada(null);
+          }
           setIndeksAktif(0);
         }}
         onClick={(e) => {

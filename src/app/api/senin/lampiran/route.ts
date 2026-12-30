@@ -12,6 +12,8 @@ import type { Lampiran } from "@/lib/senin";
 import { friendlyPgError } from "@/lib/pg-error";
 import { z } from "zod";
 
+export const maxDuration = 60;
+
 const gagal = (error: string, status: number) =>
   Response.json({ error }, { status });
 function tangani(e: unknown) {

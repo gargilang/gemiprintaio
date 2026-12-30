@@ -96,11 +96,11 @@ async function otorisasi(tersimpan?: string) {
   return { Authorization: "Bearer " + akses.access_token };
 }
 
-async function kirim(url: string, opsi: RequestInit) {
+async function kirim(url: string, opsi: RequestInit, batasMs = 30000) {
   const respons = await fetch(url, {
     ...opsi,
     cache: "no-store",
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(batasMs),
   });
   if (!respons.ok)
     throw new Error(
@@ -109,7 +109,17 @@ async function kirim(url: string, opsi: RequestInit) {
   return respons;
 }
 
-type BerkasDrive = { id: string; shared: boolean };
+type BerkasDrive = {
+  id: string;
+  shared: boolean;
+  name?: string;
+  mimeType?: string;
+  size?: string;
+  parents?: string[];
+  trashed?: boolean;
+  sha256Checksum?: string;
+  appProperties?: Record<string, string>;
+};
 
 // Gunakan penanda privat aplikasi agar nama folder yang sama tidak tertukar.
 async function folderPrivat(headers: { Authorization: string }) {
@@ -172,11 +182,123 @@ export async function unggahDrive(berkas: File): Promise<string> {
   return hasil.id;
 }
 
+/** Membuat URL sesi unggah bertahap (Resumable Upload) langsung ke Google Drive hingga 100 MB. */
+export async function buatSesiUnggahDrive({
+  nama,
+  jenis,
+  ukuran,
+  asal,
+  uid,
+}: {
+  nama: string;
+  jenis: string;
+  ukuran: number;
+  asal: string;
+  uid: string;
+}): Promise<{ urlUnggah: string }> {
+  const headers = await otorisasi();
+  const folder = await folderPrivat(headers);
+  const mimeAman = /^[\w.+-]+\/[\w.+-]+$/.test(jenis)
+    ? jenis
+    : "application/octet-stream";
+
+  const respons = await kirim(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,shared",
+    {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": mimeAman,
+        "X-Upload-Content-Length": String(ukuran),
+        Origin: asal,
+      },
+      body: JSON.stringify({
+        name: nama,
+        parents: [folder],
+        appProperties: { gemiprint: penanda, pengunggah: uid },
+      }),
+    },
+  );
+
+  const lokasi = respons.headers.get("location");
+  if (
+    !lokasi ||
+    !lokasi.startsWith("https://www.googleapis.com/upload/drive/v3/files")
+  ) {
+    throw new Error("Gagal membuat sesi unggah Google Drive.");
+  }
+  return { urlUnggah: lokasi };
+}
+
+/**
+ * Memverifikasi berkas yang baru selesai diunggah langsung ke Google Drive:
+ * harus berada di folder privat Senin.com, tidak dibagikan, milik pengunggah, dan <= 100 MB.
+ */
+export async function verifikasiBerkasDrive(
+  idDrive: string,
+  uid: string,
+  maksUkuran = 100 * 1024 * 1024,
+): Promise<{
+  id_drive: string;
+  nama: string;
+  jenis: string;
+  ukuran: number;
+  sidik?: string;
+}> {
+  if (!/^[A-Za-z0-9_-]+$/.test(idDrive)) {
+    throw new Error("ID berkas tidak valid.");
+  }
+  const headers = await otorisasi();
+  const folder = await folderPrivat(headers);
+  const parameter = new URLSearchParams({
+    fields:
+      "id,name,mimeType,size,shared,parents,trashed,sha256Checksum,appProperties",
+  });
+  const respons = await kirim(`${berkasDrive}/${idDrive}?${parameter}`, {
+    headers,
+  });
+  const berkas: BerkasDrive = await respons.json();
+  const ukuran = Number(berkas.size ?? 0);
+
+  if (
+    berkas.id !== idDrive ||
+    berkas.trashed === true ||
+    berkas.shared !== false ||
+    !berkas.parents?.includes(folder) ||
+    berkas.appProperties?.gemiprint !== penanda ||
+    berkas.appProperties?.pengunggah !== uid ||
+    !Number.isFinite(ukuran) ||
+    ukuran <= 0 ||
+    ukuran > maksUkuran
+  ) {
+    throw new Error("Gagal memastikan keabsahan atau privasi lampiran.");
+  }
+
+  const sidik =
+    typeof berkas.sha256Checksum === "string" &&
+    /^[a-f0-9]{64}$/i.test(berkas.sha256Checksum)
+      ? berkas.sha256Checksum.toLowerCase()
+      : undefined;
+
+  return {
+    id_drive: berkas.id,
+    nama: (berkas.name || "lampiran").trim().slice(0, 255),
+    jenis: berkas.mimeType || "application/octet-stream",
+    ukuran,
+    ...(sidik ? { sidik } : {}),
+  };
+}
+
 export async function unduhDrive(id: string): Promise<Response> {
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("ID berkas tidak valid.");
-  return kirim(berkasDrive + "/" + id + "?alt=media", {
-    headers: await otorisasi(),
-  });
+  return kirim(
+    berkasDrive + "/" + id + "?alt=media",
+    {
+      headers: await otorisasi(),
+    },
+    120000,
+  );
 }
 
 export async function periksaDrive() {
