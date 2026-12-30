@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   requireSession,
   requireNotDemo,
@@ -36,6 +37,8 @@ export async function POST(request: Request) {
       /[\r\n]/.test(berkas.name)
     )
       return gagal("Nama berkas tidak valid.", 422);
+    const isiBerkas = Buffer.from(await berkas.arrayBuffer());
+    const sidik = createHash("sha256").update(isiBerkas).digest("hex");
     const metadata: Lampiran = {
       id: crypto.randomUUID(),
       nama: berkas.name.trim(),
@@ -59,7 +62,7 @@ export async function POST(request: Request) {
       dibuat_oleh: sesi.uid,
     });
     if (error) return gagal(friendlyPgError(error, tabelLampiran), 500);
-    return Response.json(metadata, { status: 201 });
+    return Response.json({ ...metadata, sidik }, { status: 201 });
   } catch (e) {
     return tangani(e);
   }
@@ -79,7 +82,8 @@ export async function GET(request: Request) {
       !papan.kiriman.some(
         (k) =>
           k.lampiran.some(cocok) ||
-          k.komentar.some((c) => c.lampiran.some(cocok)),
+          k.komentar.some((c) => c.lampiran.some(cocok)) ||
+          (k.riwayatLampiran?.some(cocok) ?? false),
       )
     )
       return hilang();

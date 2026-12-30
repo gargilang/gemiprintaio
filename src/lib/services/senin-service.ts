@@ -3,7 +3,7 @@ import { AuthGuardError } from "@/lib/auth-guard-error";
 import { db, type QueryOptions } from "@/lib/db-unified";
 import { friendlyPgError } from "@/lib/pg-error";
 import { validasiLampiran } from "@/lib/lampiran-senin";
-import type { Aksi, Kiriman, Papan, Ruang } from "@/lib/senin";
+import type { Aksi, Kiriman, Lampiran, Papan, RiwayatLampiran, Ruang } from "@/lib/senin";
 
 type Sesi = { uid: string; role: string };
 type Profil = {
@@ -116,6 +116,26 @@ function salinPerubahan(
   Object.assign(k, perubahan);
 }
 
+function catatRiwayatLampiran(
+  tujuan: RiwayatLampiran[],
+  daftar: Lampiran[],
+  oleh: string,
+  waktu: string,
+  sumber: "postingan" | "komentar",
+  komentarId?: string,
+) {
+  for (const l of daftar) {
+    if (tujuan.some((x) => x.id === l.id)) continue;
+    tujuan.push({
+      ...l,
+      oleh,
+      waktu,
+      sumber,
+      ...(komentarId ? { komentarId } : {}),
+    });
+  }
+}
+
 function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
   const daftar = new Map<string, Kiriman>();
   for (const baris of aktivitas) {
@@ -124,6 +144,14 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
     const a = JSON.parse(baris.muatan_json) as Aksi;
     if (a.aksi === "buat") {
       const { aksi: _aksi, ...isi } = a;
+      const riwayatLampiran: RiwayatLampiran[] = [];
+      catatRiwayatLampiran(
+        riwayatLampiran,
+        isi.lampiran,
+        oleh,
+        waktu,
+        "postingan",
+      );
       daftar.set(id, {
         ...isi,
         id,
@@ -135,6 +163,7 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
         centang: {},
         dipilih: {},
         komentar: [],
+        riwayatLampiran,
         baru: oleh !== uid,
       });
       continue;
@@ -163,6 +192,14 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
         if (JSON.stringify(a.pilihan) !== JSON.stringify(k.pilihan))
           k.dipilih = {};
         salinPerubahan(k, a);
+        k.riwayatLampiran ??= [];
+        catatRiwayatLampiran(
+          k.riwayatLampiran,
+          a.lampiran,
+          oleh,
+          waktu,
+          "postingan",
+        );
         break;
       case "atur":
         salinPerubahan(k, a);
@@ -175,6 +212,15 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
           isi: a.isi,
           lampiran: a.lampiran,
         });
+        k.riwayatLampiran ??= [];
+        catatRiwayatLampiran(
+          k.riwayatLampiran,
+          a.lampiran,
+          oleh,
+          waktu,
+          "komentar",
+          baris.id,
+        );
         break;
       case "pilih":
         k.dipilih[oleh] = a.indeks;

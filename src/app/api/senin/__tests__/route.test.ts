@@ -213,3 +213,54 @@ it("menerima catatan singkat lewat API dengan tujuan eksplisit dan mengembalikan
     lampiran: [],
   });
 });
+
+it("menyimpan riwayat lampiran lintas buat, ubah, dan komentar termasuk sidik SHA-256", async () => {
+  const sidik1 = "1".repeat(64);
+  const sidik2 = "2".repeat(64);
+  const sidik3 = "3".repeat(64);
+  const v1 = {
+    id: "l1",
+    nama: "desain.pdf",
+    jenis: "application/pdf",
+    ukuran: 1000,
+    sidik: sidik1,
+  };
+  const v2 = {
+    id: "l2",
+    nama: "desain.pdf",
+    jenis: "application/pdf",
+    ukuran: 1500,
+    sidik: sidik2,
+  };
+  const v3 = {
+    id: "l3",
+    nama: "desain.pdf",
+    jenis: "application/pdf",
+    ukuran: 1800,
+    sidik: sidik3,
+  };
+
+  expect(await kirim({ ...buat, lampiran: [v1] })).toBe(200);
+  const { id } = (await baca()).kiriman[0];
+  expect(await kirim({ ...buat, aksi: "ubah", id, lampiran: [v2] })).toBe(200);
+  mockUid = "b";
+  expect(
+    await kirim({
+      aksi: "komentar",
+      id,
+      isi: "Revisi final",
+      lampiran: [v3],
+    }),
+  ).toBe(200);
+
+  const kiriman = (await baca()).kiriman[0];
+  expect(kiriman.riwayatLampiran).toHaveLength(3);
+  expect(kiriman.riwayatLampiran?.map((r) => [r.id, r.sumber, r.oleh])).toEqual(
+    [
+      ["l1", "postingan", "a"],
+      ["l2", "postingan", "a"],
+      ["l3", "komentar", "b"],
+    ],
+  );
+  expect(kiriman.riwayatLampiran?.[0].sidik).toBe(sidik1);
+});

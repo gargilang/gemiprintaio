@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { PlusIcon } from "@/components/icons/ContentIcons";
+import { susunRiwayatLampiranDariKiriman } from "@/lib/versi-lampiran";
 import {
   Jendela,
   PilihAnggota,
@@ -135,7 +136,11 @@ export function Formulir({
   const [tugas, tugaskan] = useState(lama?.tugas ?? []);
   const [tenggat, jadwalkan] = useState(lama?.tenggat ?? "");
   const { simpan, sibuk, galat } = useSimpan(kirim);
-  const berkas = useLampiran(lama?.lampiran);
+  const riwayatLama = useMemo(
+    () => (lama ? susunRiwayatLampiranDariKiriman(lama) : []),
+    [lama],
+  );
+  const berkas = useLampiran(lama?.lampiran, riwayatLama);
   const lokasi = papan.ruang.find((r) => r.id === ruang);
   const butir = baris(daftar),
     opsi = baris(pilihan);

@@ -170,3 +170,113 @@ it("mengeluarkan akun nonaktif dari penugasan saat menyunting", async () => {
   );
   expect(JSON.parse(tiruan.mock.calls[1][1].body).tugas).toEqual(["andi"]);
 });
+
+it("menampilkan versi lampiran v2, riwayat versi, dan deteksi revisi saat seret berkas ke komentar", async () => {
+  const sidik1 = "a".repeat(64);
+  const sidik2 = "b".repeat(64);
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/senin/lampiran")) {
+      const bytes = Uint8Array.from("Isi catatan v2", (ch) => ch.charCodeAt(0));
+      return {
+        ok: true,
+        arrayBuffer: async () => bytes.buffer,
+      };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ...papan,
+        kiriman: [
+          {
+            ...papan.kiriman[0],
+            lampiran: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                nama: "brief.txt",
+                jenis: "text/plain",
+                ukuran: 120,
+                sidik: sidik1,
+              },
+            ],
+            komentar: [
+              {
+                id: "kom1",
+                uid: "andi",
+                waktu: new Date().toISOString(),
+                isi: "Revisi brief",
+                lampiran: [
+                  {
+                    id: "22222222-2222-4222-8222-222222222222",
+                    nama: "brief.txt",
+                    jenis: "text/plain",
+                    ukuran: 256,
+                    sidik: sidik2,
+                  },
+                ],
+              },
+            ],
+            riwayatLampiran: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                nama: "brief.txt",
+                jenis: "text/plain",
+                ukuran: 120,
+                sidik: sidik1,
+                oleh: "siti",
+                waktu: "2026-12-30T01:00:00.000Z",
+                sumber: "postingan",
+              },
+              {
+                id: "22222222-2222-4222-8222-222222222222",
+                nama: "brief.txt",
+                jenis: "text/plain",
+                ukuran: 256,
+                sidik: sidik2,
+                oleh: "andi",
+                waktu: "2026-12-30T02:00:00.000Z",
+                sumber: "komentar",
+                komentarId: "kom1",
+              },
+            ],
+          },
+        ],
+      }),
+    };
+  });
+
+  render(<Halaman />);
+  fireEvent.click(await screen.findByText("Cetak Banner"));
+
+  // Badge v2 dan tombol Riwayat (2 versi) tampil di detail postingan.
+  const tombolRiwayat = await screen.findByRole("button", {
+    name: /Riwayat \(2 versi\)/i,
+  });
+  expect(tombolRiwayat).toBeVisible();
+  fireEvent.click(tombolRiwayat);
+  expect(await screen.findByText("Terbaru")).toBeVisible();
+  expect(screen.getByText("v1")).toBeVisible();
+
+  // Seret berkas baru bernama sama ke kotak komentar menampilkan sorotan dan label versi baru.
+  const kotakKomentar = screen.getByLabelText("Isi komentar");
+  fireEvent.dragEnter(kotakKomentar);
+  expect(
+    screen.getByText(/Lepaskan berkas di sini untuk melampirkan/i),
+  ).toBeVisible();
+  fireEvent.drop(kotakKomentar, {
+    dataTransfer: {
+      files: [new File(["isi revisi ketiga"], "brief.txt", { type: "text/plain" })],
+    },
+  });
+  expect(await screen.findByText("Versi baru → v3")).toBeVisible();
+
+  // Klik Pratinjau pada versi terbaru membuka jendela pratinjau teks.
+  fireEvent.click(screen.getAllByRole("button", { name: "Pratinjau" })[0]);
+  expect(
+    await screen.findByRole("button", { name: "Tutup pratinjau" }),
+  ).toBeVisible();
+  expect(screen.getAllByText("Isi catatan v2").length).toBeGreaterThanOrEqual(
+    1,
+  );
+});

@@ -9,6 +9,10 @@ const lampiran = z
       nama,
       jenis: z.string().max(180),
       ukuran: z.coerce.number().finite().int().positive(),
+      sidik: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
     }),
   )
   .max(10);
