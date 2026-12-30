@@ -37,8 +37,15 @@ export const skemaSenin = z
     z.object({
       aksi: z.literal("buat"),
       ruang: id,
-      bersama: z.boolean(),
-      ...utama,
+      bersama: z.boolean().default(false),
+      judul: utama.judul.default(""),
+      isi: utama.isi.default(""),
+      warna: utama.warna.default("putih"),
+      tenggat: utama.tenggat.default(""),
+      tugas: utama.tugas.default([]),
+      daftar: utama.daftar.default([]),
+      pilihan: utama.pilihan.default([]),
+      lampiran: utama.lampiran.default([]),
     }),
     z.object({ aksi: z.literal("ubah"), id, ...utama }),
     z.object({
@@ -53,7 +60,12 @@ export const skemaSenin = z
     }),
     z.object({ aksi: z.literal("pilih"), id, indeks }),
     z.object({ aksi: z.literal("centang"), id, indeks, nilai: z.boolean() }),
-    z.object({ aksi: z.literal("komentar"), id, isi, lampiran }),
+    z.object({
+      aksi: z.literal("komentar"),
+      id,
+      isi,
+      lampiran: lampiran.default([]),
+    }),
     z.object({ aksi: z.literal("baca"), id }),
   ])
   .refine((a) => {

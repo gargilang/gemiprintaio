@@ -275,4 +275,5 @@ export async function catatAksi(sesi: Sesi, a: Aksi) {
     aksi: a.aksi === "atur" && a.arsip ? "arsip" : a.aksi,
     muatan_json: JSON.stringify(a),
   });
+  return dasar.id;
 }

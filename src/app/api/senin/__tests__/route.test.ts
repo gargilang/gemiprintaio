@@ -184,3 +184,32 @@ it("membaca lebih dari satu halaman tanpa kehilangan komentar", async () => {
     });
   expect((await baca()).kiriman[0].komentar).toHaveLength(505);
 });
+
+it("menerima catatan singkat lewat API dengan tujuan eksplisit dan mengembalikan ID", async () => {
+  const aksi = { aksi: "buat", isi: "Periksa tinta" };
+  expect(await kirim(aksi)).toBe(422);
+  const res = await POST(
+    new Request(url, {
+      method: "POST",
+      body: JSON.stringify({
+        ...aksi,
+        ruang: "umum",
+        pembuat: "b",
+        semat: true,
+      }),
+    }),
+  );
+  expect(res.status).toBe(200);
+  const { id } = await res.json();
+  expect(id).toEqual(expect.any(String));
+  expect((await baca()).kiriman[0]).toMatchObject({
+    id,
+    ruang: "umum",
+    isi: aksi.isi,
+    pembuat: "a",
+    bersama: false,
+    semat: false,
+    daftar: [],
+    lampiran: [],
+  });
+});
