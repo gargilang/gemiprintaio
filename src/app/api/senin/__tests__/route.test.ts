@@ -3,13 +3,25 @@ import { AuthGuardError } from "@/lib/auth-guard-error";
 import type { Papan } from "@/lib/senin";
 
 let mockUid = "a";
+let mockRoleOverride: string | null = null;
 const mockLampiran = jest.fn();
 const mockData: Record<string, Record<string, unknown>[]> = {};
 jest.mock("@/lib/auth-guard-server", () => ({
   AuthGuardError: jest.requireActual("@/lib/auth-guard-error").AuthGuardError,
   requireSession: async () => {
     if (!mockUid) throw new AuthGuardError("Masuk dahulu", 401);
-    return { uid: mockUid, role: mockUid === "c" ? "admin" : "user" };
+    return {
+      uid: mockUid,
+      role: mockRoleOverride ?? (mockUid === "c" ? "admin" : "user"),
+    };
+  },
+  requireNotDemo: async (s: { uid: string; role: string }) => {
+    if (s.role === "demo")
+      throw new AuthGuardError(
+        "Akun demo tidak dapat melakukan perubahan data",
+        403,
+      );
+    return s;
   },
 }));
 jest.mock("@/lib/lampiran-senin", () => ({
@@ -37,6 +49,7 @@ jest.mock("@/lib/db-unified", () => ({
 }));
 beforeEach(() => {
   mockUid = "a";
+  mockRoleOverride = null;
   mockLampiran.mockResolvedValue(true);
   mockData.profil = ["a", "b", "c"].map((id) => ({
     id,
@@ -553,4 +566,35 @@ it("menolak penugasan lewat atur ke pengguna nonaktif atau anggota di luar ruang
   expect(await kirim({ aksi: "atur", id, tugas: ["tidak-ada"] })).toBe(403);
   mockData.profil[0].aktif_status = false;
   expect(await kirim({ aksi: "atur", id, tugas: ["a"] })).toBe(403);
+});
+
+it("mengizinkan akun demo membaca papan Senin.com secara hanya-baca dan menolak semua mutasi", async () => {
+  mockData.profil.push({
+    id: "demo-usr-viewer",
+    nama_pengguna: "demo.pengunjung",
+    nama_lengkap: "Pengunjung Mode Demo",
+    aktif_status: true,
+    role: "demo",
+  });
+  expect(await kirim({ ...buat, judul: "Order Simulasi Demo" })).toBe(200);
+  const jumlahAwal = mockData.senin_aktivitas.length;
+
+  // Simulasikan akun demo yang uid sesinya dari public.profil (berbeda dari demo-usr-viewer).
+  mockUid = "public-demo-session-uid";
+  mockRoleOverride = "demo";
+
+  const papanDemo = await baca();
+  expect(papanDemo.hanyaBaca).toBe(true);
+  expect(papanDemo.admin).toBe(false);
+  expect(papanDemo.uid).toBe("demo-usr-viewer");
+  expect(papanDemo.kiriman).toHaveLength(1);
+  expect(papanDemo.kiriman[0].judul).toBe("Order Simulasi Demo");
+  expect(await (await GET(new Request(url + "?jumlah=1"))).json()).toEqual({
+    jumlah: 1,
+  });
+
+  // Semua aksi tulis tetap ditolak 403 tanpa menyentuh tabel aktivitas.
+  expect(await kirim(buat)).toBe(403);
+  expect(await kirim({ aksi: "baca", id: papanDemo.kiriman[0].id })).toBe(403);
+  expect(mockData.senin_aktivitas).toHaveLength(jumlahAwal);
 });

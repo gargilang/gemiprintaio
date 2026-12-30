@@ -1131,3 +1131,37 @@ it("tidak menampilkan bilah ringkasan beban kerja Siapa Pegang Apa di halaman pa
   await screen.findByText("Cetak Banner");
   expect(screen.queryByText(/Siapa Pegang Apa/i)).toBeNull();
 });
+
+it("menampilkan papan dalam mode hanya-baca untuk akun demo tanpa mengirim aksi POST", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      ...papan,
+      admin: false,
+      hanyaBaca: true,
+      kiriman: [
+        {
+          ...papan.kiriman[0],
+          baru: true,
+          daftar: ["Cek desain", "Cetak bahan"],
+        },
+      ],
+    }),
+  });
+
+  render(<Halaman />);
+  await screen.findByText("Cetak Banner");
+
+  expect(screen.queryByRole("button", { name: /Buat Postingan/i })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Buat Ruang/i })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Ambil & Kerjakan/i })).toBeNull();
+
+  // Klik judul kartu membuka Rincian tanpa mengirim POST aksi baca dan tanpa tombol Kirim Komentar.
+  fireEvent.click(screen.getByRole("button", { name: "Cetak Banner" }));
+  expect(await screen.findByText("Detail Postingan")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Kirim Komentar" })).toBeNull();
+  expect(
+    tiruan.mock.calls.some(([, init]) => init?.method === "POST"),
+  ).toBe(false);
+});

@@ -15,10 +15,7 @@ import { listAccountingPeriods } from "@/lib/services/accounting-periods-service
 import { generateLaporanBulananHTML } from "@/lib/laporan-bulanan-print";
 import { embedGemiprintFontsInHtml } from "@/lib/print-fonts-server";
 import { generateLaporanBulananSchema } from "@/lib/schemas/laporan";
-import {
-  requireAdminManagerOrDemo,
-  requireAdminOrManager,
-} from "@/lib/auth-guard-server";
+import { requireAdminManagerOrDemo } from "@/lib/auth-guard-server";
 import { AuthGuardError } from "@/lib/auth-guard-error";
 import { db } from "@/lib/db-unified";
 import { randomUUID } from "crypto";
@@ -63,12 +60,12 @@ export async function getClosedAccountingPeriodsAction(): Promise<
   }
 }
 
-/** Generate HTML laporan bulanan; simpan riwayat hanya bila simpan_riwayat true. */
+/** Generate HTML laporan bulanan; simpan riwayat hanya bila simpan_riwayat true dan bukan akun demo. */
 export async function generateLaporanBulananAction(
   rawParams: unknown,
 ): Promise<string> {
   try {
-    const session = await requireAdminOrManager();
+    const session = await requireAdminManagerOrDemo();
 
     const parsed = generateLaporanBulananSchema.safeParse(rawParams);
     if (!parsed.success) {
@@ -95,7 +92,7 @@ export async function generateLaporanBulananAction(
       kata_penutup: params.kata_penutup,
     });
 
-    if (params.simpan_riwayat) {
+    if (params.simpan_riwayat && session.role !== "demo") {
       await simpanLaporanBulanan({
         id: randomUUID(),
         nomor_laporan: nomorLaporan,

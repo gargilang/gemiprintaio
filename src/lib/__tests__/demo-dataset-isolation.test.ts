@@ -307,6 +307,18 @@ describe("Konsistensi & keamanan dataset demo fiktif", () => {
       expect(u.password_hash).toBe("!DEMO_DISPLAY_ONLY!");
     }
 
+    // Dataset Senin.com demo memiliki 10-15 postingan variatif, hanya teks tanpa lampiran.
+    expect(ds1.senin_ruang.length).toBeGreaterThanOrEqual(3);
+    const kirimanBuat = ds1.senin_aktivitas.filter((a: any) => a.aksi === "buat");
+    expect(kirimanBuat.length).toBeGreaterThanOrEqual(10);
+    expect(kirimanBuat.length).toBeLessThanOrEqual(15);
+    for (const akt of ds1.senin_aktivitas) {
+      const muatan = JSON.parse(akt.muatan_json);
+      if (Array.isArray(muatan.lampiran)) {
+        expect(muatan.lampiran).toHaveLength(0);
+      }
+    }
+
     // SQL hanya menargetkan skema `demo` dan bebas dari data perusahaan asli.
     const sql = buildDemoSeedSql(ds1, "demo");
     expect(sql).not.toContain("6881276507");

@@ -1,4 +1,8 @@
-import { requireSession, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireNotDemo,
+  requireSession,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import { skemaSenin } from "@/lib/schemas/senin";
 import {
   ambilPapan,
@@ -32,7 +36,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const sesi = await requireSession();
+    const sesi = await requireNotDemo(await requireSession());
     const hasil = skemaSenin.safeParse(await req.json().catch(() => null));
     if (!hasil.success)
       return Response.json(

@@ -130,11 +130,12 @@ function PapanKerja() {
       if (aksi.aksi === "buat") setTabStatus("Belum Dimulai");
     }
   }
+  const hanyaBaca = Boolean(papan?.hanyaBaca);
   function bukaKartu(k: Kiriman) {
     lihat(k.id);
     buka("rincian");
     setGalat("");
-    if (k.baru)
+    if (k.baru && !hanyaBaca)
       void kirim({ aksi: "baca", id: k.id }).catch(() =>
         setGalat("Gagal menandai postingan sebagai dibaca."),
       );
@@ -234,7 +235,7 @@ function PapanKerja() {
             </p>
           </div>
         </div>
-        {papan && (
+        {papan && !hanyaBaca && (
           <nav className="flex flex-wrap gap-2">
             {papan.admin && (
               <Link

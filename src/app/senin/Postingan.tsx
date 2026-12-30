@@ -303,7 +303,9 @@ export function Kartu({
     () => k.tugas.filter((uid) => anggotaRuang.some((a) => a.id === uid)),
     [k.tugas, anggotaRuang],
   );
-  const pengelola = papan.admin || papan.uid === k.pembuat;
+  const hanyaBaca = Boolean(papan.hanyaBaca);
+  const terkunci = k.arsip || hanyaBaca;
+  const pengelola = !hanyaBaca && (papan.admin || papan.uid === k.pembuat);
   const gaya = gayaWarnaKartu(k.warna);
   const jumlahSelesai = k.daftar.filter((_, i) => k.centang[i]).length;
 
@@ -430,7 +432,7 @@ export function Kartu({
                     <input
                       type="checkbox"
                       className="mt-0.5 size-4 shrink-0 accent-emerald-600 dark:accent-emerald-400"
-                      disabled={k.arsip || sibuk}
+                      disabled={terkunci || sibuk}
                       checked={!!tanda}
                       onChange={(e) =>
                         void jalankan({
@@ -485,7 +487,7 @@ export function Kartu({
                 <button
                   key={i}
                   type="button"
-                  disabled={k.arsip || sibuk}
+                  disabled={terkunci || sibuk}
                   aria-pressed={dipilihSaya}
                   onClick={() =>
                     void jalankan({ aksi: "pilih", id: k.id, indeks: i })
@@ -530,7 +532,7 @@ export function Kartu({
           )}
         </div>
 
-        {!k.arsip && (
+        {!terkunci && (
           <div className="space-y-2 pt-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {!k.tugas.includes(papan.uid) && k.status !== "Selesai" && (
@@ -661,7 +663,7 @@ export function Kartu({
           >
             {k.komentar.length} komentar · Rincian
           </button>
-          {k.arsip && (
+          {terkunci && (
             <span
               className={
                 "rounded-lg px-2 py-0.5 text-xs font-semibold " +
@@ -701,7 +703,9 @@ export function Rincian({
   }, [papan.pengguna, papan.ruang, k.ruang]);
   const berkas = useLampiran([], riwayat);
   const id = k.id;
-  const pengelola = papan.admin || papan.uid === k.pembuat;
+  const hanyaBaca = Boolean(papan.hanyaBaca);
+  const terkunci = k.arsip || hanyaBaca;
+  const pengelola = !hanyaBaca && (papan.admin || papan.uid === k.pembuat);
   const prioritasAktif = k.prioritas ?? "normal";
 
   function komentar() {
@@ -732,7 +736,7 @@ export function Rincian({
             <button disabled={sibuk} className={tombol} onClick={tutup}>
               Tutup
             </button>
-            {!k.arsip && (
+            {!terkunci && (
               <button
                 className={utama}
                 disabled={sibuk || (!isi.trim() && !berkas.daftar.length)}
@@ -763,7 +767,7 @@ export function Rincian({
           riwayat={riwayat}
           namaPengguna={(uid) => nama(papan, uid)}
           onUnggahVersi={
-            k.arsip
+            terkunci
               ? undefined
               : async (grupVersi, lampiran, catatan) => {
                   await kirim({
@@ -785,7 +789,7 @@ export function Rincian({
                   <input
                     className="size-4 shrink-0"
                     type="checkbox"
-                    disabled={k.arsip}
+                    disabled={terkunci}
                     checked={!!tanda}
                     onChange={(e) =>
                       simpan({
@@ -815,7 +819,7 @@ export function Rincian({
                 <input
                   type="radio"
                   name="pilihan"
-                  disabled={k.arsip}
+                  disabled={terkunci}
                   checked={k.dipilih[papan.uid] === indeks}
                   onChange={() => simpan({ aksi: "pilih", id, indeks })}
                 />
@@ -830,7 +834,17 @@ export function Rincian({
         )}
         <Ringkasan papan={papan} k={k} />
         <div className="flex flex-wrap items-center gap-2">
-          {!k.arsip && (
+          {hanyaBaca && (
+            <span
+              className={
+                "rounded-xl px-3 py-1.5 text-sm font-semibold " +
+                status[k.status]
+              }
+            >
+              Status: {k.status}
+            </span>
+          )}
+          {!terkunci && (
             <>
               <select
                 aria-label="Status tugas"
@@ -892,7 +906,7 @@ export function Rincian({
               </button>
             </>
           )}
-          {!k.arsip && (pengelola || k.bersama) && (
+          {!terkunci && (pengelola || k.bersama) && (
             <button type="button" className={tombol} onClick={sunting}>
               <PencilIcon />
               Sunting
@@ -932,7 +946,7 @@ export function Rincian({
             </>
           )}
         </div>
-        {!k.arsip && bukaOperPj && (
+        {!terkunci && bukaOperPj && (
           <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               Oper penanggung jawab
@@ -1001,7 +1015,7 @@ export function Rincian({
             />
           </div>
         ))}
-        {!k.arsip && (
+        {!terkunci && (
           <Unggah berkas={berkas}>
             <KotakTeksSebutan
               ariaLabel="Isi komentar"

@@ -1,5 +1,6 @@
 import "server-only";
 import { AuthGuardError } from "@/lib/auth-guard-error";
+import { DEMO_READONLY_MESSAGE } from "@/lib/dataset-context";
 import { db, type QueryOptions } from "@/lib/db-unified";
 import { friendlyPgError } from "@/lib/pg-error";
 import { validasiLampiran } from "@/lib/lampiran-senin";
@@ -57,7 +58,7 @@ async function semua<T>(tabel: string, opsi: QueryOptions): Promise<T[]> {
 }
 
 async function akses({ uid, role }: Sesi): Promise<Papan> {
-  if (role === "demo") tolak();
+  const adalahDemo = role === "demo";
   const [profil, ruangan] = await Promise.all([
     semua<Profil>("profil", {
       select: "id,nama_pengguna,nama_lengkap,aktif_status,role",
@@ -68,21 +69,36 @@ async function akses({ uid, role }: Sesi): Promise<Papan> {
       orderBy: { column: "id" },
     }),
   ]);
-  const aktif = profil.filter((p) => p.aktif_status && p.role !== "demo");
-  const saya = aktif.find((p) => p.id === uid);
-  if (!saya) tolak();
+  const aktifOperasional = profil.filter(
+    (p) => p.aktif_status && p.role !== "demo",
+  );
+  const profilDemo = adalahDemo
+    ? profil.find((p) => p.aktif_status && p.role === "demo")
+    : undefined;
+  const uidAktif = adalahDemo ? (profilDemo?.id ?? uid) : uid;
+  const daftarPengguna =
+    adalahDemo && profilDemo
+      ? [...aktifOperasional, profilDemo]
+      : aktifOperasional;
+
+  if (!adalahDemo) {
+    const saya = aktifOperasional.find((p) => p.id === uid);
+    if (!saya) tolak();
+  }
+  const saya = daftarPengguna.find((p) => p.id === uidAktif);
   const ruang: Ruang[] = [
     { id: "umum", nama: "Umum", privat: false, anggota: [] },
   ];
   for (const r of ruangan) {
     const anggota: string[] = JSON.parse(r.anggota_json);
-    if (!r.privat || anggota.includes(uid))
+    if (!r.privat || anggota.includes(uidAktif))
       ruang.push({ id: r.id, nama: r.nama, privat: !!r.privat, anggota });
   }
   return {
-    uid,
-    admin: role === "admin" && saya.role === "admin",
-    pengguna: aktif.map((p) => ({
+    uid: uidAktif,
+    admin: !adalahDemo && role === "admin" && saya?.role === "admin",
+    ...(adalahDemo ? { hanyaBaca: true } : {}),
+    pengguna: daftarPengguna.map((p) => ({
       id: p.id,
       nama: p.nama_lengkap || p.nama_pengguna,
       namaPengguna: p.nama_pengguna,
@@ -302,6 +318,9 @@ async function simpan(tabel: string, baris: Record<string, unknown>) {
 }
 
 export async function catatAksi(sesi: Sesi, a: Aksi) {
+  if (sesi.role === "demo") {
+    throw new AuthGuardError(DEMO_READONLY_MESSAGE, 403);
+  }
   const papan = await akses(sesi);
   const { uid } = papan;
   const aktif = new Set(papan.pengguna.map((p) => p.id));

@@ -69,6 +69,8 @@ export type Kiriman = Isi & {
 export type Papan = {
   uid: string;
   admin: boolean;
+  /** Penanda mode hanya-baca (misalnya untuk akun demo). */
+  hanyaBaca?: boolean;
   pengguna: { id: string; nama: string; namaPengguna?: string }[];
   ruang: Ruang[];
   kiriman: Kiriman[];

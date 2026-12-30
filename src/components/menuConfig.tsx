@@ -123,7 +123,15 @@ export const MENU_ENTRIES: MenuEntry[] = [
     icon: <ClipboardIcon size={18} />,
     label: "Senin.com",
     color: "from-indigo-600 to-violet-600",
-    allowedRoles: ["admin", "manager", "staff", "kasir", "operator", "user"],
+    allowedRoles: [
+      "admin",
+      "manager",
+      "staff",
+      "kasir",
+      "operator",
+      "user",
+      "demo",
+    ],
   },
   {
     kind: "group",
