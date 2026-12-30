@@ -407,7 +407,7 @@ export async function renderHalamanPdfKeDataUrl(
 ): Promise<HasilPdfHalaman> {
   const pdfjs = await import("pdfjs-dist");
   if (!workerSiap && typeof window !== "undefined") {
-    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+    pdfjs.GlobalWorkerOptions.workerSrc = "/assets/pdf.worker.min.mjs";
     workerSiap = true;
   }
   // Salin buffer karena pdf.js dapat mentransfer kepemilikan ArrayBuffer ke worker.
