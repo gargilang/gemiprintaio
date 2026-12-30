@@ -28,12 +28,12 @@ export const LABEL_PRIORITAS: Record<Prioritas, string> = {
 /** Mengembalikan label saluran atau string kosong bila belum dipilih. */
 export function labelSaluran(saluran?: Saluran): string {
   if (!saluran) return "";
-  return LABEL_SALURAN[saluran];
+  return LABEL_SALURAN[saluran] ?? saluran;
 }
 
 /** Mengembalikan label prioritas dengan nilai bawaan Normal. */
 export function labelPrioritas(prioritas?: Prioritas): string {
-  return LABEL_PRIORITAS[prioritas ?? "normal"];
+  return LABEL_PRIORITAS[prioritas ?? "normal"] ?? "Normal";
 }
 
 /** Preset skenario cepat untuk mengisi warna kartu, daftar centang awal, dan panduan kontak. */
@@ -51,10 +51,10 @@ export const SKENARIO_SENIN: readonly SkenarioSenin[] = [
   {
     saluran: "whatsapp",
     label: LABEL_SALURAN.whatsapp,
-    deskripsi: "Order atau pertanyaan dari chat WhatsApp",
+    deskripsi: "Pesanan atau pertanyaan dari pesan WhatsApp",
     warna: "hijau",
     daftar: [
-      "Terima & cek file/ukuran",
+      "Terima & periksa berkas/ukuran",
       "Konfirmasi harga & ACC",
       "Proses cetak / pengerjaan",
       "Kabari pelanggan siap ambil",
@@ -65,10 +65,10 @@ export const SKENARIO_SENIN: readonly SkenarioSenin[] = [
   {
     saluran: "email",
     label: LABEL_SALURAN.email,
-    deskripsi: "File desain atau PO masuk lewat email",
+    deskripsi: "Berkas desain atau pesanan masuk lewat email",
     warna: "biru",
     daftar: [
-      "Unduh & periksa file dari email",
+      "Unduh & periksa berkas dari email",
       "Balas konfirmasi ke pelanggan",
       "Proses cetak / pengerjaan",
       "Kirim kabar selesai",
@@ -83,7 +83,7 @@ export const SKENARIO_SENIN: readonly SkenarioSenin[] = [
     warna: "kuning",
     daftar: [
       "Catat ukuran, bahan, & jumlah",
-      "Cek file / sampel cetak",
+      "Periksa berkas / sampel cetak",
       "Proses produksi",
       "Serah terima di toko",
     ],

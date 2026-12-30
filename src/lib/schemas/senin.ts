@@ -41,10 +41,6 @@ const utama = {
   tenggat: z.union([z.literal(""), z.string().date()]),
   daftar: z.array(nama).max(100),
   pilihan: z.array(nama).max(100),
-  saluran: saluranSchema.default(""),
-  prioritas: prioritasSchema.default("normal"),
-  kontakNama: kontakTeks.default(""),
-  kontakInfo: kontakTeks.default(""),
 };
 
 // Hanya kolom yang ditetapkan untuk tiap tindakan yang boleh disalin ke papan.
@@ -68,12 +64,20 @@ export const skemaSenin = z
       daftar: utama.daftar.default([]),
       pilihan: utama.pilihan.default([]),
       lampiran: utama.lampiran.default([]),
-      saluran: utama.saluran,
-      prioritas: utama.prioritas,
-      kontakNama: utama.kontakNama,
-      kontakInfo: utama.kontakInfo,
+      saluran: saluranSchema.default(""),
+      prioritas: prioritasSchema.default("normal"),
+      kontakNama: kontakTeks.default(""),
+      kontakInfo: kontakTeks.default(""),
     }),
-    z.object({ aksi: z.literal("ubah"), id, ...utama }),
+    z.object({
+      aksi: z.literal("ubah"),
+      id,
+      ...utama,
+      saluran: saluranSchema.optional(),
+      prioritas: prioritasSchema.optional(),
+      kontakNama: kontakTeks.optional(),
+      kontakInfo: kontakTeks.optional(),
+    }),
     z.object({
       aksi: z.literal("atur"),
       id,

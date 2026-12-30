@@ -348,6 +348,42 @@ it("menyimpan saluran, prioritas, dan kontak saat buat maupun ubah serta menolak
     uid: "a",
     ringkasan: "Menyunting postingan",
   });
+
+  // Menyunting tanpa menyertakan saluran/prioritas/kontak mempertahankan nilai sebelumnya.
+  expect(
+    await kirim({
+      ...buat,
+      aksi: "ubah",
+      id: pertama.id,
+      judul: "Judul Tanpa Ubah Kontak",
+    }),
+  ).toBe(200);
+  expect((await baca()).kiriman[0]).toMatchObject({
+    judul: "Judul Tanpa Ubah Kontak",
+    saluran: "email",
+    prioritas: "segera",
+    kontakNama: "Budi Santoso",
+    kontakInfo: "budi@contoh.id",
+  });
+
+  // Menyertakan nilai kosong secara eksplisit membersihkan saluran/kontak dan mereset prioritas.
+  expect(
+    await kirim({
+      ...buat,
+      aksi: "ubah",
+      id: pertama.id,
+      saluran: "",
+      prioritas: "normal",
+      kontakNama: "",
+      kontakInfo: "",
+    }),
+  ).toBe(200);
+  expect((await baca()).kiriman[0]).toMatchObject({
+    saluran: "",
+    prioritas: "normal",
+    kontakNama: "",
+    kontakInfo: "",
+  });
 });
 
 it("mengisi nilai bawaan aman dan jejak aktivitas untuk data lama tanpa field baru", async () => {
@@ -440,6 +476,32 @@ it("mengizinkan anggota ruang non-pembuat mengklaim tugas dan mengubah status/pr
     uid: "b",
     ringkasan: "Mengubah prioritas ke Mendesak, Mengubah saluran ke WhatsApp",
   });
+
+  // Anggota aktif dapat menghapus label saluran dan mengosongkan penanggung jawab.
+  expect(await kirim({ aksi: "atur", id, saluran: "", tugas: [] })).toBe(200);
+  const setelahBersih = (await baca()).kiriman[0];
+  expect(setelahBersih).toMatchObject({ saluran: "", tugas: [] });
+  expect(setelahBersih.jejak.at(-1)).toMatchObject({
+    uid: "b",
+    ringkasan: "Memperbarui penanggung jawab, Menghapus label saluran",
+  });
+
+  // Pembuat dapat menyematkan, melepas sematan, mengarsipkan, dan memulihkan dengan jejak akurat.
+  mockUid = "a";
+  expect(await kirim({ aksi: "atur", id, semat: true })).toBe(200);
+  expect(await kirim({ aksi: "atur", id, semat: false })).toBe(200);
+  expect(await kirim({ aksi: "atur", id, arsip: true })).toBe(200);
+  expect(await kirim({ aksi: "atur", id, arsip: false })).toBe(200);
+
+  const ringkasanAkhir = (await baca()).kiriman[0].jejak
+    .slice(-4)
+    .map((j) => j.ringkasan);
+  expect(ringkasanAkhir).toEqual([
+    "Menyematkan postingan",
+    "Melepas sematan",
+    "Mengarsipkan postingan",
+    "Memulihkan postingan",
+  ]);
 });
 
 it("menolak penugasan lewat atur ke pengguna nonaktif atau anggota di luar ruang privat", async () => {
