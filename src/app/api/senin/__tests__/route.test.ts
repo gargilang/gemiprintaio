@@ -287,3 +287,181 @@ it("mendukung warna kartu hex kustom serta penghapusan postingan hanya oleh pemb
     jumlah: 0,
   });
 });
+
+it("menyimpan saluran, prioritas, dan kontak saat buat maupun ubah serta menolak nilai tidak valid", async () => {
+  expect(
+    await kirim({ ...buat, saluran: "telegram" }),
+  ).toBe(422);
+  expect(
+    await kirim({ ...buat, prioritas: "super" }),
+  ).toBe(422);
+  expect(
+    await kirim({ ...buat, kontakNama: "x".repeat(121) }),
+  ).toBe(422);
+
+  expect(
+    await kirim({
+      ...buat,
+      saluran: "whatsapp",
+      prioritas: "mendesak",
+      kontakNama: "Budi",
+      kontakInfo: "08123456789",
+      tugas: ["a", "a"],
+    }),
+  ).toBe(200);
+
+  const pertama = (await baca()).kiriman[0];
+  expect(pertama).toMatchObject({
+    saluran: "whatsapp",
+    prioritas: "mendesak",
+    kontakNama: "Budi",
+    kontakInfo: "08123456789",
+    tugas: ["a"],
+  });
+  expect(pertama.jejak).toHaveLength(1);
+  expect(pertama.jejak[0]).toMatchObject({
+    uid: "a",
+    ringkasan: "Membuat postingan",
+  });
+
+  expect(
+    await kirim({
+      ...buat,
+      aksi: "ubah",
+      id: pertama.id,
+      saluran: "email",
+      prioritas: "segera",
+      kontakNama: "Budi Santoso",
+      kontakInfo: "budi@contoh.id",
+    }),
+  ).toBe(200);
+
+  const diperbarui = (await baca()).kiriman[0];
+  expect(diperbarui).toMatchObject({
+    saluran: "email",
+    prioritas: "segera",
+    kontakNama: "Budi Santoso",
+    kontakInfo: "budi@contoh.id",
+  });
+  expect(diperbarui.jejak).toHaveLength(2);
+  expect(diperbarui.jejak[1]).toMatchObject({
+    uid: "a",
+    ringkasan: "Menyunting postingan",
+  });
+});
+
+it("mengisi nilai bawaan aman dan jejak aktivitas untuk data lama tanpa field baru", async () => {
+  mockData.senin_aktivitas.push({
+    id: "lama-1",
+    ruang_id: "umum",
+    kiriman_id: "lama-1",
+    dibuat_oleh: "a",
+    dibuat_pada: "2026-12-01T08:00:00.000Z",
+    aksi: "buat",
+    urutan: 1,
+    muatan_json: JSON.stringify(buat),
+  });
+  mockData.senin_aktivitas.push({
+    id: "lama-2",
+    ruang_id: "umum",
+    kiriman_id: "lama-1",
+    dibuat_oleh: "a",
+    dibuat_pada: "2026-12-01T09:00:00.000Z",
+    aksi: "ubah",
+    urutan: 2,
+    muatan_json: JSON.stringify({
+      ...buat,
+      aksi: "ubah",
+      id: "lama-1",
+      judul: "Judul Lama Diubah",
+    }),
+  });
+
+  const kiriman = (await baca()).kiriman[0];
+  expect(kiriman).toMatchObject({
+    id: "lama-1",
+    judul: "Judul Lama Diubah",
+    saluran: "",
+    prioritas: "normal",
+    kontakNama: "",
+    kontakInfo: "",
+  });
+  expect(kiriman.jejak).toHaveLength(2);
+  expect(kiriman.jejak.map((j) => [j.id, j.uid, j.ringkasan])).toEqual([
+    ["lama-1", "a", "Membuat postingan"],
+    ["lama-2", "a", "Menyunting postingan"],
+  ]);
+});
+
+it("mengizinkan anggota ruang non-pembuat mengklaim tugas dan mengubah status/prioritas/saluran serta mencatat jejak", async () => {
+  expect(await kirim(buat)).toBe(200);
+  const { id } = (await baca()).kiriman[0];
+
+  mockUid = "b";
+  // Tetap menolak perubahan pengaturan pengelola.
+  expect(await kirim({ aksi: "atur", id, arsip: true })).toBe(403);
+  expect(await kirim({ aksi: "atur", id, semat: true })).toBe(403);
+  expect(await kirim({ aksi: "atur", id, bersama: true })).toBe(403);
+  // Menolak atur kosong.
+  expect(await kirim({ aksi: "atur", id })).toBe(422);
+
+  // Anggota aktif dapat mengambil tugas + mengubah status sekaligus.
+  expect(
+    await kirim({
+      aksi: "atur",
+      id,
+      tugas: ["b", "b"],
+      status: "Dikerjakan",
+    }),
+  ).toBe(200);
+  // Anggota aktif dapat mengubah prioritas dan saluran.
+  expect(
+    await kirim({
+      aksi: "atur",
+      id,
+      prioritas: "mendesak",
+      saluran: "whatsapp",
+    }),
+  ).toBe(200);
+
+  const kiriman = (await baca()).kiriman[0];
+  expect(kiriman).toMatchObject({
+    tugas: ["b"],
+    status: "Dikerjakan",
+    prioritas: "mendesak",
+    saluran: "whatsapp",
+  });
+  expect(kiriman.jejak).toHaveLength(3);
+  expect(kiriman.jejak[1]).toMatchObject({
+    uid: "b",
+    ringkasan: "Mengubah status ke Dikerjakan, Memperbarui penanggung jawab",
+  });
+  expect(kiriman.jejak[2]).toMatchObject({
+    uid: "b",
+    ringkasan: "Mengubah prioritas ke Mendesak, Mengubah saluran ke WhatsApp",
+  });
+});
+
+it("menolak penugasan lewat atur ke pengguna nonaktif atau anggota di luar ruang privat", async () => {
+  // Buat ruang privat hanya beranggotakan a dan b (c tidak termasuk).
+  expect(
+    await kirim({
+      aksi: "ruang",
+      nama: "Khusus",
+      privat: true,
+      anggota: ["b"],
+    }),
+  ).toBe(200);
+  const ruangPrivat = (await baca()).ruang[1].id;
+  expect(await kirim({ ...buat, ruang: ruangPrivat })).toBe(200);
+  const { id } = (await baca()).kiriman[0];
+
+  // Anggota c berada di luar ruang privat -> ditolak 403.
+  mockUid = "b";
+  expect(await kirim({ aksi: "atur", id, tugas: ["c"] })).toBe(403);
+
+  // Pengguna tidak dikenal / nonaktif -> ditolak 403.
+  expect(await kirim({ aksi: "atur", id, tugas: ["tidak-ada"] })).toBe(403);
+  mockData.profil[0].aktif_status = false;
+  expect(await kirim({ aksi: "atur", id, tugas: ["a"] })).toBe(403);
+});

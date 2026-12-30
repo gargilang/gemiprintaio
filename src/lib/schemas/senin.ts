@@ -22,6 +22,16 @@ const warnaKartu = z.union([
   z.enum(["putih", "biru", "kuning", "hijau", "merah", "ungu"]),
   z.string().regex(/^#[0-9a-fA-F]{6}$/),
 ]);
+export const saluranSchema = z.enum([
+  "",
+  "whatsapp",
+  "email",
+  "datang_langsung",
+  "telepon",
+  "internal",
+]);
+export const prioritasSchema = z.enum(["normal", "segera", "mendesak"]);
+const kontakTeks = z.string().trim().max(120);
 const utama = {
   judul: z.string().trim().max(200),
   isi,
@@ -31,6 +41,10 @@ const utama = {
   tenggat: z.union([z.literal(""), z.string().date()]),
   daftar: z.array(nama).max(100),
   pilihan: z.array(nama).max(100),
+  saluran: saluranSchema.default(""),
+  prioritas: prioritasSchema.default("normal"),
+  kontakNama: kontakTeks.default(""),
+  kontakInfo: kontakTeks.default(""),
 };
 
 // Hanya kolom yang ditetapkan untuk tiap tindakan yang boleh disalin ke papan.
@@ -54,6 +68,10 @@ export const skemaSenin = z
       daftar: utama.daftar.default([]),
       pilihan: utama.pilihan.default([]),
       lampiran: utama.lampiran.default([]),
+      saluran: utama.saluran,
+      prioritas: utama.prioritas,
+      kontakNama: utama.kontakNama,
+      kontakInfo: utama.kontakInfo,
     }),
     z.object({ aksi: z.literal("ubah"), id, ...utama }),
     z.object({
@@ -65,6 +83,9 @@ export const skemaSenin = z
       status: z
         .enum(["Belum Dimulai", "Dikerjakan", "Selesai", "Menunggu"])
         .optional(),
+      tugas: z.array(id).max(200).optional(),
+      prioritas: prioritasSchema.optional(),
+      saluran: saluranSchema.optional(),
     }),
     z.object({ aksi: z.literal("pilih"), id, indeks }),
     z.object({ aksi: z.literal("centang"), id, indeks, nilai: z.boolean() }),
@@ -90,6 +111,10 @@ export const skemaSenin = z
         )
       );
     if (a.aksi === "komentar") return !!(a.isi || a.lampiran.length);
-    if (a.aksi === "atur") return Object.keys(a).length > 2;
+    if (a.aksi === "atur")
+      return Object.entries(a).some(
+        ([kunci, nilai]) =>
+          kunci !== "aksi" && kunci !== "id" && nilai !== undefined,
+      );
     return true;
   });

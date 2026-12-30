@@ -3,7 +3,15 @@ import { AuthGuardError } from "@/lib/auth-guard-error";
 import { db, type QueryOptions } from "@/lib/db-unified";
 import { friendlyPgError } from "@/lib/pg-error";
 import { validasiLampiran } from "@/lib/lampiran-senin";
-import type { Aksi, Kiriman, Lampiran, Papan, RiwayatLampiran, Ruang } from "@/lib/senin";
+import { labelPrioritas, labelSaluran } from "@/lib/senin-skenario";
+import type {
+  Aksi,
+  Kiriman,
+  Lampiran,
+  Papan,
+  RiwayatLampiran,
+  Ruang,
+} from "@/lib/senin";
 
 type Sesi = { uid: string; role: string };
 type Profil = {
@@ -113,7 +121,40 @@ function salinPerubahan(
     ...perubahan
   }: Extract<Aksi, { aksi: "atur" | "ubah" }>,
 ) {
-  Object.assign(k, perubahan);
+  for (const [kunci, nilai] of Object.entries(perubahan)) {
+    if (nilai === undefined) continue;
+    if (kunci === "tugas" && Array.isArray(nilai)) {
+      k.tugas = [...new Set(nilai as string[])];
+    } else {
+      (k as Record<string, unknown>)[kunci] = nilai;
+    }
+  }
+}
+
+/** Menyusun ringkasan Bahasa Indonesia untuk perubahan pada aksi "atur". */
+function ringkasanAtur(a: Extract<Aksi, { aksi: "atur" }>): string {
+  const bagian: string[] = [];
+  if (a.status !== undefined) bagian.push(`Mengubah status ke ${a.status}`);
+  if (a.tugas !== undefined) bagian.push("Memperbarui penanggung jawab");
+  if (a.prioritas !== undefined)
+    bagian.push(`Mengubah prioritas ke ${labelPrioritas(a.prioritas)}`);
+  if (a.saluran !== undefined)
+    bagian.push(
+      a.saluran
+        ? `Mengubah saluran ke ${labelSaluran(a.saluran)}`
+        : "Menghapus label saluran",
+    );
+  if (a.arsip !== undefined)
+    bagian.push(a.arsip ? "Mengarsipkan postingan" : "Memulihkan postingan");
+  if (a.semat !== undefined)
+    bagian.push(a.semat ? "Menyematkan postingan" : "Melepas sematan");
+  if (a.bersama !== undefined)
+    bagian.push(
+      a.bersama
+        ? "Membuka izin sunting bersama"
+        : "Menutup izin sunting bersama",
+    );
+  return bagian.length > 0 ? bagian.join(", ") : "Memperbarui pengaturan";
 }
 
 function catatRiwayatLampiran(
@@ -154,6 +195,11 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
       );
       daftar.set(id, {
         ...isi,
+        tugas: [...new Set(isi.tugas ?? [])],
+        saluran: isi.saluran ?? "",
+        prioritas: isi.prioritas ?? "normal",
+        kontakNama: isi.kontakNama ?? "",
+        kontakInfo: isi.kontakInfo ?? "",
         id,
         pembuat: oleh,
         waktu,
@@ -164,6 +210,14 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
         dipilih: {},
         komentar: [],
         riwayatLampiran,
+        jejak: [
+          {
+            id: baris.id,
+            uid: oleh,
+            waktu,
+            ringkasan: "Membuat postingan",
+          },
+        ],
         baru: oleh !== uid,
       });
       continue;
@@ -192,6 +246,10 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
         if (JSON.stringify(a.pilihan) !== JSON.stringify(k.pilihan))
           k.dipilih = {};
         salinPerubahan(k, a);
+        k.saluran = k.saluran ?? "";
+        k.prioritas = k.prioritas ?? "normal";
+        k.kontakNama = k.kontakNama ?? "";
+        k.kontakInfo = k.kontakInfo ?? "";
         k.riwayatLampiran ??= [];
         catatRiwayatLampiran(
           k.riwayatLampiran,
@@ -200,9 +258,21 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
           waktu,
           "postingan",
         );
+        k.jejak.push({
+          id: baris.id,
+          uid: oleh,
+          waktu,
+          ringkasan: "Menyunting postingan",
+        });
         break;
       case "atur":
         salinPerubahan(k, a);
+        k.jejak.push({
+          id: baris.id,
+          uid: oleh,
+          waktu,
+          ringkasan: ringkasanAtur(a),
+        });
         break;
       case "komentar":
         k.komentar.push({
@@ -302,9 +372,15 @@ export async function catatAksi(sesi: Sesi, a: Aksi) {
     }
     if (a.aksi === "baca" && !k.baru) return;
   }
-  if (a.aksi === "buat" || a.aksi === "ubah") {
+  const tugasDiubah =
+    a.aksi === "buat" || a.aksi === "ubah"
+      ? a.tugas
+      : a.aksi === "atur"
+        ? a.tugas
+        : undefined;
+  if (tugasDiubah !== undefined) {
     if (
-      a.tugas.some(
+      tugasDiubah.some(
         (id) => !aktif.has(id) || (ruang.privat && !ruang.anggota.includes(id)),
       )
     )
@@ -319,12 +395,16 @@ export async function catatAksi(sesi: Sesi, a: Aksi) {
     ))
   )
     tolak();
+  const muatan: Aksi =
+    "tugas" in a && a.tugas !== undefined
+      ? { ...a, tugas: [...new Set(a.tugas)] }
+      : a;
   await simpan("senin_aktivitas", {
     ...dasar,
     ruang_id: ruang.id,
     kiriman_id: k?.id ?? dasar.id,
     aksi: a.aksi === "atur" && a.arsip ? "arsip" : a.aksi,
-    muatan_json: JSON.stringify(a),
+    muatan_json: JSON.stringify(muatan),
   });
   return dasar.id;
 }

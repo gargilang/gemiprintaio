@@ -1,3 +1,17 @@
+export type Saluran =
+  | ""
+  | "whatsapp"
+  | "email"
+  | "datang_langsung"
+  | "telepon"
+  | "internal";
+export type Prioritas = "normal" | "segera" | "mendesak";
+export type Jejak = {
+  id: string;
+  uid: string;
+  waktu: string;
+  ringkasan: string;
+};
 export type Lampiran = {
   id: string;
   nama: string;
@@ -26,6 +40,10 @@ export type Isi = {
   daftar: string[];
   pilihan: string[];
   lampiran: Lampiran[];
+  saluran?: Saluran;
+  prioritas?: Prioritas;
+  kontakNama?: string;
+  kontakInfo?: string;
 };
 export type Kiriman = Isi & {
   id: string;
@@ -36,6 +54,10 @@ export type Kiriman = Isi & {
   bersama: boolean;
   arsip: boolean;
   semat: boolean;
+  saluran: Saluran;
+  prioritas: Prioritas;
+  kontakNama: string;
+  kontakInfo: string;
   centang: Record<string, { uid: string; waktu: string }>;
   dipilih: Record<string, number>;
   komentar: {
@@ -46,6 +68,7 @@ export type Kiriman = Isi & {
     lampiran: Lampiran[];
   }[];
   riwayatLampiran?: RiwayatLampiran[];
+  jejak: Jejak[];
   baru: boolean;
 };
 export type Papan = {
@@ -66,6 +89,9 @@ export type Aksi =
       arsip?: boolean;
       semat?: boolean;
       status?: Kiriman["status"];
+      tugas?: string[];
+      prioritas?: Prioritas;
+      saluran?: Saluran;
     }
   | { aksi: "centang"; id: string; indeks: number; nilai: boolean }
   | { aksi: "pilih"; id: string; indeks: number }
