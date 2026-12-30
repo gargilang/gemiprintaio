@@ -76,7 +76,7 @@ export async function PUT(
     }
     console.error("Error updating quick spec:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update quick spec" },
+      { error: error.message || "Gagal memperbarui spesifikasi cepat" },
       { status: 500 }
     );
   }
@@ -107,7 +107,7 @@ export async function DELETE(
     }
     console.error("Error deleting quick spec:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete quick spec" },
+      { error: error.message || "Gagal menghapus spesifikasi cepat" },
       { status: 500 }
     );
   }

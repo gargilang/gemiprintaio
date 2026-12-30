@@ -64,7 +64,7 @@ export async function PUT(
     }
     console.error("Error updating unit:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update unit" },
+      { error: error.message || "Gagal memperbarui satuan" },
       { status: 500 }
     );
   }
@@ -95,7 +95,7 @@ export async function DELETE(
     }
     console.error("Error deleting unit:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete unit" },
+      { error: error.message || "Gagal menghapus satuan" },
       { status: 500 }
     );
   }

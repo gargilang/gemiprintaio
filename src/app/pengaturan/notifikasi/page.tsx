@@ -12,6 +12,7 @@ import {
 import { AuditLogIcon } from "@/components/icons/PageIcons";
 import { SearchIcon } from "@/components/icons/ContentIcons";
 import { PAGE_TITLE_MAP } from "@/components/menuConfig";
+import { formatNotifikasiUntukTampil } from "@/lib/pesan-notifikasi";
 import { useCachedData } from "@/lib/use-cached-data";
 
 type FilterType = "all" | NotificationLogType;
@@ -236,8 +237,14 @@ export default function NotifikasiPage() {
 
     return logs.filter((log) => {
       const pageTitle = resolvePageTitle(log.pathname).toLowerCase();
+      const { pesan, kode } = formatNotifikasiUntukTampil(
+        log.type,
+        log.message,
+      );
       return (
+        pesan.toLowerCase().includes(normalizedQuery) ||
         log.message.toLowerCase().includes(normalizedQuery) ||
+        (kode?.toLowerCase().includes(normalizedQuery) ?? false) ||
         log.pathname.toLowerCase().includes(normalizedQuery) ||
         pageTitle.includes(normalizedQuery)
       );
@@ -401,10 +408,10 @@ export default function NotifikasiPage() {
           />
           <input
             type="search"
-            aria-label="Cari pesan, halaman, atau path notifikasi"
+            aria-label="Cari pesan, kode galat, halaman, atau path notifikasi"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari pesan atau halaman..."
+            placeholder="Cari pesan, kode ERR, atau halaman..."
             className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
           />
         </label>
@@ -446,6 +453,8 @@ export default function NotifikasiPage() {
                 {group.items.map((log) => {
                   const typeClasses = getTypeClasses(log.type);
                   const pageTitle = resolvePageTitle(log.pathname);
+                  const { pesan: pesanBersih, kode } =
+                    formatNotifikasiUntukTampil(log.type, log.message);
 
                   return (
                     <article
@@ -465,6 +474,11 @@ export default function NotifikasiPage() {
                               >
                                 {getTypeLabel(log.type)}
                               </span>
+                              {kode && (
+                                <span className="rounded-md bg-rose-600 px-2 py-0.5 font-mono text-xs font-bold text-white dark:bg-rose-500 dark:text-white">
+                                  {kode}
+                                </span>
+                              )}
                               <span className="text-sm font-bold text-[var(--navy)] dark:text-slate-100">
                                 {pageTitle}
                               </span>
@@ -473,7 +487,7 @@ export default function NotifikasiPage() {
                               </span>
                             </div>
                             <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 dark:text-slate-100">
-                              {log.message}
+                              {pesanBersih}
                             </p>
                           </div>
                         </div>

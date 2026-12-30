@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
 
       default:
         return NextResponse.json(
-          { success: false, error: "Invalid action. Use: start or stop" },
+          { success: false, error: "Aksi tidak valid. Gunakan: start atau stop" },
           { status: 400 },
         );
     }

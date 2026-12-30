@@ -27,7 +27,7 @@ export async function PUT(req: NextRequest) {
     }
     console.error("Error reordering categories:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to reorder categories" },
+      { error: error.message || "Gagal mengubah urutan kategori" },
       { status: 500 }
     );
   }

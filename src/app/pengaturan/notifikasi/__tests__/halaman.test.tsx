@@ -56,7 +56,9 @@ describe("Halaman Notifikasi", () => {
 
     // Cari "faktur" -> hanya entri error yang tersisa
     fireEvent.change(
-      screen.getByLabelText("Cari pesan, halaman, atau path notifikasi"),
+      screen.getByLabelText(
+        "Cari pesan, kode galat, halaman, atau path notifikasi",
+      ),
       { target: { value: "faktur" } },
     );
 

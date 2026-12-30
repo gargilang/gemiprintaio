@@ -68,7 +68,7 @@ export async function PUT(
     }
     console.error("Error updating subcategory:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update subcategory" },
+      { error: error.message || "Gagal memperbarui subkategori" },
       { status: 500 }
     );
   }
@@ -110,7 +110,7 @@ export async function DELETE(
     }
     console.error("Error deleting subcategory:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete subcategory" },
+      { error: error.message || "Gagal menghapus subkategori" },
       { status: 500 }
     );
   }

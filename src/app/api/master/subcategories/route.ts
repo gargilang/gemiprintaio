@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("Error fetching subcategories:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch subcategories" },
+      { error: error.message || "Gagal memuat daftar subkategori" },
       { status: 500 }
     );
   }
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Error creating subcategory:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create subcategory" },
+      { error: error.message || "Gagal menambahkan subkategori" },
       { status: 500 }
     );
   }

@@ -15,7 +15,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching units:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch units" },
+      { error: error.message || "Gagal memuat daftar satuan" },
       { status: 500 }
     );
   }
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Error creating unit:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create unit" },
+      { error: error.message || "Gagal menambahkan satuan" },
       { status: 500 }
     );
   }

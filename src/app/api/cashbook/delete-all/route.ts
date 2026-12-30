@@ -30,6 +30,6 @@ export async function DELETE(request: NextRequest) {
       return apiError(error.message, error.status);
     }
     console.error("Delete error:", error);
-    return apiError("Failed to delete cash_book data", 500, error);
+    return apiError("Gagal menghapus data buku kas", 500, error);
   }
 }

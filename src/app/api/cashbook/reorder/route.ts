@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 
     if (!Array.isArray(reorderedIds) || reorderedIds.length === 0) {
       return NextResponse.json(
-        { error: "Invalid reorderedIds array" },
+        { error: "Daftar urutan ID tidak valid" },
         { status: 400 }
       );
     }
@@ -35,6 +35,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof AuthGuardError) {
       return apiError(error.message, error.status);
     }
-    return apiError("Failed to reorder rows", 500, error);
+    return apiError("Gagal mengubah urutan baris", 500, error);
   }
 }

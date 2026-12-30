@@ -26,7 +26,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching material:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch material" },
+      { error: error.message || "Gagal memuat detail barang" },
       { status: 500 }
     );
   }
@@ -118,7 +118,7 @@ export async function PUT(
     }
     console.error("Error updating material:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update material" },
+      { error: error.message || "Gagal memperbarui barang" },
       { status: 500 }
     );
   }
@@ -151,7 +151,7 @@ export async function DELETE(
     }
     console.error("Error deleting material:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete material" },
+      { error: error.message || "Gagal menghapus barang" },
       { status: 500 }
     );
   }

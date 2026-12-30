@@ -14,7 +14,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching purchases init data:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch data" },
+      { error: error.message || "Gagal memuat data pembelian" },
       { status: 500 }
     );
   }

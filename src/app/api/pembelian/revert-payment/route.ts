@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     if (error instanceof AuthGuardError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    const msg = error?.message || "Failed to revert payment";
+    const msg = error?.message || "Gagal membatalkan pembayaran";
     if (
       msg.includes("harus diisi") ||
       msg.includes("Hanya pembelian") ||

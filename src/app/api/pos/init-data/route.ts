@@ -18,7 +18,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching POS init data:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch POS data" },
+      { success: false, error: error.message || "Gagal memuat data kasir" },
       { status: 500 },
     );
   }

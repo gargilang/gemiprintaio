@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   try {
     const session = await getSession();
     if (!session?.uid) {
-      return apiError("Unauthorized", 401);
+      return apiError("Silakan masuk terlebih dahulu.", 401);
     }
 
     const url = new URL(request.url);
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
     // Penyegaran identitas sesi selalu membaca sumber akun asli (`public.profil`).
     const user = await runWithDataset("public", () => getUser(session.uid));
     if (!user || !user.aktif_status) {
-      return apiError("Unauthorized", 401);
+      return apiError("Silakan masuk terlebih dahulu.", 401);
     }
 
     return NextResponse.json({
