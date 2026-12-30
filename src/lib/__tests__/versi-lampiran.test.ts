@@ -155,4 +155,58 @@ describe("versi-lampiran", () => {
     expect(formatSelisihUkuran(0)).toBe("ukuran sama");
     expect(formatSelisihUkuran(null)).toBe("");
   });
+
+  it("mengelompokkan berkas revisi bernama berbeda dalam satu rantai versi lewat grupVersi dan menyimpan catatan", () => {
+    const riwayat: RiwayatLampiran[] = [
+      {
+        id: "f1",
+        nama: "spanduk-awal.pdf",
+        jenis: "application/pdf",
+        ukuran: 100_000,
+        sidik: sidikA,
+        oleh: "andi",
+        waktu: "2026-12-30T01:00:00.000Z",
+        sumber: "postingan",
+      },
+      {
+        id: "f2",
+        nama: "spanduk-revisi-warna.pdf",
+        jenis: "application/pdf",
+        ukuran: 112_000,
+        sidik: sidikB,
+        grupVersi: "spanduk-awal.pdf",
+        catatanVersi: "Ubah warna latar jadi biru tua",
+        oleh: "siti",
+        waktu: "2026-12-30T02:00:00.000Z",
+        sumber: "versi",
+      },
+    ];
+
+    const { kelompok } = kelompokkanVersiLampiran(riwayat);
+    expect(kelompok).toHaveLength(1);
+    expect(kelompok[0].kunci).toBe("spanduk-awal.pdf");
+    expect(kelompok[0].jumlahVersi).toBe(2);
+    expect(kelompok[0].terbaru.lampiran.nama).toBe("spanduk-revisi-warna.pdf");
+    expect(kelompok[0].terbaru.catatanVersi).toBe(
+      "Ubah warna latar jadi biru tua",
+    );
+    expect(
+      periksaKandidatVersi(
+        "nama-baru-lain.pdf",
+        112_000,
+        sidikB,
+        riwayat,
+        "spanduk-awal.pdf",
+      ),
+    ).toEqual({ status: "identik", versiSebelumnya: 2 });
+    expect(
+      periksaKandidatVersi(
+        "spanduk-final.pdf",
+        120_000,
+        sidikC,
+        riwayat,
+        "spanduk-awal.pdf",
+      ),
+    ).toEqual({ status: "versi_baru", versiSebelumnya: 2, versiBerikutnya: 3 });
+  });
 });

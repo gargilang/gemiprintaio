@@ -5,8 +5,9 @@ export type EntriVersiLampiran = {
   lampiran: Lampiran;
   oleh: string;
   waktu: string;
-  sumber: "postingan" | "komentar";
+  sumber: "postingan" | "komentar" | "versi";
   komentarId?: string;
+  catatanVersi?: string;
   selisihUkuran: number | null;
 };
 
@@ -33,6 +34,15 @@ export type HasilKandidatVersi =
 /** Menormalisasi nama berkas agar pengelompokan versi tidak peka huruf besar/kecil. */
 export function kunciNamaBerkas(nama: string): string {
   return nama.trim().toLowerCase();
+}
+
+/** Menentukan kunci grup versi berkas (memakai `grupVersi` eksplisit bila ada, jika tidak memakai nama berkas). */
+export function kunciGrupLampiran(
+  lampiran: Pick<Lampiran, "nama" | "grupVersi">,
+): string {
+  return lampiran.grupVersi?.trim()
+    ? lampiran.grupVersi.trim().toLowerCase()
+    : kunciNamaBerkas(lampiran.nama);
 }
 
 /**
@@ -93,7 +103,7 @@ export function kelompokkanVersiLampiran(riwayat: RiwayatLampiran[]): {
     if (idSudah.has(item.id)) continue;
     idSudah.add(item.id);
 
-    const kunci = kunciNamaBerkas(item.nama);
+    const kunci = kunciGrupLampiran(item);
     let daftarVersi = petaKelompok.get(kunci);
     if (!daftarVersi) {
       daftarVersi = [];
@@ -122,11 +132,14 @@ export function kelompokkanVersiLampiran(riwayat: RiwayatLampiran[]): {
         jenis: item.jenis,
         ukuran: item.ukuran,
         ...(item.sidik ? { sidik: item.sidik } : {}),
+        ...(item.grupVersi ? { grupVersi: item.grupVersi } : {}),
+        ...(item.catatanVersi ? { catatanVersi: item.catatanVersi } : {}),
       },
       oleh: item.oleh,
       waktu: item.waktu,
       sumber: item.sumber,
       ...(item.komentarId ? { komentarId: item.komentarId } : {}),
+      ...(item.catatanVersi ? { catatanVersi: item.catatanVersi } : {}),
       selisihUkuran: sebelumnya ? item.ukuran - sebelumnya.lampiran.ukuran : null,
     };
     daftarVersi.push(entri);
@@ -171,9 +184,12 @@ export function periksaKandidatVersi(
   ukuran: number,
   sidik: string | undefined,
   riwayat: RiwayatLampiran[],
+  grupTarget?: string,
 ): HasilKandidatVersi {
   const { kelompok } = kelompokkanVersiLampiran(riwayat);
-  const kunci = kunciNamaBerkas(nama);
+  const kunci = grupTarget?.trim()
+    ? grupTarget.trim().toLowerCase()
+    : kunciNamaBerkas(nama);
   const cocok = kelompok.find((g) => g.kunci === kunci);
   if (!cocok) return { status: "baru" };
 

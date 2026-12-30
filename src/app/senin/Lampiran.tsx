@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ClockIcon,
   DocumentIcon,
+  PlusIcon,
   TutupIcon,
   UnduhIcon,
 } from "@/components/icons/ContentIcons";
@@ -26,7 +27,7 @@ import {
   type InfoVersiLampiran,
   type KelompokVersiLampiran,
 } from "@/lib/versi-lampiran";
-import { minta, redup, tombol, waktu } from "./bersama";
+import { kolom, minta, redup, tombol, utama, waktu } from "./bersama";
 import {
   ModalPratinjauLampiran,
   ThumbnailDokumen,
@@ -81,22 +82,47 @@ function adalahGambar(l: Lampiran) {
 function BadgeVersi({
   versi,
   terbaru = true,
+  jumlahVersi = 1,
 }: {
   versi: number;
   terbaru?: boolean;
+  jumlahVersi?: number;
 }) {
   return (
     <span
       className={
         "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold " +
-        (terbaru
+        (terbaru && jumlahVersi > 1
           ? "bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white"
-          : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200")
+          : terbaru
+            ? "border border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-200"
+            : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200")
       }
     >
       v{versi}
     </span>
   );
+}
+
+/** Mengunggah satu berkas lewat jalur langsung (<= 3,5 MB) atau resumable Drive (> 3,5 MB). */
+async function unggahSatuBerkas(
+  item: File,
+  onProgres: (persen: number) => void,
+  dariTempelan = false,
+): Promise<Lampiran> {
+  const siap = dariTempelan ? await ringkas(item) : item;
+  if (siap.size > BATAS_UNGGAH_LANGSUNG) {
+    return unggahBertahapDrive(siap, onProgres);
+  }
+  onProgres(20);
+  const body = new FormData();
+  body.set("berkas", siap);
+  const data = await minta<Lampiran>("/api/senin/lampiran", {
+    method: "POST",
+    body,
+  });
+  onProgres(100);
+  return data;
 }
 
 function KartuLampiranItem({
@@ -105,7 +131,9 @@ function KartuLampiranItem({
   infoVersi,
   keteranganTambahan,
   kelompok,
+  riwayat,
   namaPengguna,
+  onUnggahVersi,
   bukaPratinjau,
 }: {
   lampiran: Lampiran;
@@ -113,15 +141,105 @@ function KartuLampiranItem({
   infoVersi?: InfoVersiLampiran;
   keteranganTambahan?: string;
   kelompok?: KelompokVersiLampiran;
+  riwayat?: RiwayatLampiran[];
   namaPengguna?: (uid: string) => string;
+  onUnggahVersi?: (
+    grupVersi: string,
+    lampiran: Lampiran,
+    catatan?: string,
+  ) => Promise<void>;
   bukaPratinjau: (l: Lampiran, info?: InfoVersiLampiran) => void;
 }) {
   const [lihatRiwayat, setLihatRiwayat] = useState(false);
+  const [bukaVersiBaru, setBukaVersiBaru] = useState(false);
+  const [berkasRevisi, setBerkasRevisi] = useState<File | null>(null);
+  const [catatanRevisi, setCatatanRevisi] = useState("");
+  const [statusRevisi, setStatusRevisi] = useState<HasilKandidatVersi | null>(
+    null,
+  );
+  const [sibukRevisi, setSibukRevisi] = useState(false);
+  const [progresRevisi, setProgresRevisi] = useState<number | null>(null);
+  const [galatRevisi, setGalatRevisi] = useState("");
+  const inputVersiRef = useRef<HTMLInputElement>(null);
   const url = alamatLampiran(lampiran.id, kiriman);
   const kategori = deteksiKategoriPratinjau(lampiran.nama, lampiran.jenis);
   const bolehPratinjau = lampiran.ukuran <= BATAS_PRATINJAU_DOKUMEN;
   const punyaDokumenPratinjau =
     bolehPratinjau && bisaPratinjauDokumen(kategori);
+
+  useEffect(() => {
+    if (!berkasRevisi || !kelompok) {
+      setStatusRevisi(null);
+      return;
+    }
+    let aktif = true;
+    const cek = async () => {
+      const sidik =
+        berkasRevisi.size <= 25 * 1024 * 1024
+          ? await hitungSidikBerkas(berkasRevisi)
+          : undefined;
+      if (!aktif) return;
+      setStatusRevisi(
+        periksaKandidatVersi(
+          berkasRevisi.name,
+          berkasRevisi.size,
+          sidik,
+          riwayat ?? [],
+          kelompok.kunci,
+        ),
+      );
+    };
+    void cek();
+    return () => {
+      aktif = false;
+    };
+  }, [berkasRevisi, kelompok, riwayat]);
+
+  function pilihBerkasRevisi(daftar: FileList | null) {
+    const dipilih = daftar?.[0];
+    if (!dipilih) return;
+    if (!dipilih.size || dipilih.size > MAKS_UKURAN_LAMPIRAN) {
+      setGalatRevisi(
+        "Pilih berkas yang tidak kosong dan berukuran maksimal 100 MB.",
+      );
+      return;
+    }
+    setGalatRevisi("");
+    setBerkasRevisi(dipilih);
+  }
+
+  function tutupPanelRevisi() {
+    setBukaVersiBaru(false);
+    setBerkasRevisi(null);
+    setCatatanRevisi("");
+    setStatusRevisi(null);
+    setGalatRevisi("");
+    setProgresRevisi(null);
+  }
+
+  async function simpanVersiBaru() {
+    if (!berkasRevisi || !kelompok || !onUnggahVersi || sibukRevisi) return;
+    setSibukRevisi(true);
+    setGalatRevisi("");
+    setProgresRevisi(5);
+    try {
+      const terunggah = await unggahSatuBerkas(berkasRevisi, setProgresRevisi);
+      await onUnggahVersi(
+        kelompok.kunci,
+        terunggah,
+        catatanRevisi.trim() || undefined,
+      );
+      tutupPanelRevisi();
+      setLihatRiwayat(true);
+    } catch (e) {
+      setGalatRevisi(
+        e instanceof Error ? e.message : "Gagal mengunggah versi baru.",
+      );
+    } finally {
+      setSibukRevisi(false);
+      setProgresRevisi(null);
+    }
+  }
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900/70">
@@ -174,8 +292,12 @@ function KartuLampiranItem({
           <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
             {lampiran.nama}
           </span>
-          {infoVersi && infoVersi.jumlahVersi > 1 && (
-            <BadgeVersi versi={infoVersi.versi} terbaru={infoVersi.terbaru} />
+          {infoVersi && (
+            <BadgeVersi
+              versi={infoVersi.versi}
+              terbaru={infoVersi.terbaru}
+              jumlahVersi={infoVersi.jumlahVersi}
+            />
           )}
           <span className={redup}>
             · {formatUkuranBerkas(lampiran.ukuran)}
@@ -184,6 +306,17 @@ function KartuLampiranItem({
         </button>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {kelompok && onUnggahVersi && (
+            <button
+              type="button"
+              onClick={() => setBukaVersiBaru((v) => !v)}
+              aria-expanded={bukaVersiBaru}
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-200 dark:hover:bg-indigo-900/70"
+            >
+              <PlusIcon size={14} />
+              Versi Baru
+            </button>
+          )}
           {kelompok && kelompok.jumlahVersi > 1 && (
             <button
               type="button"
@@ -209,6 +342,105 @@ function KartuLampiranItem({
         </div>
       </div>
 
+      {kelompok && onUnggahVersi && bukaVersiBaru && (
+        <div className="mt-2.5 space-y-2 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 text-sm dark:border-indigo-800/80 dark:bg-indigo-950/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold text-slate-800 dark:text-slate-100">
+              Unggah versi v{kelompok.jumlahVersi + 1} untuk {lampiran.nama}
+            </p>
+            <input
+              ref={inputVersiRef}
+              type="file"
+              aria-label={`Pilih berkas versi baru untuk ${lampiran.nama}`}
+              className="hidden"
+              disabled={sibukRevisi}
+              onChange={(e) => {
+                pilihBerkasRevisi(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              disabled={sibukRevisi}
+              onClick={() => inputVersiRef.current?.click()}
+              className={tombol + " min-h-8 px-2.5 py-1 text-sm"}
+            >
+              <DocumentIcon size={14} />
+              {berkasRevisi ? "Ganti Berkas" : "Pilih Berkas"}
+            </button>
+          </div>
+          {berkasRevisi && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+              <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                {berkasRevisi.name}
+              </span>
+              <span className={redup}>
+                · {formatUkuranBerkas(berkasRevisi.size)}
+              </span>
+              {statusRevisi?.status === "identik" ? (
+                <span className="rounded-full bg-amber-600 px-2 py-0.5 text-xs font-bold text-white dark:bg-amber-500 dark:text-white">
+                  Sama persis dengan v{statusRevisi.versiSebelumnya}
+                </span>
+              ) : (
+                <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white dark:bg-indigo-500 dark:text-white">
+                  Akan menjadi v{kelompok.jumlahVersi + 1}
+                </span>
+              )}
+            </div>
+          )}
+          <input
+            type="text"
+            aria-label={`Catatan versi untuk ${lampiran.nama}`}
+            placeholder="Catatan perubahan (opsional, mis. revisi warna atau ukuran)"
+            maxLength={200}
+            disabled={sibukRevisi}
+            value={catatanRevisi}
+            onChange={(e) => setCatatanRevisi(e.target.value)}
+            className={kolom + " py-1.5 text-sm"}
+          />
+          {typeof progresRevisi === "number" && (
+            <div
+              role="progressbar"
+              aria-label={`Progres unggah versi baru ${lampiran.nama}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progresRevisi}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+            >
+              <div
+                className="h-full rounded-full bg-indigo-600 transition-[width] duration-200 dark:bg-indigo-400"
+                style={{ width: `${progresRevisi}%` }}
+              />
+            </div>
+          )}
+          {galatRevisi && (
+            <p role="alert" className="text-rose-700 dark:text-rose-300">
+              {galatRevisi}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={sibukRevisi}
+              onClick={tutupPanelRevisi}
+              className={tombol + " min-h-8 px-2.5 py-1 text-sm"}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={sibukRevisi || !berkasRevisi}
+              onClick={() => void simpanVersiBaru()}
+              className={utama + " min-h-8 px-3 py-1 text-sm"}
+            >
+              {sibukRevisi
+                ? "Mengunggah…"
+                : `Simpan v${kelompok.jumlahVersi + 1}`}
+            </button>
+          </div>
+        </div>
+      )}
+
       {kelompok && lihatRiwayat && (
         <ul className="mt-2.5 space-y-1.5 border-t border-slate-200 pt-2.5 text-sm dark:border-slate-700">
           {kelompok.versi.map((entri) => {
@@ -225,21 +457,35 @@ function KartuLampiranItem({
                 key={entri.lampiran.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-2 dark:bg-slate-800/80"
               >
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <BadgeVersi versi={entri.versi} terbaru={adalahTerbaru} />
-                  {adalahTerbaru && (
-                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                      Terbaru
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <BadgeVersi
+                      versi={entri.versi}
+                      terbaru={adalahTerbaru}
+                      jumlahVersi={kelompok.jumlahVersi}
+                    />
+                    {adalahTerbaru && (
+                      <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                        Terbaru
+                      </span>
+                    )}
+                    <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                      {entri.lampiran.nama}
                     </span>
+                    <span className="text-slate-700 dark:text-slate-200">
+                      · {namaPengguna ? namaPengguna(entri.oleh) : "Pengguna"} ·{" "}
+                      {waktu(entri.waktu)}
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      · {formatUkuranBerkas(entri.lampiran.ukuran)}
+                      {selisih ? ` (${selisih})` : ""}
+                    </span>
+                  </div>
+                  {entri.catatanVersi && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Catatan: {entri.catatanVersi}
+                    </p>
                   )}
-                  <span className="text-slate-700 dark:text-slate-200">
-                    {namaPengguna ? namaPengguna(entri.oleh) : "Pengguna"} ·{" "}
-                    {waktu(entri.waktu)}
-                  </span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    · {formatUkuranBerkas(entri.lampiran.ukuran)}
-                    {selisih ? ` (${selisih})` : ""}
-                  </span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -275,6 +521,7 @@ export function Pratinjau({
   riwayat,
   versiPerId,
   namaPengguna,
+  onUnggahVersi,
 }: {
   daftar: Lampiran[];
   kiriman: string;
@@ -282,6 +529,11 @@ export function Pratinjau({
   riwayat?: RiwayatLampiran[];
   versiPerId?: Map<string, InfoVersiLampiran>;
   namaPengguna?: (uid: string) => string;
+  onUnggahVersi?: (
+    grupVersi: string,
+    lampiran: Lampiran,
+    catatan?: string,
+  ) => Promise<void>;
 }) {
   const [aktif, setAktif] = useState<{
     lampiran: Lampiran;
@@ -374,7 +626,9 @@ export function Pratinjau({
                   infoVersi={info}
                   keteranganTambahan={ket}
                   kelompok={g}
+                  riwayat={riwayat}
                   namaPengguna={namaPengguna}
+                  onUnggahVersi={onUnggahVersi}
                   bukaPratinjau={(lampiran, infoVersi) =>
                     setAktif({ lampiran, info: infoVersi })
                   }
@@ -566,21 +820,13 @@ export function useLampiran(
         }
         let data = berhasil.current.get(item);
         if (!data) {
-          const siap = tempelan.current.has(item) ? await ringkas(item) : item;
           const catat = (persen: number) =>
             setProgres((prev) => ({ ...prev, [i]: persen }));
-          if (siap.size > BATAS_UNGGAH_LANGSUNG) {
-            data = await unggahBertahapDrive(siap, catat);
-          } else {
-            catat(20);
-            const body = new FormData();
-            body.set("berkas", siap);
-            data = await minta<Lampiran>("/api/senin/lampiran", {
-              method: "POST",
-              body,
-            });
-            catat(100);
-          }
+          data = await unggahSatuBerkas(
+            item,
+            catat,
+            tempelan.current.has(item),
+          );
           berhasil.current.set(item, data);
         } else {
           setProgres((prev) => ({ ...prev, [i]: 100 }));

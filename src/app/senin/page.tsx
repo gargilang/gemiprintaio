@@ -174,13 +174,24 @@ function PapanKerja() {
           nama(papan, item.pembuat),
           ...item.komentar.map((c) => c.isi),
           ...item.lampiran.map((l) => l.nama),
-          ...(item.riwayatLampiran ?? []).map((l) => l.nama),
+          ...(item.riwayatLampiran ?? []).flatMap((l) =>
+            l.catatanVersi ? [l.nama, l.catatanVersi] : [l.nama],
+          ),
         ]
           .join(" ")
           .toLowerCase()
           .includes(kata)
       );
     }) ?? [];
+  const jumlahTugasSaya =
+    papan?.kiriman.filter(
+      (item) =>
+        !item.arsip &&
+        item.status !== "Selesai" &&
+        (!ruang || item.ruang === ruang) &&
+        (!saluran || item.saluran === saluran) &&
+        item.tugas.includes(papan.uid),
+    ).length ?? 0;
   const dialog = papan ? { papan, kirim, tutup } : null;
   const tampilPapan =
     tampilan === "papan" && filter !== "Arsip" && filter !== "Selesai";
@@ -348,7 +359,20 @@ function PapanKerja() {
                   className={"shrink-0 " + (filter === n ? utama : tombol)}
                   onClick={() => pilih(n)}
                 >
-                  {n}
+                  <span>{n}</span>
+                  {n === "Tugas Saya" && jumlahTugasSaya > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={
+                        "rounded-full px-1.5 py-0.5 text-xs font-bold leading-none " +
+                        (filter === n
+                          ? "bg-white/25 text-white dark:bg-white/25 dark:text-white"
+                          : "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/80 dark:text-indigo-200")
+                      }
+                    >
+                      {jumlahTugasSaya}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

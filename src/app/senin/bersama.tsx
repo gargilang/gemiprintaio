@@ -9,6 +9,7 @@ import {
 } from "@/components/icons/ContentIcons";
 import ModalFormShell from "@/components/ModalFormShell";
 import type { Aksi, Papan, Prioritas, Ruang, Saluran } from "@/lib/senin";
+import { warnaAkun } from "@/lib/sebutan-senin";
 
 export const tombol =
   "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800";
@@ -229,29 +230,48 @@ export function PilihAnggota({
   daftar,
   pilihan,
   ubah,
+  semuaAnggota,
 }: {
   daftar: Papan["pengguna"];
   pilihan: string[];
   ubah: (nilai: string[]) => void;
+  semuaAnggota?: Papan["pengguna"];
 }) {
+  const referensi = semuaAnggota ?? daftar;
   return (
-    <div className="mt-2 flex max-h-36 flex-wrap gap-2 overflow-auto">
-      {daftar.map((u) => (
-        <label key={u.id} className={tombol}>
-          <input
-            type="checkbox"
-            checked={pilihan.includes(u.id)}
-            onChange={(e) =>
-              ubah(
-                e.target.checked
-                  ? [...pilihan, u.id]
-                  : pilihan.filter((id) => id !== u.id),
-              )
+    <div className="mt-2 flex max-h-40 flex-wrap gap-2 overflow-auto">
+      {daftar.map((u) => {
+        const dipilih = pilihan.includes(u.id);
+        const tema = warnaAkun(u.id, referensi);
+        return (
+          <label
+            key={u.id}
+            className={
+              "inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-semibold transition " +
+              (dipilih
+                ? tema.chipAktif
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
             }
-          />
-          {u.nama}
-        </label>
-      ))}
+          >
+            <input
+              type="checkbox"
+              checked={dipilih}
+              onChange={(e) =>
+                ubah(
+                  e.target.checked
+                    ? Array.from(new Set([...pilihan, u.id]))
+                    : pilihan.filter((id) => id !== u.id),
+                )
+              }
+            />
+            <span
+              aria-hidden="true"
+              className={"size-2.5 shrink-0 rounded-full " + tema.titik}
+            />
+            <span>{u.nama}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }

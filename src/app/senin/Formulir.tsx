@@ -95,6 +95,7 @@ export function BuatRuang({ papan, kirim, tutup }: Dialog) {
             pilihan={anggota}
             ubah={atur}
             daftar={papan.pengguna.filter((u) => u.id !== papan.uid)}
+            semuaAnggota={papan.pengguna}
           />
         </>
       ) : (
@@ -281,8 +282,14 @@ export function Formulir({
           disabled={!!lama}
           value={ruang}
           onChange={(e) => {
-            pindah(e.target.value);
-            tugaskan([]);
+            const ruangBaru = e.target.value;
+            pindah(ruangBaru);
+            const lokasiBaru = papan.ruang.find((r) => r.id === ruangBaru);
+            tugaskan((sebelumnya) =>
+              sebelumnya.filter(
+                (id) => !lokasiBaru?.privat || lokasiBaru.anggota.includes(id),
+              ),
+            );
           }}
         >
           {papan.ruang.map((r) => (
@@ -399,6 +406,7 @@ export function Formulir({
                 ariaLabel="Isi postingan"
                 placeholder="Tulis sesuatu…"
                 anggota={anggotaRuang}
+                semuaAnggota={papan.pengguna}
                 className="w-full bg-transparent p-1 text-base dark:bg-transparent"
               />
             </div>
@@ -416,6 +424,50 @@ export function Formulir({
             Mengubah pilihan akan menghapus suara yang sudah masuk.
           </p>
         )}
+      <section
+        aria-label="Ditujukan untuk"
+        className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Ditujukan untuk
+              {tugas.length > 0 ? ` (${tugas.length})` : ""}
+            </span>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Opsional — akun yang dipilih langsung melihat postingan ini di
+              filter &ldquo;Tugas Saya&rdquo; tanpa harus ambil kerjaan.
+            </p>
+          </div>
+          {tugas.length > 0 && (
+            <button
+              type="button"
+              onClick={() => tugaskan([])}
+              className="text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+            >
+              Kosongkan
+            </button>
+          )}
+        </div>
+        <PilihAnggota
+          daftar={anggotaRuang}
+          pilihan={tugas}
+          ubah={tugaskan}
+          semuaAnggota={papan.pengguna}
+        />
+        <label className="mt-2 flex flex-wrap items-center gap-2 pt-1 sm:flex-nowrap">
+          <span className="shrink-0 text-sm font-medium text-slate-700 dark:text-slate-200">
+            Tenggat (opsional)
+          </span>
+          <input
+            type="date"
+            aria-label="Tenggat"
+            className={kolom + " min-w-[10rem] flex-1 sm:max-w-56"}
+            value={tenggat}
+            onChange={(e) => jadwalkan(e.target.value)}
+          />
+        </label>
+      </section>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Prioritas</span>
         <div
@@ -480,27 +532,6 @@ export function Formulir({
           <span>{adalahHexWarna(corak) ? corak.toUpperCase() : "Lainnya"}</span>
         </label>
       </div>
-      <details open={!!tugas.length || !!tenggat}>
-        <summary className="mb-2 cursor-pointer font-semibold">
-          Penanggung jawab dan tenggat waktu
-        </summary>
-        <PilihAnggota
-          daftar={papan.pengguna.filter(
-            (u) => !lokasi?.privat || lokasi.anggota.includes(u.id),
-          )}
-          pilihan={tugas}
-          ubah={tugaskan}
-        />
-        <label className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <span className="shrink-0 font-medium">Tenggat</span>
-          <input
-            type="date"
-            className={kolom + " min-w-[10rem] flex-1 sm:max-w-56"}
-            value={tenggat}
-            onChange={(e) => jadwalkan(e.target.value)}
-          />
-        </label>
-      </details>
       {!lama && (
         <label className="flex items-start gap-2">
           <input

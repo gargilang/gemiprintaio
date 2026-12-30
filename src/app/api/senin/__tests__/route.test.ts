@@ -318,11 +318,7 @@ it("menyimpan saluran, prioritas, dan kontak saat buat maupun ubah serta menolak
     kontakInfo: "08123456789",
     tugas: ["a"],
   });
-  expect(pertama.jejak).toHaveLength(1);
-  expect(pertama.jejak[0]).toMatchObject({
-    uid: "a",
-    ringkasan: "Membuat postingan",
-  });
+  expect("jejak" in pertama).toBe(false);
 
   expect(
     await kirim({
@@ -342,11 +338,6 @@ it("menyimpan saluran, prioritas, dan kontak saat buat maupun ubah serta menolak
     prioritas: "segera",
     kontakNama: "Budi Santoso",
     kontakInfo: "budi@contoh.id",
-  });
-  expect(diperbarui.jejak).toHaveLength(2);
-  expect(diperbarui.jejak[1]).toMatchObject({
-    uid: "a",
-    ringkasan: "Menyunting postingan",
   });
 
   // Menyunting tanpa menyertakan saluran/prioritas/kontak mempertahankan nilai sebelumnya.
@@ -386,7 +377,7 @@ it("menyimpan saluran, prioritas, dan kontak saat buat maupun ubah serta menolak
   });
 });
 
-it("mengisi nilai bawaan aman dan jejak aktivitas untuk data lama tanpa field baru", async () => {
+it("mengisi nilai bawaan aman untuk data lama tanpa field baru dan menyertakan namaPengguna", async () => {
   mockData.senin_aktivitas.push({
     id: "lama-1",
     ruang_id: "umum",
@@ -413,7 +404,9 @@ it("mengisi nilai bawaan aman dan jejak aktivitas untuk data lama tanpa field ba
     }),
   });
 
-  const kiriman = (await baca()).kiriman[0];
+  const papanBaca = await baca();
+  expect(papanBaca.pengguna[0]).toMatchObject({ id: "a", namaPengguna: "a" });
+  const kiriman = papanBaca.kiriman[0];
   expect(kiriman).toMatchObject({
     id: "lama-1",
     judul: "Judul Lama Diubah",
@@ -422,14 +415,9 @@ it("mengisi nilai bawaan aman dan jejak aktivitas untuk data lama tanpa field ba
     kontakNama: "",
     kontakInfo: "",
   });
-  expect(kiriman.jejak).toHaveLength(2);
-  expect(kiriman.jejak.map((j) => [j.id, j.uid, j.ringkasan])).toEqual([
-    ["lama-1", "a", "Membuat postingan"],
-    ["lama-2", "a", "Menyunting postingan"],
-  ]);
 });
 
-it("mengizinkan anggota ruang non-pembuat mengklaim tugas dan mengubah status/prioritas/saluran serta mencatat jejak", async () => {
+it("mengizinkan anggota ruang non-pembuat mengklaim tugas dan mengubah status/prioritas/saluran", async () => {
   expect(await kirim(buat)).toBe(200);
   const { id } = (await baca()).kiriman[0];
 
@@ -467,41 +455,80 @@ it("mengizinkan anggota ruang non-pembuat mengklaim tugas dan mengubah status/pr
     prioritas: "mendesak",
     saluran: "whatsapp",
   });
-  expect(kiriman.jejak).toHaveLength(3);
-  expect(kiriman.jejak[1]).toMatchObject({
-    uid: "b",
-    ringkasan: "Mengubah status ke Dikerjakan, Memperbarui penanggung jawab",
-  });
-  expect(kiriman.jejak[2]).toMatchObject({
-    uid: "b",
-    ringkasan: "Mengubah prioritas ke Mendesak, Mengubah saluran ke WhatsApp",
-  });
 
   // Anggota aktif dapat menghapus label saluran dan mengosongkan penanggung jawab.
   expect(await kirim({ aksi: "atur", id, saluran: "", tugas: [] })).toBe(200);
   const setelahBersih = (await baca()).kiriman[0];
   expect(setelahBersih).toMatchObject({ saluran: "", tugas: [] });
-  expect(setelahBersih.jejak.at(-1)).toMatchObject({
-    uid: "b",
-    ringkasan: "Memperbarui penanggung jawab, Menghapus label saluran",
-  });
 
-  // Pembuat dapat menyematkan, melepas sematan, mengarsipkan, dan memulihkan dengan jejak akurat.
+  // Pembuat dapat menyematkan, melepas sematan, mengarsipkan, dan memulihkan.
   mockUid = "a";
   expect(await kirim({ aksi: "atur", id, semat: true })).toBe(200);
+  expect((await baca()).kiriman[0].semat).toBe(true);
   expect(await kirim({ aksi: "atur", id, semat: false })).toBe(200);
+  expect((await baca()).kiriman[0].semat).toBe(false);
   expect(await kirim({ aksi: "atur", id, arsip: true })).toBe(200);
+  expect((await baca()).kiriman[0].arsip).toBe(true);
   expect(await kirim({ aksi: "atur", id, arsip: false })).toBe(200);
+  expect((await baca()).kiriman[0].arsip).toBe(false);
+});
 
-  const ringkasanAkhir = (await baca()).kiriman[0].jejak
-    .slice(-4)
-    .map((j) => j.ringkasan);
-  expect(ringkasanAkhir).toEqual([
-    "Menyematkan postingan",
-    "Melepas sematan",
-    "Mengarsipkan postingan",
-    "Memulihkan postingan",
-  ]);
+it("mengizinkan anggota ruang mengunggah versi baru lampiran bernama berbeda beserta catatan dan menolak grup tidak dikenal", async () => {
+  const v1 = {
+    id: "l1",
+    nama: "spanduk.pdf",
+    jenis: "application/pdf",
+    ukuran: 1000,
+    sidik: "1".repeat(64),
+  };
+  const v2 = {
+    id: "l2",
+    nama: "spanduk-revisi-final.pdf",
+    jenis: "application/pdf",
+    ukuran: 1400,
+    sidik: "2".repeat(64),
+  };
+
+  expect(await kirim({ ...buat, lampiran: [v1] })).toBe(200);
+  const { id } = (await baca()).kiriman[0];
+
+  // Grup versi yang tidak ada di postingan ditolak 422.
+  mockUid = "b";
+  expect(
+    await kirim({
+      aksi: "versi_lampiran",
+      id,
+      grupVersi: "tidak-ada.pdf",
+      lampiran: v2,
+    }),
+  ).toBe(422);
+
+  // Anggota aktif (non-pembuat) dapat mengunggah versi baru untuk grup yang ada.
+  expect(
+    await kirim({
+      aksi: "versi_lampiran",
+      id,
+      grupVersi: "spanduk.pdf",
+      lampiran: v2,
+      catatan: "Revisi ukuran jadi 3x1m",
+    }),
+  ).toBe(200);
+
+  const kiriman = (await baca()).kiriman[0];
+  expect(kiriman.lampiran[0]).toMatchObject({
+    id: "l2",
+    nama: "spanduk-revisi-final.pdf",
+    grupVersi: "spanduk.pdf",
+    catatanVersi: "Revisi ukuran jadi 3x1m",
+  });
+  expect(kiriman.riwayatLampiran).toHaveLength(2);
+  expect(kiriman.riwayatLampiran?.[1]).toMatchObject({
+    id: "l2",
+    sumber: "versi",
+    oleh: "b",
+    grupVersi: "spanduk.pdf",
+    catatanVersi: "Revisi ukuran jadi 3x1m",
+  });
 });
 
 it("menolak penugasan lewat atur ke pengguna nonaktif atau anggota di luar ruang privat", async () => {

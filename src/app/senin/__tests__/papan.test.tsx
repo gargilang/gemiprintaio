@@ -21,8 +21,8 @@ const papan = {
   uid: "andi",
   admin: false,
   pengguna: [
-    { id: "andi", nama: "Andi" },
-    { id: "siti", nama: "Siti" },
+    { id: "andi", nama: "Andi Pratama", namaPengguna: "andi_ops" },
+    { id: "siti", nama: "Siti Rahma", namaPengguna: "siti_desain" },
   ],
   ruang: [{ id: "umum", nama: "Umum", privat: false, anggota: [] }],
   kiriman: [
@@ -72,10 +72,10 @@ it("memberi anggota akses komentar, pilihan dan daftar centang tanpa izin menyun
 it("menampilkan anggota yang dapat dipilih hanya saat membuat ruang privat", async () => {
   render(<Halaman />);
   fireEvent.click(await screen.findByRole("button", { name: "Buat Ruang" }));
-  expect(screen.queryByRole("checkbox", { name: "Siti" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Siti Rahma" })).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "Ruang privat" }));
-  expect(screen.getByRole("checkbox", { name: "Siti" })).toBeEnabled();
-  expect(screen.queryByRole("checkbox", { name: "Andi" })).toBeNull();
+  expect(screen.getByRole("checkbox", { name: "Siti Rahma" })).toBeEnabled();
+  expect(screen.queryByRole("checkbox", { name: "Andi Pratama" })).toBeNull();
 });
 
 it("mempertahankan catatan saat unggah gagal lalu mencoba lagi", async () => {
@@ -281,7 +281,7 @@ it("menampilkan versi lampiran v2, riwayat versi, dan deteksi revisi saat seret 
   );
 });
 
-it("mendukung sebutan @Nama di komentar serta menampilkan penanda @ Kamu disebut", async () => {
+it("mendukung sebutan @username dengan warna unik tiap akun dan sorotan ekstra tebal untuk akun aktif", async () => {
   const tiruan = global.fetch as jest.Mock;
   tiruan.mockResolvedValueOnce({
     ok: true,
@@ -290,7 +290,7 @@ it("mendukung sebutan @Nama di komentar serta menampilkan penanda @ Kamu disebut
       kiriman: [
         {
           ...papan.kiriman[0],
-          isi: "Tolong @Andi periksa hasil cetak hari ini.",
+          isi: "Tolong @andi_ops dan @siti_desain periksa hasil cetak hari ini.",
         },
       ],
     }),
@@ -299,25 +299,37 @@ it("mendukung sebutan @Nama di komentar serta menampilkan penanda @ Kamu disebut
   render(<Halaman />);
   expect(await screen.findByText("@ Kamu disebut")).toBeVisible();
 
+  const sebutanSaya = screen.getByText("@andi_ops");
+  const sebutanLain = screen.getByText("@siti_desain");
+  expect(sebutanSaya).toHaveAttribute("data-sebutan-saya", "true");
+  expect(sebutanLain).not.toHaveAttribute("data-sebutan-saya");
+  expect(sebutanSaya.getAttribute("data-sebutan-akun")).not.toBe(
+    sebutanLain.getAttribute("data-sebutan-akun"),
+  );
+  expect(sebutanSaya.className).toContain("font-extrabold");
+  expect(sebutanSaya.className).toContain("ring-2");
+
   fireEvent.click(screen.getByText("Cetak Banner"));
   const kotak = screen.getByLabelText("Isi komentar");
   fireEvent.change(kotak, {
     target: { value: "Siap @si", selectionStart: 8 },
   });
 
-  const opsi = await screen.findByRole("option", { name: /@Siti/i });
+  const opsi = await screen.findByRole("option", { name: /@siti_desain/i });
   expect(opsi).toBeVisible();
   fireEvent.mouseDown(opsi);
-  expect(kotak).toHaveValue("Siap @Siti ");
+  expect(kotak).toHaveValue("Siap @siti_desain ");
   // Menu saran langsung tertutup setelah memilih orang.
   expect(screen.queryByRole("listbox")).toBeNull();
 
   // Mengetik @ lagi tidak menampilkan Siti yang sudah disebut, hanya Andi.
   fireEvent.change(kotak, {
-    target: { value: "Siap @Siti dan @", selectionStart: 16 },
+    target: { value: "Siap @siti_desain dan @", selectionStart: 23 },
   });
-  expect(await screen.findByRole("option", { name: /@Andi/i })).toBeVisible();
-  expect(screen.queryByRole("option", { name: /@Siti/i })).toBeNull();
+  expect(
+    await screen.findByRole("option", { name: /@andi_ops/i }),
+  ).toBeVisible();
+  expect(screen.queryByRole("option", { name: /@siti_desain/i })).toBeNull();
 });
 
 it("menyediakan tombol pin di luar kartu, color picker warna bebas, dan hapus postingan dengan konfirmasi", async () => {
@@ -332,7 +344,10 @@ it("menyediakan tombol pin di luar kartu, color picker warna bebas, dan hapus po
   });
 
   render(<Halaman />);
-  expect(await screen.findByText(/Penanggung jawab: Andi/i)).toBeVisible();
+  const kartu = (await screen.findByText("Cetak Banner")).closest("article");
+  expect(kartu).not.toBeNull();
+  expect(within(kartu!).getByText("Untuk:")).toBeVisible();
+  expect(within(kartu!).getByText("Andi Pratama")).toBeVisible();
 
   // Tombol toggle pin berada di luar kartu.
   const tombolPin = screen.getByRole("button", { name: "Pin postingan" });
@@ -648,10 +663,10 @@ it("mendukung interaksi langsung dari depan kartu tanpa membuka rincian", async 
   );
   await waitFor(() => expect(tombolAmbil).toBeEnabled());
 
-  // 5. Klik "+ Oper" lalu pilih "Siti" mengirim tugas: ["siti"]
+  // 5. Klik "+ Oper" lalu pilih "Siti Rahma" mengirim tugas: ["siti"]
   const tombolOper = screen.getByRole("button", { name: "+ Oper" });
   fireEvent.click(tombolOper);
-  const pilihSiti = await screen.findByRole("checkbox", { name: "Siti" });
+  const pilihSiti = await screen.findByRole("checkbox", { name: "Siti Rahma" });
   fireEvent.click(pilihSiti);
   await waitFor(() =>
     expect(ambilPayload()).toContainEqual({
@@ -662,7 +677,7 @@ it("mendukung interaksi langsung dari depan kartu tanpa membuka rincian", async 
   );
 });
 
-it("menampilkan lencana saluran, prioritas, info kontak di kartu serta jejak aktivitas di rincian", async () => {
+it("menampilkan lencana saluran, prioritas, dan info kontak di kartu serta tidak menampilkan jejak aktivitas di rincian", async () => {
   const tiruan = global.fetch as jest.Mock;
   tiruan.mockResolvedValue({
     ok: true,
@@ -675,20 +690,6 @@ it("menampilkan lencana saluran, prioritas, info kontak di kartu serta jejak akt
           prioritas: "mendesak",
           kontakNama: "Bu Sari",
           kontakInfo: "0812-3456-7890",
-          jejak: [
-            {
-              id: "j1",
-              uid: "siti",
-              waktu: "2026-12-30T01:00:00.000Z",
-              ringkasan: "Membuat postingan",
-            },
-            {
-              id: "j2",
-              uid: "andi",
-              waktu: "2026-12-30T02:00:00.000Z",
-              ringkasan: "Mengubah status menjadi Dikerjakan",
-            },
-          ],
         },
       ],
     }),
@@ -705,16 +706,191 @@ it("menampilkan lencana saluran, prioritas, info kontak di kartu serta jejak akt
     within(kartu!).getByRole("button", { name: "Salin info kontak" }),
   ).toBeVisible();
 
-  // Buka Rincian dan periksa Jejak Aktivitas
+  // Buka Rincian: pastikan Jejak Aktivitas tidak ditampilkan
   fireEvent.click(screen.getByText("Cetak Banner"));
-  const ringkasanJejak = await screen.findByText(/Jejak Aktivitas \(2\)/);
-  expect(ringkasanJejak).toBeVisible();
-  fireEvent.click(ringkasanJejak);
-  expect(screen.getByText("Membuat postingan")).toBeVisible();
+  expect(await screen.findByLabelText("Prioritas tugas")).toBeVisible();
+  expect(screen.queryByText(/Jejak Aktivitas/i)).toBeNull();
+});
+
+it("memungkinkan memilih penerima tugas langsung saat buat postingan dan langsung muncul di filter Tugas Saya", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      return { ok: true, json: async () => ({ ok: true, id: "baru-tugas" }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ...papan,
+        kiriman: [
+          {
+            ...papan.kiriman[0],
+            id: "untuk-andi",
+            judul: "Desain Brosur Promo",
+            status: "Belum Dimulai",
+            tugas: ["andi"],
+          },
+          {
+            ...papan.kiriman[0],
+            id: "untuk-siti",
+            judul: "Cek Stok Tinta",
+            status: "Belum Dimulai",
+            tugas: ["siti"],
+          },
+        ],
+      }),
+    };
+  });
+
+  render(<Halaman />);
+  await screen.findByText("Desain Brosur Promo");
+
+  // Filter Tugas Saya langsung menampilkan tugas yang ditujukan ke akun aktif tanpa harus ambil kerjaan.
+  fireEvent.click(screen.getByRole("button", { name: "Tugas Saya" }));
+  expect(screen.getByText("Desain Brosur Promo")).toBeInTheDocument();
+  expect(screen.queryByText("Cek Stok Tinta")).toBeNull();
   expect(
-    screen.getByText("Mengubah status menjadi Dikerjakan"),
+    screen.queryByRole("button", { name: "Ambil & Kerjakan" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Mulai Kerjakan" }),
   ).toBeVisible();
-  expect(screen.getByLabelText("Prioritas tugas")).toBeVisible();
+
+  // Saat buat postingan, pemilih "Ditujukan untuk" langsung terbuka tanpa perlu klik <details>.
+  fireEvent.click(screen.getByRole("button", { name: "Buat Postingan" }));
+  const bagianTujuan = screen.getByRole("region", { name: "Ditujukan untuk" });
+  const cekSiti = within(bagianTujuan).getByRole("checkbox", {
+    name: "Siti Rahma",
+  });
+  expect(cekSiti).toBeVisible();
+  fireEvent.click(cekSiti);
+  fireEvent.change(screen.getByLabelText("Judul"), {
+    target: { value: "Cetak X-Banner Toko" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Terbitkan" }));
+
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(
+        ([, init]) =>
+          init?.method === "POST" &&
+          String(init?.body ?? "").includes('"tugas":["siti"]'),
+      ),
+    ).toBe(true),
+  );
+});
+
+it("menyediakan tombol Versi Baru langsung pada kartu lampiran untuk unggah revisi bernama berbeda beserta catatan", async () => {
+  const sidik1 = "a".repeat(64);
+  const sidik2 = "b".repeat(64);
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/senin/lampiran" && init?.method === "POST") {
+      return {
+        ok: true,
+        json: async () => ({
+          id: "22222222-2222-4222-8222-222222222222",
+          nama: "brief-revisi.txt",
+          jenis: "text/plain",
+          ukuran: 180,
+          sidik: sidik2,
+        }),
+      };
+    }
+    if (url.startsWith("/api/senin/lampiran?")) {
+      const bytes = Uint8Array.from("Isi brief v1", (ch) => ch.charCodeAt(0));
+      return { ok: true, arrayBuffer: async () => bytes.buffer };
+    }
+    if (url === "/api/senin" && init?.method === "POST") {
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ...papan,
+        kiriman: [
+          {
+            ...papan.kiriman[0],
+            lampiran: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                nama: "brief.txt",
+                jenis: "text/plain",
+                ukuran: 120,
+                sidik: sidik1,
+              },
+            ],
+            riwayatLampiran: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                nama: "brief.txt",
+                jenis: "text/plain",
+                ukuran: 120,
+                sidik: sidik1,
+                oleh: "siti",
+                waktu: "2026-12-30T01:00:00.000Z",
+                sumber: "postingan",
+              },
+            ],
+          },
+        ],
+      }),
+    };
+  });
+
+  render(<Halaman />);
+  fireEvent.click(await screen.findByText("Cetak Banner"));
+
+  // Versi awal pun menampilkan lencana v1 dan tombol Versi Baru.
+  expect(await screen.findByText("v1")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Versi Baru" }));
+
+  const inputBerkas = screen.getByLabelText(
+    "Pilih berkas versi baru untuk brief.txt",
+  );
+  fireEvent.change(inputBerkas, {
+    target: {
+      files: [
+        new File(["isi brief revisi"], "brief-revisi.txt", {
+          type: "text/plain",
+        }),
+      ],
+    },
+  });
+  expect(await screen.findByText("Akan menjadi v2")).toBeVisible();
+
+  fireEvent.change(screen.getByLabelText("Catatan versi untuk brief.txt"), {
+    target: { value: "Revisi typo judul" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Simpan v2" }));
+
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(
+        ([u, init]) =>
+          String(u) === "/api/senin" &&
+          init?.method === "POST" &&
+          String(init?.body ?? "").includes('"aksi":"versi_lampiran"'),
+      ),
+    ).toBe(true),
+  );
+  const kirimVersi = tiruan.mock.calls.find(
+    ([u, init]) =>
+      String(u) === "/api/senin" &&
+      init?.method === "POST" &&
+      String(init?.body ?? "").includes('"aksi":"versi_lampiran"'),
+  );
+  expect(JSON.parse(String(kirimVersi?.[1]?.body ?? "{}"))).toMatchObject({
+    aksi: "versi_lampiran",
+    id: "abc",
+    grupVersi: "brief.txt",
+    catatan: "Revisi typo judul",
+    lampiran: {
+      id: "22222222-2222-4222-8222-222222222222",
+      nama: "brief-revisi.txt",
+    },
+  });
 });
 
 it("mengeluarkan akun nonaktif dari tugas saat menekan Ambil & Kerjakan di depan kartu", async () => {

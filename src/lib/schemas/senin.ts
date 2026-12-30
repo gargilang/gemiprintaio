@@ -2,20 +2,19 @@ import { z } from "zod";
 
 const id = z.string().trim().min(1).max(160);
 const nama = z.string().trim().min(1).max(300);
-const lampiran = z
-  .array(
-    z.object({
-      id,
-      nama,
-      jenis: z.string().max(180),
-      ukuran: z.coerce.number().finite().int().positive(),
-      sidik: z
-        .string()
-        .regex(/^[a-f0-9]{64}$/)
-        .optional(),
-    }),
-  )
-  .max(10);
+const lampiranItem = z.object({
+  id,
+  nama,
+  jenis: z.string().max(180),
+  ukuran: z.coerce.number().finite().int().positive(),
+  sidik: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  grupVersi: z.string().trim().min(1).max(300).optional(),
+  catatanVersi: z.string().trim().max(200).optional(),
+});
+const lampiran = z.array(lampiranItem).max(10);
 const indeks = z.number().int().min(0).max(99);
 const isi = z.string().trim().max(12000);
 const warnaKartu = z.union([
@@ -98,6 +97,13 @@ export const skemaSenin = z
       id,
       isi,
       lampiran: lampiran.default([]),
+    }),
+    z.object({
+      aksi: z.literal("versi_lampiran"),
+      id,
+      grupVersi: z.string().trim().min(1).max(300),
+      lampiran: lampiranItem,
+      catatan: z.string().trim().max(200).optional(),
     }),
     z.object({ aksi: z.literal("baca"), id }),
     z.object({ aksi: z.literal("hapus"), id }),

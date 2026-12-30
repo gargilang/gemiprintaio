@@ -5,12 +5,14 @@ import {
   cariKueriSebutan,
   daftarIdDisebut,
   saringAnggotaSebutan,
+  sebutanAnggota,
   sisipkanSebutan,
   uraiTeksSebutan,
+  warnaAkun,
   type AnggotaSebutan,
 } from "@/lib/sebutan-senin";
 
-/** Merender teks dengan sorotan visual untuk setiap `@Nama` yang cocok dengan anggota. */
+/** Merender teks dengan sorotan warna unik per akun dan penekanan ekstra tebal untuk akun aktif. */
 export function TeksSebutan({
   teks,
   anggota,
@@ -29,14 +31,18 @@ export function TeksSebutan({
       {bagian.map((item, i) => {
         if (item.tipe === "teks") return <span key={i}>{item.teks}</span>;
         const saya = Boolean(uidAktif && item.uid === uidAktif);
+        const tema = warnaAkun(item.uid, anggota);
         return (
           <span
             key={i}
+            data-sebutan-akun={tema.kunci}
+            data-sebutan-saya={saya ? "true" : undefined}
             className={
-              "inline-block rounded-md px-1.5 py-0.5 font-semibold " +
+              "inline-flex items-center rounded-md align-baseline " +
               (saya
-                ? "bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white"
-                : "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/70 dark:text-indigo-200")
+                ? "px-2 py-0.5 font-extrabold tracking-tight " +
+                  tema.sebutanSaya
+                : "px-1.5 py-0.5 font-semibold " + tema.sebutanLain)
             }
           >
             {item.teks}
@@ -55,6 +61,7 @@ export function KotakTeksSebutan({
   value,
   onChange,
   anggota,
+  semuaAnggota,
   ariaLabel,
   placeholder,
   rows = 2,
@@ -64,6 +71,7 @@ export function KotakTeksSebutan({
   value: string;
   onChange: (nilai: string) => void;
   anggota: AnggotaSebutan[];
+  semuaAnggota?: AnggotaSebutan[];
   ariaLabel: string;
   placeholder: string;
   rows?: number;
@@ -99,7 +107,7 @@ export function KotakTeksSebutan({
 
   function pilihAnggota(u: AnggotaSebutan) {
     if (!kueri) return;
-    const hasil = sisipkanSebutan(value, kueri, u.nama);
+    const hasil = sisipkanSebutan(value, kueri, sebutanAnggota(u));
     onChange(hasil.teks);
     setKursor(hasil.kursor);
     // Kunci posisi @ yang baru diselesaikan agar daftar saran langsung tertutup dan tidak muncul lagi.
@@ -185,6 +193,10 @@ export function KotakTeksSebutan({
         >
           {saran.map((u, i) => {
             const aktif = i === indeksAman;
+            const tema = warnaAkun(u.id, semuaAnggota ?? anggota);
+            const handle = sebutanAnggota(u);
+            const bedaNama =
+              handle.toLowerCase() !== u.nama.trim().toLowerCase();
             return (
               <li
                 key={u.id}
@@ -206,14 +218,26 @@ export function KotakTeksSebutan({
                 <span
                   className={
                     "grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold " +
-                    (aktif
-                      ? "bg-white/20 text-white"
-                      : "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100")
+                    (aktif ? "bg-white/20 text-white" : tema.avatar)
                   }
                 >
                   {u.nama[0]?.toUpperCase() ?? "?"}
                 </span>
-                <span className="truncate">@{u.nama}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  @{handle}
+                </span>
+                {bedaNama && (
+                  <span
+                    className={
+                      "truncate text-xs " +
+                      (aktif
+                        ? "text-indigo-100"
+                        : "text-slate-500 dark:text-slate-400")
+                    }
+                  >
+                    {u.nama}
+                  </span>
+                )}
               </li>
             );
           })}

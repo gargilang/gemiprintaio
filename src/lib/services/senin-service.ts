@@ -3,7 +3,10 @@ import { AuthGuardError } from "@/lib/auth-guard-error";
 import { db, type QueryOptions } from "@/lib/db-unified";
 import { friendlyPgError } from "@/lib/pg-error";
 import { validasiLampiran } from "@/lib/lampiran-senin";
-import { labelPrioritas, labelSaluran } from "@/lib/senin-skenario";
+import {
+  kunciGrupLampiran,
+  susunRiwayatLampiranDariKiriman,
+} from "@/lib/versi-lampiran";
 import type {
   Aksi,
   Kiriman,
@@ -82,6 +85,7 @@ async function akses({ uid, role }: Sesi): Promise<Papan> {
     pengguna: aktif.map((p) => ({
       id: p.id,
       nama: p.nama_lengkap || p.nama_pengguna,
+      namaPengguna: p.nama_pengguna,
     })),
     ruang,
     kiriman: [],
@@ -131,38 +135,12 @@ function salinPerubahan(
   }
 }
 
-/** Menyusun ringkasan Bahasa Indonesia untuk perubahan pada aksi "atur". */
-function ringkasanAtur(a: Extract<Aksi, { aksi: "atur" }>): string {
-  const bagian: string[] = [];
-  if (a.status !== undefined) bagian.push(`Mengubah status ke ${a.status}`);
-  if (a.tugas !== undefined) bagian.push("Memperbarui penanggung jawab");
-  if (a.prioritas !== undefined)
-    bagian.push(`Mengubah prioritas ke ${labelPrioritas(a.prioritas)}`);
-  if (a.saluran !== undefined)
-    bagian.push(
-      a.saluran
-        ? `Mengubah saluran ke ${labelSaluran(a.saluran)}`
-        : "Menghapus label saluran",
-    );
-  if (a.arsip !== undefined)
-    bagian.push(a.arsip ? "Mengarsipkan postingan" : "Memulihkan postingan");
-  if (a.semat !== undefined)
-    bagian.push(a.semat ? "Menyematkan postingan" : "Melepas sematan");
-  if (a.bersama !== undefined)
-    bagian.push(
-      a.bersama
-        ? "Membuka izin sunting bersama"
-        : "Menutup izin sunting bersama",
-    );
-  return bagian.length > 0 ? bagian.join(", ") : "Memperbarui pengaturan";
-}
-
 function catatRiwayatLampiran(
   tujuan: RiwayatLampiran[],
   daftar: Lampiran[],
   oleh: string,
   waktu: string,
-  sumber: "postingan" | "komentar",
+  sumber: "postingan" | "komentar" | "versi",
   komentarId?: string,
 ) {
   for (const l of daftar) {
@@ -210,14 +188,6 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
         dipilih: {},
         komentar: [],
         riwayatLampiran,
-        jejak: [
-          {
-            id: baris.id,
-            uid: oleh,
-            waktu,
-            ringkasan: "Membuat postingan",
-          },
-        ],
         baru: oleh !== uid,
       });
       continue;
@@ -258,21 +228,9 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
           waktu,
           "postingan",
         );
-        k.jejak.push({
-          id: baris.id,
-          uid: oleh,
-          waktu,
-          ringkasan: "Menyunting postingan",
-        });
         break;
       case "atur":
         salinPerubahan(k, a);
-        k.jejak.push({
-          id: baris.id,
-          uid: oleh,
-          waktu,
-          ringkasan: ringkasanAtur(a),
-        });
         break;
       case "komentar":
         k.komentar.push({
@@ -292,6 +250,31 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
           baris.id,
         );
         break;
+      case "versi_lampiran": {
+        const catatanBersih =
+          a.catatan?.trim() || a.lampiran.catatanVersi?.trim() || undefined;
+        const lampiranBaru: Lampiran = {
+          ...a.lampiran,
+          grupVersi: a.grupVersi,
+          ...(catatanBersih ? { catatanVersi: catatanBersih } : {}),
+        };
+        k.riwayatLampiran ??= [];
+        catatRiwayatLampiran(
+          k.riwayatLampiran,
+          [lampiranBaru],
+          oleh,
+          waktu,
+          "versi",
+        );
+        const kunciTarget = kunciGrupLampiran(lampiranBaru);
+        const indeksLama = k.lampiran.findIndex(
+          (item) => kunciGrupLampiran(item) === kunciTarget,
+        );
+        if (indeksLama >= 0) {
+          k.lampiran[indeksLama] = lampiranBaru;
+        }
+        break;
+      }
       case "pilih":
         k.dipilih[oleh] = a.indeks;
         break;
@@ -371,6 +354,18 @@ export async function catatAksi(sesi: Sesi, a: Aksi) {
       throw new AuthGuardError("Butir tidak tersedia. Muat ulang papan.", 422);
     }
     if (a.aksi === "baca" && !k.baru) return;
+    if (a.aksi === "versi_lampiran") {
+      const kunciTarget = a.grupVersi.trim().toLowerCase();
+      const adaGrup = susunRiwayatLampiranDariKiriman(k).some(
+        (item) => kunciGrupLampiran(item) === kunciTarget,
+      );
+      if (!adaGrup) {
+        throw new AuthGuardError(
+          "Lampiran asal tidak ditemukan. Muat ulang papan.",
+          422,
+        );
+      }
+    }
   }
   const tugasDiubah =
     a.aksi === "buat" || a.aksi === "ubah"
@@ -386,11 +381,17 @@ export async function catatAksi(sesi: Sesi, a: Aksi) {
     )
       tolak();
   }
+  const daftarLampiran =
+    a.aksi === "versi_lampiran"
+      ? [a.lampiran]
+      : "lampiran" in a
+        ? a.lampiran
+        : undefined;
   if (
-    "lampiran" in a &&
+    daftarLampiran &&
     !(await validasiLampiran(
       uid,
-      a.lampiran,
+      daftarLampiran,
       a.aksi === "ubah" ? (k?.lampiran ?? []) : [],
     ))
   )

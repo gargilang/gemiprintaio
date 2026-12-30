@@ -6,23 +6,19 @@ export type Saluran =
   | "telepon"
   | "internal";
 export type Prioritas = "normal" | "segera" | "mendesak";
-export type Jejak = {
-  id: string;
-  uid: string;
-  waktu: string;
-  ringkasan: string;
-};
 export type Lampiran = {
   id: string;
   nama: string;
   jenis: string;
   ukuran: number;
   sidik?: string;
+  grupVersi?: string;
+  catatanVersi?: string;
 };
 export type RiwayatLampiran = Lampiran & {
   oleh: string;
   waktu: string;
-  sumber: "postingan" | "komentar";
+  sumber: "postingan" | "komentar" | "versi";
   komentarId?: string;
 };
 export type Ruang = {
@@ -68,13 +64,12 @@ export type Kiriman = Isi & {
     lampiran: Lampiran[];
   }[];
   riwayatLampiran?: RiwayatLampiran[];
-  jejak: Jejak[];
   baru: boolean;
 };
 export type Papan = {
   uid: string;
   admin: boolean;
-  pengguna: { id: string; nama: string }[];
+  pengguna: { id: string; nama: string; namaPengguna?: string }[];
   ruang: Ruang[];
   kiriman: Kiriman[];
 };
@@ -96,5 +91,12 @@ export type Aksi =
   | { aksi: "centang"; id: string; indeks: number; nilai: boolean }
   | { aksi: "pilih"; id: string; indeks: number }
   | { aksi: "komentar"; id: string; isi: string; lampiran: Lampiran[] }
+  | {
+      aksi: "versi_lampiran";
+      id: string;
+      grupVersi: string;
+      lampiran: Lampiran;
+      catatan?: string;
+    }
   | { aksi: "baca"; id: string }
   | { aksi: "hapus"; id: string };

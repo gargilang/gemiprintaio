@@ -9,11 +9,10 @@ import {
   kelompokkanVersiLampiran,
   susunRiwayatLampiranDariKiriman,
 } from "@/lib/versi-lampiran";
-import { menyebutPengguna } from "@/lib/sebutan-senin";
+import { menyebutPengguna, warnaAkun } from "@/lib/sebutan-senin";
 import {
   CalendarIcon,
   CheckIcon,
-  ClockIcon,
   CopyIcon,
   PencilIcon,
   PersonIcon,
@@ -61,9 +60,15 @@ type Konten = { papan: Papan; k: Kiriman };
 function Identitas({ papan, k }: Konten) {
   const ruang = papan.ruang.find((r) => r.id === k.ruang);
   const orang = nama(papan, k.pembuat);
+  const tema = warnaAkun(k.pembuat, papan.pengguna);
   return (
     <span className="flex items-center gap-2">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-base font-semibold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100">
+      <span
+        className={
+          "grid size-9 shrink-0 place-items-center rounded-full text-base font-semibold " +
+          tema.avatar
+        }
+      >
         {orang[0].toUpperCase()}
       </span>
       <span className="min-w-0">
@@ -81,15 +86,49 @@ function Identitas({ papan, k }: Konten) {
   );
 }
 
+/** Merender deret lencana penerima tugas dengan warna unik per akun. */
+function DaftarPenerimaTugas({
+  papan,
+  ids,
+}: {
+  papan: Papan;
+  ids: string[];
+}) {
+  return (
+    <span className={"flex flex-wrap items-center gap-1.5 " + redup}>
+      <PersonIcon size={14} className="shrink-0" />
+      <span>Untuk:</span>
+      {ids.map((uid) => {
+        const tema = warnaAkun(uid, papan.pengguna);
+        const saya = uid === papan.uid;
+        return (
+          <span
+            key={uid}
+            data-penerima-akun={tema.kunci}
+            className={
+              "inline-flex items-center rounded-full px-2 py-0.5 text-xs " +
+              (saya ? "font-extrabold " + tema.sebutanSaya : "font-semibold " + tema.sebutanLain)
+            }
+          >
+            {nama(papan, uid)}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Menampilkan deret lencana sebutan, saluran masuk, dan prioritas postingan. */
 function LencanaKiriman({
   saluran,
   prioritas,
   disebut = false,
+  gayaSebutanSaya,
 }: {
   saluran?: Saluran;
   prioritas?: Prioritas;
   disebut?: boolean;
+  gayaSebutanSaya?: string;
 }) {
   const tingkat = prioritas ?? "normal";
   const tampilPrioritas = tingkat !== "normal";
@@ -98,7 +137,13 @@ function LencanaKiriman({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {disebut && (
-        <span className="inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-indigo-500 dark:text-white">
+        <span
+          className={
+            "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-extrabold " +
+            (gayaSebutanSaya ??
+              "bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white")
+          }
+        >
           @ Kamu disebut
         </span>
       )}
@@ -213,15 +258,7 @@ function Ringkasan({ papan, k }: Konten) {
           </span>
         </span>
       )}
-      {!!k.tugas.length && (
-        <span className={"flex items-center gap-1.5 " + redup}>
-          <PersonIcon size={14} className="shrink-0" />
-          <span>
-            Penanggung jawab:{" "}
-            {k.tugas.map((id) => nama(papan, id)).join(", ")}
-          </span>
-        </span>
-      )}
+      {!!k.tugas.length && <DaftarPenerimaTugas papan={papan} ids={k.tugas} />}
       {k.tenggat && (
         <span className={"flex items-center gap-1.5 " + redup}>
           <CalendarIcon size={14} className="shrink-0" />
@@ -342,6 +379,7 @@ export function Kartu({
           saluran={k.saluran}
           prioritas={k.prioritas ?? "normal"}
           disebut={disebut}
+          gayaSebutanSaya={warnaAkun(papan.uid, papan.pengguna).sebutanSaya}
         />
 
         {k.judul && (
@@ -471,13 +509,7 @@ export function Kartu({
 
         <div className="space-y-1.5">
           {k.tugas.length > 0 ? (
-            <div className={"flex items-center gap-1.5 " + redup}>
-              <PersonIcon size={14} className="shrink-0" />
-              <span>
-                Penanggung jawab:{" "}
-                {k.tugas.map((id) => nama(papan, id)).join(", ")}
-              </span>
-            </div>
+            <DaftarPenerimaTugas papan={papan} ids={k.tugas} />
           ) : (
             k.status !== "Selesai" && (
               <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
@@ -518,6 +550,22 @@ export function Kartu({
                   className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-600"
                 >
                   Ambil &amp; Kerjakan
+                </button>
+              )}
+              {k.tugas.includes(papan.uid) && k.status === "Belum Dimulai" && (
+                <button
+                  type="button"
+                  disabled={sibuk}
+                  onClick={() =>
+                    void jalankan({
+                      aksi: "atur",
+                      id: k.id,
+                      status: "Dikerjakan",
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50 dark:bg-sky-500 dark:text-white dark:hover:bg-sky-600"
+                >
+                  Mulai Kerjakan
                 </button>
               )}
               <button
@@ -564,13 +612,14 @@ export function Kartu({
                 <div className="flex flex-wrap gap-1.5">
                   {anggotaRuang.map((u) => {
                     const dipilih = k.tugas.includes(u.id);
+                    const tema = warnaAkun(u.id, papan.pengguna);
                     return (
                       <label
                         key={u.id}
                         className={
                           "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 font-medium transition " +
                           (dipilih
-                            ? "border-indigo-500 bg-indigo-50 text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-200"
+                            ? tema.chipAktif
                             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700")
                         }
                       >
@@ -589,6 +638,10 @@ export function Kartu({
                               tugas: tugasBaru,
                             });
                           }}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={"size-2 shrink-0 rounded-full " + tema.titik}
                         />
                         <span>{u.nama}</span>
                       </label>
@@ -650,7 +703,6 @@ export function Rincian({
   const id = k.id;
   const pengelola = papan.admin || papan.uid === k.pembuat;
   const prioritasAktif = k.prioritas ?? "normal";
-  const jejak = k.jejak ?? [];
 
   function komentar() {
     void simpan(
@@ -710,6 +762,19 @@ export function Rincian({
           daftar={k.lampiran}
           riwayat={riwayat}
           namaPengguna={(uid) => nama(papan, uid)}
+          onUnggahVersi={
+            k.arsip
+              ? undefined
+              : async (grupVersi, lampiran, catatan) => {
+                  await kirim({
+                    aksi: "versi_lampiran",
+                    id,
+                    grupVersi,
+                    lampiran,
+                    ...(catatan ? { catatan } : {}),
+                  });
+                }
+          }
         />
         {!!k.daftar.length && (
           <div>
@@ -875,13 +940,14 @@ export function Rincian({
             <div className="flex flex-wrap gap-2">
               {anggotaRuang.map((u) => {
                 const dipilih = k.tugas.includes(u.id);
+                const tema = warnaAkun(u.id, papan.pengguna);
                 return (
                   <label
                     key={u.id}
                     className={
                       "inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-semibold transition " +
                       (dipilih
-                        ? "border-indigo-500 bg-indigo-50 text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-200"
+                        ? tema.chipAktif
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
                     }
                   >
@@ -898,38 +964,16 @@ export function Rincian({
                         void simpan({ aksi: "atur", id, tugas: tugasBaru });
                       }}
                     />
+                    <span
+                      aria-hidden="true"
+                      className={"size-2.5 shrink-0 rounded-full " + tema.titik}
+                    />
                     <span>{u.nama}</span>
                   </label>
                 );
               })}
             </div>
           </div>
-        )}
-        {jejak.length > 0 && (
-          <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
-            <summary className="flex cursor-pointer items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
-              <ClockIcon size={15} className="shrink-0" />
-              <span>Jejak Aktivitas ({jejak.length})</span>
-            </summary>
-            <ul className="mt-2.5 space-y-1.5 border-t border-slate-200 pt-2.5 text-sm dark:border-slate-700">
-              {[...jejak].reverse().map((j) => (
-                <li
-                  key={j.id}
-                  className="flex flex-wrap items-baseline justify-between gap-2 text-slate-700 dark:text-slate-200"
-                >
-                  <span>
-                    <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                      {nama(papan, j.uid)}
-                    </strong>{" "}
-                    {j.ringkasan}
-                  </span>
-                  <span className={"shrink-0 text-xs " + redup}>
-                    {waktu(j.waktu)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
         )}
         <h3 className="border-t border-slate-200 pt-4 text-lg font-bold dark:border-slate-700">
           Komentar ({k.komentar.length})
@@ -968,6 +1012,7 @@ export function Rincian({
               value={isi}
               onChange={tulis}
               anggota={anggotaRuang}
+              semuaAnggota={papan.pengguna}
             />
           </Unggah>
         )}
