@@ -9,6 +9,13 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/pengaturan",
 }));
 
+const mockGetCachedSessionUser = jest.fn();
+const mockFetchSessionUser = jest.fn();
+jest.mock("@/lib/client-session", () => ({
+  getCachedSessionUser: () => mockGetCachedSessionUser(),
+  fetchSessionUser: () => mockFetchSessionUser(),
+}));
+
 const mockSetTheme = jest.fn();
 jest.mock("@/components/ThemeProvider", () => ({
   useTheme: () => ({
@@ -109,6 +116,8 @@ const SHOP_FIXTURE = {
 describe("Halaman Pengaturan Umum", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetCachedSessionUser.mockReturnValue({ id: "u-admin", role: "admin" });
+    mockFetchSessionUser.mockResolvedValue({ id: "u-admin", role: "admin" });
     global.fetch = jest.fn().mockResolvedValue({ ok: true }) as jest.Mock;
     mockUseSearchParams.mockReturnValue(new URLSearchParams());
     mockGetShopSettings.mockResolvedValue(SHOP_FIXTURE);
@@ -194,5 +203,22 @@ describe("Halaman Pengaturan Umum", () => {
     expect(
       screen.getByLabelText(/Alasan pembukaan kembali/i),
     ).toBeInTheDocument();
+  });
+
+  it("menyembunyikan tab Tutup Periode untuk peran selain Admin dan Manajer", async () => {
+    mockGetCachedSessionUser.mockReturnValue({ id: "u-op", role: "operator" });
+    mockFetchSessionUser.mockResolvedValue({ id: "u-op", role: "operator" });
+    mockUseSearchParams.mockReturnValue(new URLSearchParams("tab=period"));
+
+    render(<SettingsPage />);
+
+    expect(
+      screen.queryByRole("tab", { name: "Tutup Periode" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Sistem" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(mockListAccountingPeriods).not.toHaveBeenCalled();
   });
 });
