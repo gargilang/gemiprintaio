@@ -259,7 +259,7 @@ function PapanKerja() {
                         kirim={kirim}
                         onGalat={setGalat}
                         sematkan={() =>
-                          void kirim({
+                          kirim({
                             aksi: "atur",
                             id: item.id,
                             semat: !item.semat,

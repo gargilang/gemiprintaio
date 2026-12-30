@@ -136,10 +136,13 @@ function InfoKontak({
   kontakInfo?: string;
 }) {
   const [tersalin, setTersalin] = useState(false);
+  const mountedRef = useRef(true);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
@@ -149,13 +152,17 @@ function InfoKontak({
   async function salin() {
     const teks = kontakInfo || kontakNama || "";
     if (!teks) return;
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      return;
+    }
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(teks);
-      }
+      await navigator.clipboard.writeText(teks);
+      if (!mountedRef.current) return;
       setTersalin(true);
       if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setTersalin(false), 2000);
+      timerRef.current = setTimeout(() => {
+        if (mountedRef.current) setTersalin(false);
+      }, 2000);
     } catch {
       // Abaikan bila peramban menolak akses papan klip.
     }
@@ -237,7 +244,7 @@ export function Kartu({
 }: Konten & {
   buka: () => void;
   kirim: Kirim;
-  sematkan?: () => void;
+  sematkan?: () => void | Promise<void>;
   onGalat?: (pesan: string) => void;
 }) {
   const [sibuk, setSibuk] = useState(false);
@@ -255,6 +262,10 @@ export function Kartu({
       (u) => !lokasi?.privat || lokasi.anggota.includes(u.id),
     );
   }, [papan.pengguna, papan.ruang, k.ruang]);
+  const tugasAktif = useMemo(
+    () => k.tugas.filter((uid) => anggotaRuang.some((a) => a.id === uid)),
+    [k.tugas, anggotaRuang],
+  );
   const pengelola = papan.admin || papan.uid === k.pembuat;
   const gaya = gayaWarnaKartu(k.warna);
   const jumlahSelesai = k.daftar.filter((_, i) => k.centang[i]).length;
@@ -273,6 +284,16 @@ export function Kartu({
     }
   }
 
+  async function ubahSemat() {
+    if (sibuk || !sematkan) return;
+    setSibuk(true);
+    try {
+      await sematkan();
+    } finally {
+      setSibuk(false);
+    }
+  }
+
   return (
     <article
       style={gaya.style}
@@ -284,12 +305,13 @@ export function Kartu({
       {pengelola && !k.arsip && sematkan && (
         <button
           type="button"
-          onClick={sematkan}
+          disabled={sibuk}
+          onClick={() => void ubahSemat()}
           aria-pressed={k.semat}
           aria-label={k.semat ? "Lepas sematan" : "Sematkan postingan"}
           title={k.semat ? "Lepas sematan" : "Sematkan postingan"}
           className={
-            "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-lg border transition " +
+            "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-lg border transition disabled:opacity-50 " +
             (k.semat
               ? "border-indigo-500 bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 dark:border-indigo-400 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-600"
               : "border-slate-200/80 bg-white/80 text-slate-500 hover:bg-slate-100 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-indigo-300")
@@ -487,7 +509,7 @@ export function Kartu({
                     void jalankan({
                       aksi: "atur",
                       id: k.id,
-                      tugas: [...k.tugas, papan.uid],
+                      tugas: Array.from(new Set([...tugasAktif, papan.uid])),
                       ...(k.status === "Belum Dimulai"
                         ? { status: "Dikerjakan" }
                         : {}),
@@ -558,12 +580,9 @@ export function Kartu({
                           disabled={sibuk}
                           checked={dipilih}
                           onChange={(e) => {
-                            const aktifIds = k.tugas.filter((uid) =>
-                              anggotaRuang.some((a) => a.id === uid),
-                            );
                             const tugasBaru = e.target.checked
-                              ? Array.from(new Set([...aktifIds, u.id]))
-                              : aktifIds.filter((uid) => uid !== u.id);
+                              ? Array.from(new Set([...tugasAktif, u.id]))
+                              : tugasAktif.filter((uid) => uid !== u.id);
                             void jalankan({
                               aksi: "atur",
                               id: k.id,

@@ -714,3 +714,38 @@ it("menampilkan lencana saluran, prioritas, info kontak di kartu serta jejak akt
   ).toBeVisible();
   expect(screen.getByLabelText("Prioritas tugas")).toBeVisible();
 });
+
+it("mengeluarkan akun nonaktif dari tugas saat menekan Ambil & Kerjakan di depan kartu", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ...papan,
+        kiriman: [{ ...papan.kiriman[0], tugas: ["keluar"] }],
+      }),
+    };
+  });
+
+  render(<Halaman />);
+  const tombolAmbil = await screen.findByRole("button", {
+    name: "Ambil & Kerjakan",
+  });
+  fireEvent.click(tombolAmbil);
+
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls
+        .filter(([, init]) => init?.method === "POST")
+        .map(([, init]) => JSON.parse(String(init?.body ?? "{}"))),
+    ).toContainEqual({
+      aksi: "atur",
+      id: "abc",
+      tugas: ["andi"],
+      status: "Dikerjakan",
+    }),
+  );
+});
