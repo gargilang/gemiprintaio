@@ -125,7 +125,10 @@ function Butir({
       {label}
       <textarea
         value={teks}
-        onChange={(e) => ubah(e.target.value)}
+        onChange={(e) => {
+          buka(true);
+          ubah(e.target.value);
+        }}
         rows={3}
         placeholder="Satu butir per baris"
         className={kolom}
@@ -193,9 +196,9 @@ export function Formulir({
         if (!warnaManual) pilih("putih");
         if (daftarBawaanTerakhir && daftar === daftarBawaanTerakhir) {
           setDaftar("");
-          setDaftarBawaanTerakhir("");
         }
       }
+      setDaftarBawaanTerakhir("");
       return;
     }
     setSaluran(skenario.saluran);
@@ -305,7 +308,11 @@ export function Formulir({
             </span>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Pilih skenario atau saluran masuk"
+        >
           {SKENARIO_SENIN.map((s) => {
             const aktif = saluran === s.saluran;
             return (
@@ -411,26 +418,32 @@ export function Formulir({
         )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Prioritas</span>
-        {DAFTAR_PRIORITAS.map((p) => {
-          const aktif = prioritas === p;
-          return (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={aktif}
-              onClick={() => setPrioritas(p)}
-              className={
-                "inline-flex min-h-9 items-center rounded-xl border px-3 py-1 text-sm font-semibold transition " +
-                (aktif
-                  ? gayaPrioritas(p) +
-                    " ring-2 ring-indigo-500/60 dark:ring-indigo-400/60"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
-              }
-            >
-              {LABEL_PRIORITAS[p]}
-            </button>
-          );
-        })}
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Pilih tingkat prioritas"
+        >
+          {DAFTAR_PRIORITAS.map((p) => {
+            const aktif = prioritas === p;
+            return (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={aktif}
+                onClick={() => setPrioritas(p)}
+                className={
+                  "inline-flex min-h-9 items-center rounded-xl border px-3 py-1 text-sm font-semibold transition " +
+                  (aktif
+                    ? gayaPrioritas(p) +
+                      " ring-2 ring-indigo-500/60 dark:ring-indigo-400/60"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
+                }
+              >
+                {LABEL_PRIORITAS[p]}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Warna kartu</span>

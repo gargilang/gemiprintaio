@@ -553,3 +553,30 @@ it("mengganti skenario tidak menimpa isi postingan maupun daftar centang yang su
     "Cek bahan fleksi 340gr\nFinishing mata ayam",
   );
 });
+
+it("membatalkan skenario mereset daftar bawaan yang belum disunting dan mengosongkan daftar centang tetap menjaga kolom terbuka", async () => {
+  render(<Halaman />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Buat Postingan" }),
+  );
+
+  const tombolWa = screen.getByRole("button", { name: "WhatsApp" });
+  fireEvent.click(tombolWa);
+  expect(tombolWa).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByLabelText("Daftar Centang")).toBeVisible();
+
+  // Klik ulang WhatsApp tanpa menyunting daftar mereset saluran dan menutup daftar bawaan
+  fireEvent.click(tombolWa);
+  expect(tombolWa).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByLabelText("Daftar Centang")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Daftar Centang" }),
+  ).toBeVisible();
+
+  // Pilih WhatsApp lagi lalu kosongkan seluruh isi Daftar Centang: textarea tetap terbuka
+  fireEvent.click(tombolWa);
+  const daftarInput = screen.getByLabelText("Daftar Centang");
+  fireEvent.change(daftarInput, { target: { value: "" } });
+  expect(screen.getByLabelText("Daftar Centang")).toBeVisible();
+  expect(screen.getByLabelText("Daftar Centang")).toHaveValue("");
+});
