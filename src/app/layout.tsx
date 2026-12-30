@@ -1,5 +1,6 @@
 "use client";
 
+import { halamanInformasi } from "@/lib/halaman-publik";
 import type { Metadata } from "next";
 import "./globals.css";
 import MainShell from "@/components/MainShell";
@@ -30,7 +31,7 @@ export default function RootLayout({
   useAutoSync();
   useAppUpdater();
 
-  // Full-viewport routes: no sidebar (auth, and "/" which only redirects).
+  // Halaman masuk, pengalihan awal, dan informasi publik tanpa bilah samping.
   const isAuthPage = pathname?.startsWith("/auth/");
   const isRootRedirect = pathname === "/" || pathname === "";
 
@@ -49,7 +50,7 @@ export default function RootLayout({
         <IndonesianNativeValidity />
         <ThemeProvider>
           <SwrProvider>
-            {isAuthPage || isRootRedirect ? (
+            {isAuthPage || isRootRedirect || halamanInformasi(pathname) ? (
               children
             ) : (
               <MainShell>{children}</MainShell>
