@@ -1,9 +1,17 @@
 import { useMemo, useState } from "react";
 import { PlusIcon } from "@/components/icons/ContentIcons";
+import {
+  LABEL_PRIORITAS,
+  SKENARIO_SENIN,
+  type SkenarioSenin,
+} from "@/lib/senin-skenario";
 import { susunRiwayatLampiranDariKiriman } from "@/lib/versi-lampiran";
 import {
   adalahHexWarna,
+  gayaPrioritas,
+  gayaSaluran,
   gayaWarnaKartu,
+  IkonSaluran,
   Jendela,
   PilihAnggota,
   type Dialog,
@@ -18,7 +26,13 @@ import {
 } from "./bersama";
 import { Unggah, useLampiran } from "./Lampiran";
 import { KotakTeksSebutan } from "./Sebutan";
-import type { Kiriman } from "@/lib/senin";
+import type { Kiriman, Prioritas, Saluran } from "@/lib/senin";
+
+const DAFTAR_PRIORITAS: readonly Prioritas[] = [
+  "normal",
+  "segera",
+  "mendesak",
+];
 
 export function BuatRuang({ papan, kirim, tutup }: Dialog) {
   const [nama, beriNama] = useState("");
@@ -105,7 +119,8 @@ function Butir({
   ubah: (s: string) => void;
 }) {
   const [aktif, buka] = useState(!!teks);
-  return aktif ? (
+  const terbuka = aktif || !!teks;
+  return terbuka ? (
     <label className="block">
       {label}
       <textarea
@@ -117,7 +132,7 @@ function Butir({
       />
     </label>
   ) : (
-    <button className={tombol} onClick={() => buka(true)}>
+    <button type="button" className={tombol} onClick={() => buka(true)}>
       <PlusIcon />
       {label}
     </button>
@@ -137,6 +152,15 @@ export function Formulir({
   const [bersama, setBersama] = useState(false);
   const [ruang, pindah] = useState(lama?.ruang ?? (ruangAwal || "umum"));
   const [corak, pilih] = useState(lama?.warna ?? "putih");
+  const [saluran, setSaluran] = useState<Saluran>(lama?.saluran ?? "");
+  const [prioritas, setPrioritas] = useState<Prioritas>(
+    lama?.prioritas ?? "normal",
+  );
+  const [kontakNama, setKontakNama] = useState(lama?.kontakNama ?? "");
+  const [kontakInfo, setKontakInfo] = useState(lama?.kontakInfo ?? "");
+  const [warnaManual, setWarnaManual] = useState(!!lama);
+  const [daftarBawaanTerakhir, setDaftarBawaanTerakhir] = useState("");
+  const [bukaKontak, setBukaKontak] = useState(false);
   const [tugas, tugaskan] = useState(lama?.tugas ?? []);
   const [tenggat, jadwalkan] = useState(lama?.tenggat ?? "");
   const { simpan, sibuk, galat } = useSimpan(kirim);
@@ -153,6 +177,38 @@ export function Formulir({
       ),
     [papan.pengguna, lokasi],
   );
+  const skenarioAktif = useMemo(
+    () => SKENARIO_SENIN.find((s) => s.saluran === saluran),
+    [saluran],
+  );
+  const tampilKontak = Boolean(
+    skenarioAktif?.butuhKontak || kontakNama || kontakInfo || bukaKontak,
+  );
+
+  /** Memilih atau membatalkan skenario saluran masuk tanpa menimpa teks/butir buatan pengguna. */
+  function pilihSkenario(skenario: SkenarioSenin) {
+    if (saluran === skenario.saluran) {
+      setSaluran("");
+      if (!lama) {
+        if (!warnaManual) pilih("putih");
+        if (daftarBawaanTerakhir && daftar === daftarBawaanTerakhir) {
+          setDaftar("");
+          setDaftarBawaanTerakhir("");
+        }
+      }
+      return;
+    }
+    setSaluran(skenario.saluran);
+    if (!lama) {
+      if (!warnaManual) pilih(skenario.warna);
+      if (daftar.trim() === "" || daftar === daftarBawaanTerakhir) {
+        const bawaan = skenario.daftar.join("\n");
+        setDaftar(bawaan);
+        setDaftarBawaanTerakhir(bawaan);
+      }
+    }
+  }
+
   const butir = baris(daftar),
     opsi = baris(pilihan);
   const kosong =
@@ -183,6 +239,10 @@ export function Formulir({
         ),
         tenggat,
         warna: corak,
+        saluran,
+        prioritas,
+        kontakNama: kontakNama.trim(),
+        kontakInfo: kontakInfo.trim(),
         lampiran: await berkas.unggah(),
       };
       return lama
@@ -234,6 +294,80 @@ export function Formulir({
           ? "Hanya anggota ruang ini yang dapat melihat postingan di gemiprint. Pemilik Google Drive juga dapat mengakses lampiran."
           : "Semua pengguna gemiprint dapat melihat postingan ini."}
       </p>
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Skenario / Saluran Masuk
+          </span>
+          {skenarioAktif && (
+            <span className="text-xs text-slate-600 dark:text-slate-300">
+              {skenarioAktif.deskripsi}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {SKENARIO_SENIN.map((s) => {
+            const aktif = saluran === s.saluran;
+            return (
+              <button
+                key={s.saluran}
+                type="button"
+                aria-pressed={aktif}
+                onClick={() => pilihSkenario(s)}
+                className={
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition " +
+                  (aktif
+                    ? gayaSaluran(s.saluran) +
+                      " ring-2 ring-indigo-500/60 dark:ring-indigo-400/60"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
+                }
+              >
+                <IkonSaluran saluran={s.saluran} size={15} />
+                <span>{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {tampilKontak ? (
+          <div className="space-y-1.5 pt-1">
+            <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Info pelanggan / kontak (opsional)
+            </span>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                className={kolom}
+                aria-label="Nama pelanggan atau pengirim"
+                placeholder="Nama pelanggan / pengirim (opsional)"
+                maxLength={120}
+                value={kontakNama}
+                onChange={(e) => setKontakNama(e.target.value)}
+              />
+              <input
+                className={kolom}
+                aria-label="Info kontak"
+                placeholder={
+                  skenarioAktif?.placeholderKontak ||
+                  "Nomor WA / email / kontak (opsional)"
+                }
+                maxLength={120}
+                value={kontakInfo}
+                onChange={(e) => setKontakInfo(e.target.value)}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="pt-0.5">
+            <button
+              type="button"
+              onClick={() => setBukaKontak(true)}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+            >
+              <PlusIcon size={14} />
+              Tambah info pelanggan
+            </button>
+          </div>
+        )}
+      </div>
       <Unggah berkas={berkas}>
         {(() => {
           const gaya = gayaWarnaKartu(corak);
@@ -276,6 +410,29 @@ export function Formulir({
           </p>
         )}
       <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">Prioritas</span>
+        {DAFTAR_PRIORITAS.map((p) => {
+          const aktif = prioritas === p;
+          return (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={aktif}
+              onClick={() => setPrioritas(p)}
+              className={
+                "inline-flex min-h-9 items-center rounded-xl border px-3 py-1 text-sm font-semibold transition " +
+                (aktif
+                  ? gayaPrioritas(p) +
+                    " ring-2 ring-indigo-500/60 dark:ring-indigo-400/60"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
+              }
+            >
+              {LABEL_PRIORITAS[p]}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Warna kartu</span>
         {Object.keys(warna).map((w) => (
           <button
@@ -283,7 +440,10 @@ export function Formulir({
             type="button"
             aria-pressed={corak === w}
             aria-label={"Warna " + w}
-            onClick={() => pilih(w)}
+            onClick={() => {
+              setWarnaManual(true);
+              pilih(w);
+            }}
             className={
               "size-7 rounded-full border " +
               warna[w] +
@@ -298,7 +458,10 @@ export function Formulir({
             type="color"
             aria-label="Pilih warna kustom"
             value={nilaiHexWarna(corak)}
-            onChange={(e) => pilih(e.target.value.toLowerCase())}
+            onChange={(e) => {
+              setWarnaManual(true);
+              pilih(e.target.value.toLowerCase());
+            }}
             className="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
           />
           <span>{adalahHexWarna(corak) ? corak.toUpperCase() : "Lainnya"}</span>

@@ -1,7 +1,14 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
-import { TutupIcon } from "@/components/icons/ContentIcons";
+import {
+  ChatIcon,
+  ClipboardIcon,
+  MailIcon,
+  PhoneIcon,
+  StoreIcon,
+  TutupIcon,
+} from "@/components/icons/ContentIcons";
 import ModalFormShell from "@/components/ModalFormShell";
-import type { Aksi, Papan, Ruang } from "@/lib/senin";
+import type { Aksi, Papan, Prioritas, Ruang, Saluran } from "@/lib/senin";
 
 export const tombol =
   "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800";
@@ -52,6 +59,58 @@ export function gayaWarnaKartu(kode: string): {
 export function nilaiHexWarna(kode: string): string {
   if (adalahHexWarna(kode)) return kode;
   return hexBawaan[kode] ?? "#0ea5e9";
+}
+
+/** Mengembalikan kelas warna lencana untuk tiap saluran masuk dengan pasangan mode gelap. */
+export function gayaSaluran(saluran: Saluran): string {
+  switch (saluran) {
+    case "whatsapp":
+      return "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200";
+    case "email":
+      return "border-sky-200 bg-sky-100 text-sky-800 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-200";
+    case "datang_langsung":
+      return "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-200";
+    case "telepon":
+      return "border-violet-200 bg-violet-100 text-violet-800 dark:border-violet-800 dark:bg-violet-950/70 dark:text-violet-200";
+    default:
+      return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+  }
+}
+
+/** Mengembalikan kelas warna lencana untuk tiap tingkat prioritas dengan pasangan mode gelap. */
+export function gayaPrioritas(prioritas: Prioritas): string {
+  switch (prioritas) {
+    case "mendesak":
+      return "border-rose-200 bg-rose-100 text-rose-800 dark:border-rose-800 dark:bg-rose-950/70 dark:text-rose-200";
+    case "segera":
+      return "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-200";
+    default:
+      return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+  }
+}
+
+/** Merender ikon SVG sesuai saluran masuk postingan. */
+export function IkonSaluran({
+  saluran,
+  size = 14,
+  className = "",
+}: {
+  saluran: Saluran;
+  size?: number;
+  className?: string;
+}) {
+  switch (saluran) {
+    case "whatsapp":
+      return <ChatIcon size={size} className={className} />;
+    case "email":
+      return <MailIcon size={size} className={className} />;
+    case "datang_langsung":
+      return <StoreIcon size={size} className={className} />;
+    case "telepon":
+      return <PhoneIcon size={size} className={className} />;
+    default:
+      return <ClipboardIcon size={size} className={className} />;
+  }
 }
 
 export function waktu(iso: string) {

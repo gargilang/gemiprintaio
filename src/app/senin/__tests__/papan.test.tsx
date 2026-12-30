@@ -452,3 +452,104 @@ it("menonaktifkan pratinjau otomatis untuk berkas > 15 MB dan memakai resumable 
     ).toBe(true),
   );
 });
+
+it("memilih skenario cepat WhatsApp mengisi saluran, daftar centang bawaan, kolom kontak, prioritas, dan mengirim payload lengkap", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/senin" && init?.method === "POST") {
+      return { ok: true, json: async () => ({ ok: true, id: "wa1" }) };
+    }
+    return { ok: true, json: async () => papan };
+  });
+
+  render(<Halaman />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Buat Postingan" }),
+  );
+
+  // Pilih skenario WhatsApp
+  const tombolWa = screen.getByRole("button", { name: "WhatsApp" });
+  fireEvent.click(tombolWa);
+  expect(tombolWa).toHaveAttribute("aria-pressed", "true");
+
+  // Daftar centang otomatis terbuka dan terisi bawaan WhatsApp
+  const daftarInput = screen.getByLabelText("Daftar Centang") as HTMLTextAreaElement;
+  expect(daftarInput.value).toContain("Terima & periksa berkas/ukuran");
+  expect(daftarInput.value).toContain("Konfirmasi harga & ACC");
+
+  // Kolom kontak otomatis tampil untuk saluran WhatsApp
+  const namaKontak = screen.getByLabelText("Nama pelanggan atau pengirim");
+  const infoKontak = screen.getByLabelText("Info kontak");
+  fireEvent.change(namaKontak, { target: { value: "Bu Sari" } });
+  fireEvent.change(infoKontak, { target: { value: "0812-3456-7890" } });
+
+  // Pilih prioritas Mendesak
+  const tombolMendesak = screen.getByRole("button", { name: "Mendesak" });
+  fireEvent.click(tombolMendesak);
+  expect(tombolMendesak).toHaveAttribute("aria-pressed", "true");
+
+  // Isi judul dan terbitkan
+  fireEvent.change(screen.getByLabelText("Judul"), {
+    target: { value: "Cetak X-Banner 60x160" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Terbitkan" }));
+
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(
+        ([u, init]) => String(u) === "/api/senin" && init?.method === "POST",
+      ),
+    ).toBe(true),
+  );
+
+  const postCall = tiruan.mock.calls.find(
+    ([u, init]) => String(u) === "/api/senin" && init?.method === "POST",
+  );
+  const body = JSON.parse(String(postCall?.[1]?.body ?? "{}"));
+  expect(body).toMatchObject({
+    aksi: "buat",
+    saluran: "whatsapp",
+    prioritas: "mendesak",
+    kontakNama: "Bu Sari",
+    kontakInfo: "0812-3456-7890",
+    warna: "hijau",
+  });
+  expect(body.daftar).toEqual([
+    "Terima & periksa berkas/ukuran",
+    "Konfirmasi harga & ACC",
+    "Proses cetak / pengerjaan",
+    "Kabari pelanggan siap ambil",
+  ]);
+});
+
+it("mengganti skenario tidak menimpa isi postingan maupun daftar centang yang sudah disunting pengguna", async () => {
+  render(<Halaman />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Buat Postingan" }),
+  );
+
+  const kotakIsi = screen.getByLabelText("Isi postingan");
+  fireEvent.change(kotakIsi, {
+    target: { value: "Catatan penting dari pelanggan" },
+  });
+
+  // Pilih WhatsApp dulu agar daftar bawaan terisi
+  fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
+  const daftarInput = screen.getByLabelText("Daftar Centang");
+  // Sunting daftar centang menjadi butir khusus pengguna
+  fireEvent.change(daftarInput, {
+    target: { value: "Cek bahan fleksi 340gr\nFinishing mata ayam" },
+  });
+
+  // Ganti skenario ke Email
+  const tombolEmail = screen.getByRole("button", { name: "Email" });
+  fireEvent.click(tombolEmail);
+  expect(tombolEmail).toHaveAttribute("aria-pressed", "true");
+
+  // Isi postingan dan daftar centang buatan pengguna tetap utuh
+  expect(kotakIsi).toHaveValue("Catatan penting dari pelanggan");
+  expect(daftarInput).toHaveValue(
+    "Cek bahan fleksi 340gr\nFinishing mata ayam",
+  );
+});
