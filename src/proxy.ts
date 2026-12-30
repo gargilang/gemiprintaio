@@ -1,3 +1,4 @@
+import { halamanInformasi } from "@/lib/halaman-publik";
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
@@ -112,7 +113,7 @@ export async function proxy(request: NextRequest) {
   //   return NextResponse.redirect("https://m.gemiprint.com" + pathname);
   // }
 
-  if (isPublicPath(pathname)) {
+  if (halamanInformasi(pathname) || isPublicPath(pathname)) {
     return applyApiCors(request, NextResponse.next());
   }
 

@@ -23,6 +23,16 @@ describe("Akses web dari ponsel", () => {
     jest.restoreAllMocks();
   });
 
+  it("membuka informasi publik tanpa membuka papan atau API internal", async () => {
+    for (const jalur of ["/tentang", "/kebijakan-privasi"]) {
+      expect((await proxy(permintaan(jalur))).headers.get("x-middleware-next")).toBe("1");
+    }
+    for (const jalur of ["/tentang/internal", "/kebijakan-privasi/internal", "/senin"]) {
+      expect((await proxy(permintaan(jalur))).status).toBe(307);
+    }
+    expect((await proxy(permintaan("/api/senin/drive"))).status).toBe(401);
+  });
+
   it("membuka halaman masuk tanpa pengalihan", async () => {
     const hasil = await proxy(permintaan("/auth/login"));
     expect(hasil.headers.get("x-middleware-next")).toBe("1");
