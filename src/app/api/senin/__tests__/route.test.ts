@@ -1,0 +1,215 @@
+import { GET, POST } from "../route";
+import { AuthGuardError } from "@/lib/auth-guard-error";
+import type { Papan } from "@/lib/senin";
+
+let mockUid = "a";
+const mockLampiran = jest.fn();
+const mockData: Record<string, Record<string, unknown>[]> = {};
+jest.mock("@/lib/auth-guard-server", () => ({
+  AuthGuardError: jest.requireActual("@/lib/auth-guard-error").AuthGuardError,
+  requireSession: async () => {
+    if (!mockUid) throw new AuthGuardError("Masuk dahulu", 401);
+    return { uid: mockUid, role: mockUid === "c" ? "admin" : "user" };
+  },
+}));
+jest.mock("@/lib/lampiran-senin", () => ({
+  validasiLampiran: (...args: unknown[]) => mockLampiran(...args),
+}));
+jest.mock("@/lib/db-unified", () => ({
+  db: {
+    query: async (
+      t: string,
+      { where = {}, offset = 0, limit = 1000 } = {},
+    ) => ({
+      data: mockData[t]
+        .filter((row) =>
+          Object.entries(where).every(([k, v]) =>
+            Array.isArray(v) ? v.includes(row[k]) : row[k] === v,
+          ),
+        )
+        .slice(offset, offset + limit),
+    }),
+    insert: async (t: string, row: Record<string, unknown>) => {
+      mockData[t].push({ ...row, urutan: mockData[t].length + 1 });
+      return { data: row };
+    },
+  },
+}));
+beforeEach(() => {
+  mockUid = "a";
+  mockLampiran.mockResolvedValue(true);
+  mockData.profil = ["a", "b", "c"].map((id) => ({
+    id,
+    nama_pengguna: id,
+    aktif_status: true,
+    role: id === "c" ? "admin" : "user",
+  }));
+  mockData.senin_ruang = [];
+  mockData.senin_aktivitas = [];
+});
+const url = "http://localhost/api/senin";
+const kirim = async (data: unknown) =>
+  (await POST(new Request(url, { method: "POST", body: JSON.stringify(data) })))
+    .status;
+const baca = async (): Promise<Papan> => (await GET(new Request(url))).json();
+const buat = {
+  aksi: "buat",
+  ruang: "umum",
+  judul: "Tes",
+  isi: "",
+  warna: "biru",
+  tugas: [],
+  tenggat: "",
+  daftar: ["Pertama", "Kedua"],
+  pilihan: ["A", "B"],
+  bersama: false,
+  lampiran: [],
+};
+it("menolak sesi kosong dan profil nonaktif", async () => {
+  mockUid = "";
+  expect(await kirim(buat)).toBe(401);
+  mockUid = "b";
+  mockData.profil[1].aktif_status = false;
+  expect((await GET(new Request(url))).status).toBe(403);
+});
+it("merahasiakan ruang privat meski ID diketahui oleh admin di luar ruang", async () => {
+  expect(
+    await kirim({
+      aksi: "ruang",
+      nama: "Rahasia",
+      privat: true,
+      anggota: ["b"],
+    }),
+  ).toBe(200);
+  const ruang = (await baca()).ruang[1].id;
+  expect(await kirim({ ...buat, ruang })).toBe(200);
+  mockUid = "b";
+  const { id } = (await baca()).kiriman[0];
+  mockUid = "c";
+  expect((await baca()).kiriman).toHaveLength(0);
+  expect(await kirim({ aksi: "komentar", id, isi: "Tes", lampiran: [] })).toBe(
+    403,
+  );
+  expect(await kirim({ ...buat, ruang })).toBe(403);
+});
+it("membatasi penyuntingan dan menjaga hasil tindakan bersama", async () => {
+  expect(await kirim(buat)).toBe(200);
+  const { id } = (await baca()).kiriman[0];
+  mockUid = "b";
+  const ubah = { ...buat, aksi: "ubah", judul: "Diubah", id };
+  expect(await kirim(ubah)).toBe(403);
+  expect(await kirim({ aksi: "atur", id, bersama: true })).toBe(403);
+  expect(await kirim({ aksi: "centang", id, indeks: 5, nilai: true })).toBe(
+    422,
+  );
+  await Promise.all(
+    [0, 1].map((indeks) => kirim({ aksi: "centang", id, indeks, nilai: true })),
+  );
+  expect(await kirim({ aksi: "pilih", id, indeks: 0 })).toBe(200);
+  expect(
+    await kirim({
+      aksi: "komentar",
+      id,
+      isi: "Komentar",
+      lampiran: [],
+      uid: "a",
+    }),
+  ).toBe(200);
+  mockUid = "a";
+  expect(await (await GET(new Request(url + "?jumlah=1"))).json()).toEqual({
+    jumlah: 1,
+  });
+  expect(await kirim({ aksi: "baca", id })).toBe(200);
+  expect((await baca()).kiriman[0]).toMatchObject({
+    baru: false,
+    centang: { 0: { uid: "b" }, 1: { uid: "b" } },
+    dipilih: { b: 0 },
+    komentar: [{ uid: "b" }],
+  });
+  expect(await kirim({ aksi: "atur", id, bersama: true })).toBe(200);
+  mockUid = "b";
+  expect(await kirim(ubah)).toBe(200);
+  expect((await baca()).kiriman[0]).toMatchObject({
+    judul: "Diubah",
+    bersama: true,
+    pembuat: "a",
+  });
+});
+it("menolak lampiran asing dan kiriman kosong", async () => {
+  mockLampiran.mockResolvedValue(false);
+  expect(
+    await kirim({
+      ...buat,
+      lampiran: [{ id: "x", jenis: "image/png", ukuran: 3, nama: "x.png" }],
+    }),
+  ).toBe(403);
+  expect(await kirim({ ...buat, judul: " ", pilihan: [], daftar: [] })).toBe(
+    422,
+  );
+});
+
+it("mengunci arsip sampai dipulihkan dan menghapusnya dari penanda baru", async () => {
+  await kirim(buat);
+  const { id } = (await baca()).kiriman[0];
+  expect(await kirim({ aksi: "atur", id, arsip: true })).toBe(200);
+  mockUid = "b";
+  expect(
+    await kirim({ aksi: "komentar", id, isi: "Komentar", lampiran: [] }),
+  ).toBe(403);
+  expect(await (await GET(new Request(url + "?jumlah=1"))).json()).toEqual({
+    jumlah: 0,
+  });
+  mockUid = "c";
+  expect(await kirim({ aksi: "atur", id, arsip: false })).toBe(200);
+  expect(
+    await kirim({ aksi: "komentar", id, isi: "Komentar", lampiran: [] }),
+  ).toBe(200);
+});
+
+it("membaca lebih dari satu halaman tanpa kehilangan komentar", async () => {
+  await kirim(buat);
+  const { id } = (await baca()).kiriman[0];
+  const baris = mockData.senin_aktivitas[0];
+  for (let i = 0; i < 505; i++)
+    mockData.senin_aktivitas.push({
+      ...baris,
+      id: String(i),
+      aksi: "komentar",
+      muatan_json: JSON.stringify({
+        aksi: "komentar",
+        id,
+        isi: String(i),
+        lampiran: [],
+      }),
+    });
+  expect((await baca()).kiriman[0].komentar).toHaveLength(505);
+});
+
+it("menerima catatan singkat lewat API dengan tujuan eksplisit dan mengembalikan ID", async () => {
+  const aksi = { aksi: "buat", isi: "Periksa tinta" };
+  expect(await kirim(aksi)).toBe(422);
+  const res = await POST(
+    new Request(url, {
+      method: "POST",
+      body: JSON.stringify({
+        ...aksi,
+        ruang: "umum",
+        pembuat: "b",
+        semat: true,
+      }),
+    }),
+  );
+  expect(res.status).toBe(200);
+  const { id } = await res.json();
+  expect(id).toEqual(expect.any(String));
+  expect((await baca()).kiriman[0]).toMatchObject({
+    id,
+    ruang: "umum",
+    isi: aksi.isi,
+    pembuat: "a",
+    bersama: false,
+    semat: false,
+    daftar: [],
+    lampiran: [],
+  });
+});

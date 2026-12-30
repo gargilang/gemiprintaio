@@ -385,6 +385,64 @@ export function ensureServerSQLiteSyncV2Schema(db: any) {
   migrateEnglishTablesToIndonesian(db);
 
   db.exec(`
+    -- Keanggotaan diperiksa oleh server. Data privat tidak masuk sinkronisasi umum.
+    CREATE TABLE IF NOT EXISTS senin_koneksi (
+      id text PRIMARY KEY, token_rahasia text NOT NULL,
+      dibuat_oleh text NOT NULL, dibuat_pada text NOT NULL, diperbarui_pada text NOT NULL,
+      updated_at_server text, updated_by_device text, change_version integer DEFAULT 1,
+      is_deleted integer DEFAULT 0, client_mutation_id text
+    );
+    CREATE TABLE IF NOT EXISTS senin_lampiran (
+      id text PRIMARY KEY, id_drive text NOT NULL, nama text NOT NULL, jenis text NOT NULL, ukuran integer NOT NULL,
+      dibuat_oleh text NOT NULL, dibuat_pada text NOT NULL, diperbarui_pada text NOT NULL,
+      updated_at_server text, updated_by_device text, change_version integer DEFAULT 1,
+      is_deleted integer DEFAULT 0, client_mutation_id text
+    );
+    CREATE TABLE IF NOT EXISTS senin_ruang (
+      id text PRIMARY KEY,
+      nama text NOT NULL,
+      privat integer NOT NULL,
+      anggota_json text NOT NULL,
+      dibuat_oleh text NOT NULL,
+      dibuat_pada text NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      diperbarui_pada text DEFAULT CURRENT_TIMESTAMP,
+      sync_status text DEFAULT 'pending',
+      last_synced_at text,
+      sync_version integer DEFAULT 1,
+      updated_at_server text,
+      updated_by_device text,
+      change_version integer DEFAULT 1,
+      is_deleted integer NOT NULL DEFAULT false,
+      deleted_at text,
+      client_mutation_id text
+    );
+
+    -- Satu baris per tindakan agar komentar dan centang serentak tidak saling menimpa.
+    CREATE TABLE IF NOT EXISTS senin_aktivitas (
+      id text NOT NULL UNIQUE,
+      urutan INTEGER PRIMARY KEY AUTOINCREMENT,
+      ruang_id text NOT NULL,
+      kiriman_id text NOT NULL,
+      aksi text NOT NULL,
+      muatan_json text NOT NULL,
+      dibuat_oleh text NOT NULL,
+      dibuat_pada text NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      diperbarui_pada text DEFAULT CURRENT_TIMESTAMP,
+      sync_status text DEFAULT 'pending',
+      last_synced_at text,
+      sync_version integer DEFAULT 1,
+      updated_at_server text,
+      updated_by_device text,
+      change_version integer DEFAULT 1,
+      is_deleted integer NOT NULL DEFAULT false,
+      deleted_at text,
+      client_mutation_id text
+    );
+    CREATE INDEX IF NOT EXISTS senin_aktivitas_ruang ON senin_aktivitas(ruang_id, urutan);
+    CREATE INDEX IF NOT EXISTS senin_aktivitas_kiriman ON senin_aktivitas(kiriman_id, urutan);
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS finance_category_definitions (
       id TEXT PRIMARY KEY,
       category_code TEXT NOT NULL UNIQUE,

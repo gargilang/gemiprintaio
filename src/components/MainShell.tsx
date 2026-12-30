@@ -25,6 +25,7 @@ import {
 } from "./menuConfig";
 import { useTauriWindowClose } from "@/hooks/useTauriWindowClose";
 import { useTheme } from "./ThemeProvider";
+import PenandaSenin from "./PenandaSenin";
 import StatusSinkronisasi from "./StatusSinkronisasi";
 import KalkulatorMengambang from "./KalkulatorMengambang";
 import PratinjauFakturMengambang from "./PratinjauFakturMengambang";
@@ -266,6 +267,9 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
           {item.icon}
         </span>
         {!sidebarCollapsed && <span>{item.label}</span>}
+        {!sidebarCollapsed && item.href === "/senin" && user && (
+          <PenandaSenin uid={user.id} />
+        )}
       </Link>
     );
   };

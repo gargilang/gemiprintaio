@@ -26,7 +26,7 @@ import {
   MovementLedgerIcon,
   PurchaseOrderFlowIcon,
 } from "./icons/PageIcons";
-import { BoxIcon } from "./icons/ContentIcons";
+import { BoxIcon, ClipboardIcon } from "./icons/ContentIcons";
 import type { UserRole } from "@/types/database";
 
 export interface MenuItem {
@@ -117,6 +117,13 @@ export const MENU_ENTRIES: MenuEntry[] = [
     label: "Beranda",
     color: "from-[#00afef] to-[#2fd3ff]",
     // Tanpa allowedRoles berarti terlihat untuk semua role, termasuk "user".
+  },
+  {
+    href: "/senin",
+    icon: <ClipboardIcon size={18} />,
+    label: "Senin.com",
+    color: "from-indigo-600 to-violet-600",
+    allowedRoles: ["admin", "manager", "staff", "kasir", "operator", "user"],
   },
   {
     kind: "group",
@@ -367,6 +374,8 @@ export const MENU_ENTRIES: MenuEntry[] = [
 
 export const PAGE_TITLE_MAP: { [key: string]: string } = {
   "/beranda": "Beranda",
+  "/senin": "Senin.com",
+  "/senin/penyimpanan": "Penyimpanan Senin.com",
   "/pos": "POS / Kasir",
   "/surat-jalan": "Surat Jalan",
   "/penawaran": "Penawaran",
@@ -399,6 +408,7 @@ export const PAGE_TITLE_MAP: { [key: string]: string } = {
 
 const HIDDEN_ROUTE_ACCESS: Record<string, UserRole[]> = {
   "/laporan-ppn": ADMIN_ONLY,
+  "/senin/penyimpanan": ["admin"],
 };
 
 /** Cari menu pemilik pathname dengan prefix terpanjang. */
