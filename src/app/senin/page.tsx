@@ -119,6 +119,7 @@ function PapanKerja() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(aksi),
     });
+    setGalat("");
     window.dispatchEvent(new Event("senin-berubah"));
     await refresh();
     if (aksi.aksi === "buat" || aksi.aksi === "ruang") {
@@ -126,6 +127,7 @@ function PapanKerja() {
       setSaluran("");
       pilih("Semua");
       telusuri("");
+      if (aksi.aksi === "buat") setTabStatus("Belum Dimulai");
     }
   }
   function bukaKartu(k: Kiriman) {

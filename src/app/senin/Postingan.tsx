@@ -823,7 +823,7 @@ export function Rincian({
                 aria-expanded={bukaOperPj}
                 onClick={() => setBukaOperPj((v) => !v)}
               >
-                + Oper PJ
+                Oper Penanggung Jawab
               </button>
             </>
           )}
