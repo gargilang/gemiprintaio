@@ -580,3 +580,137 @@ it("membatalkan skenario mereset daftar bawaan yang belum disunting dan mengoson
   expect(screen.getByLabelText("Daftar Centang")).toBeVisible();
   expect(screen.getByLabelText("Daftar Centang")).toHaveValue("");
 });
+
+it("mendukung interaksi langsung dari depan kartu tanpa membuka rincian", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+    return { ok: true, json: async () => papan };
+  });
+
+  render(<Halaman />);
+  await screen.findByText("Cetak Banner");
+
+  const ambilPayload = () =>
+    tiruan.mock.calls
+      .filter(([, init]) => init?.method === "POST")
+      .map(([, init]) => JSON.parse(String(init?.body ?? "{}")));
+
+  // 1. Centang butir daftar langsung di kartu
+  const cekPotong = screen.getByRole("checkbox", { name: "Potong" });
+  fireEvent.click(cekPotong);
+  await waitFor(() =>
+    expect(ambilPayload()).toContainEqual({
+      aksi: "centang",
+      id: "abc",
+      indeks: 0,
+      nilai: true,
+    }),
+  );
+  await waitFor(() => expect(cekPotong).toBeEnabled());
+
+  // 2. Pilih opsi pemungutan suara langsung di kartu
+  const opsiPagi = screen.getByRole("button", { name: /Pagi/ });
+  fireEvent.click(opsiPagi);
+  await waitFor(() =>
+    expect(ambilPayload()).toContainEqual({
+      aksi: "pilih",
+      id: "abc",
+      indeks: 0,
+    }),
+  );
+  await waitFor(() => expect(opsiPagi).toBeEnabled());
+
+  // 3. Ubah status langsung lewat dropdown di kartu
+  const pilihStatus = screen.getByLabelText("Ubah status Cetak Banner");
+  fireEvent.change(pilihStatus, { target: { value: "Menunggu" } });
+  await waitFor(() =>
+    expect(ambilPayload()).toContainEqual({
+      aksi: "atur",
+      id: "abc",
+      status: "Menunggu",
+    }),
+  );
+  await waitFor(() => expect(pilihStatus).toBeEnabled());
+
+  // 4. Klik "Ambil & Kerjakan" menambah andi ke tugas dan mengubah status ke Dikerjakan
+  const tombolAmbil = screen.getByRole("button", { name: "Ambil & Kerjakan" });
+  fireEvent.click(tombolAmbil);
+  await waitFor(() =>
+    expect(ambilPayload()).toContainEqual({
+      aksi: "atur",
+      id: "abc",
+      tugas: ["andi"],
+      status: "Dikerjakan",
+    }),
+  );
+  await waitFor(() => expect(tombolAmbil).toBeEnabled());
+
+  // 5. Klik "+ Oper" lalu pilih "Siti" mengirim tugas: ["siti"]
+  const tombolOper = screen.getByRole("button", { name: "+ Oper" });
+  fireEvent.click(tombolOper);
+  const pilihSiti = await screen.findByRole("checkbox", { name: "Siti" });
+  fireEvent.click(pilihSiti);
+  await waitFor(() =>
+    expect(ambilPayload()).toContainEqual({
+      aksi: "atur",
+      id: "abc",
+      tugas: ["siti"],
+    }),
+  );
+});
+
+it("menampilkan lencana saluran, prioritas, info kontak di kartu serta jejak aktivitas di rincian", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      ...papan,
+      kiriman: [
+        {
+          ...papan.kiriman[0],
+          saluran: "whatsapp",
+          prioritas: "mendesak",
+          kontakNama: "Bu Sari",
+          kontakInfo: "0812-3456-7890",
+          jejak: [
+            {
+              id: "j1",
+              uid: "siti",
+              waktu: "2026-12-30T01:00:00.000Z",
+              ringkasan: "Membuat postingan",
+            },
+            {
+              id: "j2",
+              uid: "andi",
+              waktu: "2026-12-30T02:00:00.000Z",
+              ringkasan: "Mengubah status menjadi Dikerjakan",
+            },
+          ],
+        },
+      ],
+    }),
+  });
+
+  render(<Halaman />);
+  expect(await screen.findByText("WhatsApp")).toBeVisible();
+  expect(screen.getByText("Mendesak")).toBeVisible();
+  expect(screen.getByText("Bu Sari")).toBeVisible();
+  expect(screen.getByText("0812-3456-7890")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Salin info kontak" }),
+  ).toBeVisible();
+
+  // Buka Rincian dan periksa Jejak Aktivitas
+  fireEvent.click(screen.getByText("Cetak Banner"));
+  const ringkasanJejak = await screen.findByText(/Jejak Aktivitas \(2\)/);
+  expect(ringkasanJejak).toBeVisible();
+  fireEvent.click(ringkasanJejak);
+  expect(screen.getByText("Membuat postingan")).toBeVisible();
+  expect(
+    screen.getByText("Mengubah status menjadi Dikerjakan"),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Prioritas tugas")).toBeVisible();
+});

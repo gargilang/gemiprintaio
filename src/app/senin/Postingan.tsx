@@ -1,5 +1,10 @@
-import { useMemo, useState } from "react";
-import type { Kiriman, Papan } from "@/lib/senin";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Aksi, Kiriman, Papan, Prioritas, Saluran } from "@/lib/senin";
+import {
+  LABEL_PRIORITAS,
+  labelPrioritas,
+  labelSaluran,
+} from "@/lib/senin-skenario";
 import {
   kelompokkanVersiLampiran,
   susunRiwayatLampiranDariKiriman,
@@ -7,6 +12,9 @@ import {
 import { menyebutPengguna } from "@/lib/sebutan-senin";
 import {
   CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  CopyIcon,
   PencilIcon,
   PersonIcon,
   PinIcon,
@@ -16,7 +24,11 @@ import DialogKonfirmasi from "@/components/DialogKonfirmasi";
 import { KotakTeksSebutan, TeksSebutan } from "./Sebutan";
 import {
   type Dialog,
+  type Kirim,
+  gayaPrioritas,
+  gayaSaluran,
   gayaWarnaKartu,
+  IkonSaluran,
   Jendela,
   judulRuang,
   kolom,
@@ -28,6 +40,12 @@ import {
   waktu,
 } from "./bersama";
 import { Pratinjau, Unggah, useLampiran } from "./Lampiran";
+
+const DAFTAR_PRIORITAS: readonly Prioritas[] = [
+  "normal",
+  "segera",
+  "mendesak",
+];
 
 const status = {
   "Belum Dimulai":
@@ -60,6 +78,114 @@ function Identitas({ papan, k }: Konten) {
         </span>
       )}
     </span>
+  );
+}
+
+/** Menampilkan deret lencana sebutan, saluran masuk, dan prioritas postingan. */
+function LencanaKiriman({
+  saluran,
+  prioritas,
+  disebut = false,
+}: {
+  saluran?: Saluran;
+  prioritas?: Prioritas;
+  disebut?: boolean;
+}) {
+  const tingkat = prioritas ?? "normal";
+  const tampilPrioritas = tingkat !== "normal";
+  if (!disebut && !saluran && !tampilPrioritas) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {disebut && (
+        <span className="inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-indigo-500 dark:text-white">
+          @ Kamu disebut
+        </span>
+      )}
+      {saluran && (
+        <span
+          className={
+            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold " +
+            gayaSaluran(saluran)
+          }
+        >
+          <IkonSaluran saluran={saluran} size={13} />
+          <span>{labelSaluran(saluran)}</span>
+        </span>
+      )}
+      {tampilPrioritas && (
+        <span
+          className={
+            "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold " +
+            gayaPrioritas(tingkat)
+          }
+        >
+          {labelPrioritas(tingkat)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Menampilkan info pelanggan/kontak dengan tombol salin satu klik. */
+function InfoKontak({
+  kontakNama,
+  kontakInfo,
+}: {
+  kontakNama?: string;
+  kontakInfo?: string;
+}) {
+  const [tersalin, setTersalin] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  if (!kontakNama && !kontakInfo) return null;
+
+  async function salin() {
+    const teks = kontakInfo || kontakNama || "";
+    if (!teks) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(teks);
+      }
+      setTersalin(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setTersalin(false), 2000);
+    } catch {
+      // Abaikan bila peramban menolak akses papan klip.
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/75 px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100">
+      <div className="min-w-0 select-text">
+        {kontakNama && (
+          <p className="truncate font-semibold text-slate-900 dark:text-slate-100">
+            {kontakNama}
+          </p>
+        )}
+        {kontakInfo && (
+          <p className="truncate text-slate-600 dark:text-slate-300">
+            {kontakInfo}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => void salin()}
+        aria-label="Salin info kontak"
+        title="Salin info kontak"
+        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+      >
+        {tersalin ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+        <span>{tersalin ? "Tersalin" : "Salin"}</span>
+      </button>
+    </div>
   );
 }
 
@@ -105,8 +231,17 @@ export function Kartu({
   papan,
   k,
   buka,
+  kirim,
   sematkan,
-}: Konten & { buka: () => void; sematkan?: () => void }) {
+  onGalat,
+}: Konten & {
+  buka: () => void;
+  kirim: Kirim;
+  sematkan?: () => void;
+  onGalat?: (pesan: string) => void;
+}) {
+  const [sibuk, setSibuk] = useState(false);
+  const [bukaOper, setBukaOper] = useState(false);
   const riwayat = useMemo(() => susunRiwayatLampiranDariKiriman(k), [k]);
   const disebut = useMemo(
     () =>
@@ -114,8 +249,29 @@ export function Kartu({
       k.komentar.some((c) => menyebutPengguna(c.isi, papan.uid, papan.pengguna)),
     [k.isi, k.komentar, papan.uid, papan.pengguna],
   );
+  const anggotaRuang = useMemo(() => {
+    const lokasi = papan.ruang.find((r) => r.id === k.ruang);
+    return papan.pengguna.filter(
+      (u) => !lokasi?.privat || lokasi.anggota.includes(u.id),
+    );
+  }, [papan.pengguna, papan.ruang, k.ruang]);
   const pengelola = papan.admin || papan.uid === k.pembuat;
   const gaya = gayaWarnaKartu(k.warna);
+  const jumlahSelesai = k.daftar.filter((_, i) => k.centang[i]).length;
+
+  async function jalankan(aksi: Aksi) {
+    if (sibuk) return;
+    setSibuk(true);
+    try {
+      await kirim(aksi);
+    } catch (e) {
+      onGalat?.(
+        e instanceof Error ? e.message : "Gagal menyimpan perubahan.",
+      );
+    } finally {
+      setSibuk(false);
+    }
+  }
 
   return (
     <article
@@ -142,78 +298,309 @@ export function Kartu({
           <PinIcon size={15} terisi={k.semat} />
         </button>
       )}
-      <button
-        type="button"
-        onClick={buka}
-        className="block w-full space-y-2.5 p-4 text-left"
-      >
-        <span className={pengelola && !k.arsip && sematkan ? "block pr-10" : "block"}>
-          <Identitas papan={papan} k={k} />
-        </span>
-        {disebut && (
-          <span className="inline-block rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-indigo-500 dark:text-white">
-            @ Kamu disebut
-          </span>
+      <div className="space-y-2.5 p-4 text-left">
+        {k.judul ? (
+          <div className={pengelola && !k.arsip && sematkan ? "pr-10" : ""}>
+            <Identitas papan={papan} k={k} />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={buka}
+            className={
+              "block w-full text-left transition hover:opacity-85 " +
+              (pengelola && !k.arsip && sematkan ? "pr-10" : "")
+            }
+          >
+            <Identitas papan={papan} k={k} />
+          </button>
         )}
+
+        <LencanaKiriman
+          saluran={k.saluran}
+          prioritas={k.prioritas ?? "normal"}
+          disebut={disebut}
+        />
+
         {k.judul && (
-          <span className="block line-clamp-3 text-xl font-bold">{k.judul}</span>
+          <button
+            type="button"
+            onClick={buka}
+            className="block w-full text-left text-xl font-bold leading-snug text-slate-900 hover:underline dark:text-slate-100"
+          >
+            <span className="line-clamp-3">{k.judul}</span>
+          </button>
         )}
+
         {k.isi && (
-          <span className="block line-clamp-6 whitespace-pre-wrap text-base">
+          <p className="line-clamp-6 whitespace-pre-wrap text-base text-slate-800 dark:text-slate-100">
             <TeksSebutan
               teks={k.isi}
               anggota={papan.pengguna}
               uidAktif={papan.uid}
             />
-          </span>
+          </p>
         )}
+
+        <InfoKontak kontakNama={k.kontakNama} kontakInfo={k.kontakInfo} />
+
         <Pratinjau kiriman={k.id} daftar={k.lampiran} riwayat={riwayat} singkat />
+
         {!!k.daftar.length && (
-          <span className="block space-y-1 text-sm">
-            {k.daftar.slice(0, 4).map((b, i) => (
-              <span key={i} className="flex items-center gap-2">
-                <span
-                  className={
-                    "size-3.5 shrink-0 rounded border " +
-                    (k.centang[i]
-                      ? "border-emerald-600 bg-emerald-600 dark:border-emerald-400 dark:bg-emerald-400"
-                      : "border-slate-400 dark:border-slate-500")
-                  }
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded bg-black/10 dark:bg-white/20">
+                <div
+                  className="h-full bg-emerald-600 dark:bg-emerald-400"
+                  style={{ width: (100 * jumlahSelesai) / k.daftar.length + "%" }}
                 />
-                <span
+              </div>
+              <span className={redup}>
+                {jumlahSelesai}/{k.daftar.length} selesai
+              </span>
+            </div>
+            <div className="space-y-1">
+              {k.daftar.slice(0, 5).map((b, i) => {
+                const tanda = k.centang[i];
+                return (
+                  <label
+                    key={i}
+                    className="flex cursor-pointer items-start gap-2 rounded-lg py-0.5 text-sm text-slate-800 dark:text-slate-100"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-emerald-600 dark:accent-emerald-400"
+                      disabled={k.arsip || sibuk}
+                      checked={!!tanda}
+                      onChange={(e) =>
+                        void jalankan({
+                          aksi: "centang",
+                          id: k.id,
+                          indeks: i,
+                          nilai: e.target.checked,
+                        })
+                      }
+                    />
+                    <span
+                      className={
+                        "min-w-0 flex-1 " +
+                        (tanda ? "line-through opacity-65" : "")
+                      }
+                    >
+                      {b}
+                    </span>
+                    {tanda && (
+                      <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                        {nama(papan, tanda.uid)}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+            {k.daftar.length > 5 && (
+              <button
+                type="button"
+                onClick={buka}
+                className="text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+              >
+                +{k.daftar.length - 5} butir lainnya
+              </button>
+            )}
+          </div>
+        )}
+
+        {!!k.pilihan.length && (
+          <div
+            className="space-y-1.5"
+            role="group"
+            aria-label="Pilihan pemungutan suara"
+          >
+            {k.pilihan.map((opsi, i) => {
+              const dipilihSaya = k.dipilih[papan.uid] === i;
+              const jumlahSuara = Object.values(k.dipilih).filter(
+                (n) => n === i,
+              ).length;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  disabled={k.arsip || sibuk}
+                  aria-pressed={dipilihSaya}
+                  onClick={() =>
+                    void jalankan({ aksi: "pilih", id: k.id, indeks: i })
+                  }
                   className={
-                    "truncate " + (k.centang[i] ? "line-through opacity-65" : "")
+                    "flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-sm font-medium transition disabled:opacity-60 " +
+                    (dipilihSaya
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-100"
+                      : "border-slate-200/90 bg-white/80 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:hover:bg-slate-800")
                   }
                 >
-                  {b}
-                </span>
+                  <span className="min-w-0 truncate">{opsi}</span>
+                  <span className="shrink-0 text-xs text-slate-600 dark:text-slate-300">
+                    {jumlahSuara} suara
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          {k.tugas.length > 0 ? (
+            <div className={"flex items-center gap-1.5 " + redup}>
+              <PersonIcon size={14} className="shrink-0" />
+              <span>
+                Penanggung jawab:{" "}
+                {k.tugas.map((id) => nama(papan, id)).join(", ")}
               </span>
-            ))}
-          </span>
+            </div>
+          ) : (
+            k.status !== "Selesai" && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+                <PersonIcon size={12} className="shrink-0" />
+                Belum diambil
+              </span>
+            )
+          )}
+          {k.tenggat && (
+            <div className={"flex items-center gap-1.5 " + redup}>
+              <CalendarIcon size={14} className="shrink-0" />
+              <span>
+                {new Date(k.tenggat + "T00:00:00").toLocaleDateString("id-ID", {
+                  dateStyle: "long",
+                })}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {!k.arsip && (
+          <div className="space-y-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!k.tugas.includes(papan.uid) && k.status !== "Selesai" && (
+                <button
+                  type="button"
+                  disabled={sibuk}
+                  onClick={() =>
+                    void jalankan({
+                      aksi: "atur",
+                      id: k.id,
+                      tugas: [...k.tugas, papan.uid],
+                      ...(k.status === "Belum Dimulai"
+                        ? { status: "Dikerjakan" }
+                        : {}),
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-600"
+                >
+                  Ambil &amp; Kerjakan
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={sibuk}
+                aria-expanded={bukaOper}
+                onClick={() => setBukaOper((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                + Oper
+              </button>
+              <select
+                aria-label={`Ubah status ${k.judul || "postingan"}`}
+                disabled={sibuk}
+                value={k.status}
+                onChange={(e) =>
+                  void jalankan({
+                    aksi: "atur",
+                    id: k.id,
+                    status: e.target.value as Kiriman["status"],
+                  })
+                }
+                className={
+                  "ml-auto max-w-full cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold focus:outline-2 focus:outline-indigo-500 disabled:opacity-60 dark:focus:outline-indigo-400 " +
+                  status[k.status]
+                }
+              >
+                {Object.keys(status).map((s) => (
+                  <option
+                    key={s}
+                    value={s}
+                    className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {bukaOper && (
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/90 p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900/80">
+                <p className="font-semibold text-slate-700 dark:text-slate-200">
+                  Pilih penanggung jawab
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {anggotaRuang.map((u) => {
+                    const dipilih = k.tugas.includes(u.id);
+                    return (
+                      <label
+                        key={u.id}
+                        className={
+                          "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 font-medium transition " +
+                          (dipilih
+                            ? "border-indigo-500 bg-indigo-50 text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-200"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700")
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-3.5 shrink-0"
+                          disabled={sibuk}
+                          checked={dipilih}
+                          onChange={(e) => {
+                            const aktifIds = k.tugas.filter((uid) =>
+                              anggotaRuang.some((a) => a.id === uid),
+                            );
+                            const tugasBaru = e.target.checked
+                              ? Array.from(new Set([...aktifIds, u.id]))
+                              : aktifIds.filter((uid) => uid !== u.id);
+                            void jalankan({
+                              aksi: "atur",
+                              id: k.id,
+                              tugas: tugasBaru,
+                            });
+                          }}
+                        />
+                        <span>{u.nama}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         )}
-        {!!k.pilihan.length && (
-          <span className={"block " + redup}>
-            {k.pilihan.length} pilihan · {Object.keys(k.dipilih).length} suara
-          </span>
-        )}
-        <Ringkasan papan={papan} k={k} />
-        <span className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2.5 dark:border-white/15">
-          <span className={redup}>{k.komentar.length} komentar</span>
-          {k.tugas.length ||
-          k.daftar.length ||
-          k.tenggat ||
-          k.status !== "Belum Dimulai" ? (
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2.5 dark:border-white/15">
+          <button
+            type="button"
+            onClick={buka}
+            className="text-sm font-medium text-slate-600 hover:text-indigo-700 hover:underline dark:text-slate-300 dark:hover:text-indigo-300"
+          >
+            {k.komentar.length} komentar · Rincian
+          </button>
+          {k.arsip && (
             <span
               className={
-                "rounded-lg px-2 py-0.5 text-sm font-semibold " +
+                "rounded-lg px-2 py-0.5 text-xs font-semibold " +
                 status[k.status]
               }
             >
               {k.status}
             </span>
-          ) : null}
-        </span>
-      </button>
+          )}
+        </div>
+      </div>
     </article>
   );
 }
@@ -228,6 +615,7 @@ export function Rincian({
   const { simpan, sibuk, galat } = useSimpan(kirim);
   const [isi, tulis] = useState("");
   const [konfirmasiHapus, setKonfirmasiHapus] = useState(false);
+  const [bukaOperPj, setBukaOperPj] = useState(false);
   const riwayat = useMemo(() => susunRiwayatLampiranDariKiriman(k), [k]);
   const { versiPerId } = useMemo(
     () => kelompokkanVersiLampiran(riwayat),
@@ -242,6 +630,8 @@ export function Rincian({
   const berkas = useLampiran([], riwayat);
   const id = k.id;
   const pengelola = papan.admin || papan.uid === k.pembuat;
+  const prioritasAktif = k.prioritas ?? "normal";
+  const jejak = k.jejak ?? [];
 
   function komentar() {
     void simpan(
@@ -284,6 +674,7 @@ export function Rincian({
         }
       >
         <Identitas papan={papan} k={k} />
+        <LencanaKiriman saluran={k.saluran} prioritas={prioritasAktif} />
         {k.judul && <h3 className="text-xl font-bold">{k.judul}</h3>}
         {k.isi && (
           <p className="whitespace-pre-wrap">
@@ -294,6 +685,7 @@ export function Rincian({
             />
           </p>
         )}
+        <InfoKontak kontakNama={k.kontakNama} kontakInfo={k.kontakInfo} />
         <Pratinjau
           kiriman={k.id}
           daftar={k.lampiran}
@@ -355,25 +747,66 @@ export function Rincian({
         <Ringkasan papan={papan} k={k} />
         <div className="flex flex-wrap items-center gap-2">
           {!k.arsip && (
-            <select
-              aria-label="Status tugas"
-              className={
-                "max-w-full rounded-xl px-3 py-2 text-base font-semibold " +
-                status[k.status]
-              }
-              value={k.status}
-              onChange={(e) =>
-                simpan({
-                  aksi: "atur",
-                  id,
-                  status: e.target.value as Kiriman["status"],
-                })
-              }
-            >
-              {Object.keys(status).map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+            <>
+              <select
+                aria-label="Status tugas"
+                className={
+                  "max-w-full rounded-xl px-3 py-2 text-base font-semibold " +
+                  status[k.status]
+                }
+                value={k.status}
+                onChange={(e) =>
+                  simpan({
+                    aksi: "atur",
+                    id,
+                    status: e.target.value as Kiriman["status"],
+                  })
+                }
+              >
+                {Object.keys(status).map((s) => (
+                  <option
+                    key={s}
+                    value={s}
+                    className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Prioritas tugas"
+                className={
+                  "max-w-full rounded-xl border px-3 py-2 text-base font-semibold " +
+                  gayaPrioritas(prioritasAktif)
+                }
+                value={prioritasAktif}
+                onChange={(e) =>
+                  simpan({
+                    aksi: "atur",
+                    id,
+                    prioritas: e.target.value as Prioritas,
+                  })
+                }
+              >
+                {DAFTAR_PRIORITAS.map((p) => (
+                  <option
+                    key={p}
+                    value={p}
+                    className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {LABEL_PRIORITAS[p]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className={tombol}
+                aria-expanded={bukaOperPj}
+                onClick={() => setBukaOperPj((v) => !v)}
+              >
+                + Oper PJ
+              </button>
+            </>
           )}
           {!k.arsip && (pengelola || k.bersama) && (
             <button type="button" className={tombol} onClick={sunting}>
@@ -415,6 +848,70 @@ export function Rincian({
             </>
           )}
         </div>
+        {!k.arsip && bukaOperPj && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Oper penanggung jawab
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {anggotaRuang.map((u) => {
+                const dipilih = k.tugas.includes(u.id);
+                return (
+                  <label
+                    key={u.id}
+                    className={
+                      "inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-semibold transition " +
+                      (dipilih
+                        ? "border-indigo-500 bg-indigo-50 text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-200"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800")
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      checked={dipilih}
+                      onChange={(e) => {
+                        const aktifIds = k.tugas.filter((uid) =>
+                          anggotaRuang.some((a) => a.id === uid),
+                        );
+                        const tugasBaru = e.target.checked
+                          ? Array.from(new Set([...aktifIds, u.id]))
+                          : aktifIds.filter((uid) => uid !== u.id);
+                        void simpan({ aksi: "atur", id, tugas: tugasBaru });
+                      }}
+                    />
+                    <span>{u.nama}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {jejak.length > 0 && (
+          <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+            <summary className="flex cursor-pointer items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+              <ClockIcon size={15} className="shrink-0" />
+              <span>Jejak Aktivitas ({jejak.length})</span>
+            </summary>
+            <ul className="mt-2.5 space-y-1.5 border-t border-slate-200 pt-2.5 text-sm dark:border-slate-700">
+              {[...jejak].reverse().map((j) => (
+                <li
+                  key={j.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2 text-slate-700 dark:text-slate-200"
+                >
+                  <span>
+                    <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                      {nama(papan, j.uid)}
+                    </strong>{" "}
+                    {j.ringkasan}
+                  </span>
+                  <span className={"shrink-0 text-xs " + redup}>
+                    {waktu(j.waktu)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <h3 className="border-t border-slate-200 pt-4 text-lg font-bold dark:border-slate-700">
           Komentar ({k.komentar.length})
         </h3>

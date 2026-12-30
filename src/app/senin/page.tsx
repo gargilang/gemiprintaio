@@ -172,7 +172,10 @@ function PapanKerja() {
       )}
       {!papan && !error && <p role="status">Memuat papan…</p>}
       {papan && (
-        <>
+        <div
+          className="space-y-5"
+          aria-hidden={mode !== null ? true : undefined}
+        >
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <label className="relative min-w-40 flex-1">
@@ -253,6 +256,8 @@ function PapanKerja() {
                         k={item}
                         papan={papan}
                         buka={() => bukaKartu(item)}
+                        kirim={kirim}
+                        onGalat={setGalat}
                         sematkan={() =>
                           void kirim({
                             aksi: "atur",
@@ -269,7 +274,7 @@ function PapanKerja() {
               )
             );
           })}
-        </>
+        </div>
       )}
       {dialog && mode === "ruang" && <BuatRuang {...dialog} />}
       {dialog && mode === "rincian" && k && (
