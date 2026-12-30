@@ -1,0 +1,74 @@
+import { z } from "zod";
+
+const id = z.string().trim().min(1).max(160);
+const nama = z.string().trim().min(1).max(300);
+const lampiran = z
+  .array(
+    z.object({
+      id,
+      nama,
+      jenis: z.string().max(180),
+      ukuran: z.coerce.number().finite().int().positive(),
+    }),
+  )
+  .max(10);
+const indeks = z.number().int().min(0).max(99);
+const isi = z.string().trim().max(12000);
+const utama = {
+  judul: z.string().trim().max(200),
+  isi,
+  lampiran,
+  warna: z.enum(["putih", "biru", "kuning", "hijau", "merah", "ungu"]),
+  tugas: z.array(id).max(200),
+  tenggat: z.union([z.literal(""), z.string().date()]),
+  daftar: z.array(nama).max(100),
+  pilihan: z.array(nama).max(100),
+};
+
+// Hanya kolom yang ditetapkan untuk tiap tindakan yang boleh disalin ke papan.
+export const skemaSenin = z
+  .discriminatedUnion("aksi", [
+    z.object({
+      aksi: z.literal("ruang"),
+      nama: nama.max(80),
+      privat: z.boolean(),
+      anggota: z.array(id).max(200),
+    }),
+    z.object({
+      aksi: z.literal("buat"),
+      ruang: id,
+      bersama: z.boolean(),
+      ...utama,
+    }),
+    z.object({ aksi: z.literal("ubah"), id, ...utama }),
+    z.object({
+      aksi: z.literal("atur"),
+      id,
+      bersama: z.boolean().optional(),
+      arsip: z.boolean().optional(),
+      semat: z.boolean().optional(),
+      status: z
+        .enum(["Belum Dimulai", "Dikerjakan", "Selesai", "Menunggu"])
+        .optional(),
+    }),
+    z.object({ aksi: z.literal("pilih"), id, indeks }),
+    z.object({ aksi: z.literal("centang"), id, indeks, nilai: z.boolean() }),
+    z.object({ aksi: z.literal("komentar"), id, isi, lampiran }),
+    z.object({ aksi: z.literal("baca"), id }),
+  ])
+  .refine((a) => {
+    if (a.aksi === "buat" || a.aksi === "ubah")
+      return (
+        a.pilihan.length !== 1 &&
+        !!(
+          a.judul ||
+          a.isi ||
+          a.lampiran.length ||
+          a.daftar.length ||
+          a.pilihan.length
+        )
+      );
+    if (a.aksi === "komentar") return !!(a.isi || a.lampiran.length);
+    if (a.aksi === "atur") return Object.keys(a).length > 2;
+    return true;
+  });
