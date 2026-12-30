@@ -32,6 +32,8 @@ interface Props {
   pengguna: PenggunaForm | null;
   /** Apakah yang diubah adalah akun pengguna yang sedang masuk. */
   isSelf?: boolean;
+  /** Apakah pengguna yang masuk memiliki peran admin (boleh ubah peran & status). */
+  isAdmin?: boolean;
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
   showNotification: (type: "success" | "error", message: string) => void;
@@ -43,6 +45,7 @@ interface Props {
 export default function FormPenggunaModal({
   pengguna,
   isSelf = false,
+  isAdmin = true,
   onClose,
   onSuccess,
   showNotification,
@@ -66,16 +69,26 @@ export default function FormPenggunaModal({
     setErrorMsg(null);
     try {
       if (pengguna) {
-        await updateUserAction(pengguna.id, {
-          email: form.email || null,
-          nama_lengkap: form.nama_lengkap,
-          role: form.role,
-          aktif_status: isSelf ? 1 : form.aktif_status,
-        });
+        if (isAdmin) {
+          await updateUserAction(pengguna.id, {
+            email: form.email.trim() || null,
+            nama_lengkap: form.nama_lengkap.trim(),
+            role: isSelf ? pengguna.role : form.role,
+            aktif_status: isSelf ? 1 : form.aktif_status,
+          });
+        } else {
+          await updateUserAction(pengguna.id, {
+            email: form.email.trim() || null,
+            nama_lengkap: form.nama_lengkap.trim(),
+          });
+        }
         if (form.password) {
           await changePasswordAction(pengguna.id, "", form.password);
         }
-        showNotification("success", "Pengguna berhasil diperbarui");
+        showNotification(
+          "success",
+          isAdmin ? "Pengguna berhasil diperbarui" : "Akun Anda berhasil diperbarui",
+        );
       } else {
         await createUserAction({
           nama_pengguna: form.nama_pengguna,
@@ -117,7 +130,11 @@ export default function FormPenggunaModal({
               <UsersIcon size={24} className="text-white" />
             </div>
             <h3 className="truncate text-lg font-bold sm:text-xl">
-              {isEdit ? "Ubah Pengguna" : "Tambah Pengguna Baru"}
+              {isEdit
+                ? isAdmin
+                  ? "Ubah Pengguna"
+                  : "Ubah Akun Saya"
+                : "Tambah Pengguna Baru"}
             </h3>
           </div>
           <button
@@ -222,14 +239,21 @@ export default function FormPenggunaModal({
             htmlFor="pengguna-email"
             className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
           >
-            Surel <span className="text-rose-500">*</span>
+            Surel{" "}
+            {isAdmin ? (
+              <span className="text-rose-500">*</span>
+            ) : (
+              <span className="font-normal text-slate-500 dark:text-slate-400">
+                (opsional)
+              </span>
+            )}
           </label>
           <input
             id="pengguna-email"
             type="email"
             value={form.email ?? ""}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
-            required
+            required={isAdmin}
             className={inputClass}
             placeholder="nama@gemiprint.com"
           />
@@ -307,54 +331,64 @@ export default function FormPenggunaModal({
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="pengguna-role"
-            className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
-          >
-            Peran
-          </label>
-          <select
-            id="pengguna-role"
-            value={form.role}
-            onChange={(e) =>
-              setForm({ ...form, role: e.target.value as AppRole })
-            }
-            className={inputClass}
-          >
-            <option value="user">Pengguna</option>
-            <option value="operator">Operator</option>
-            <option value="kasir">Kasir</option>
-            <option value="staff">Staf</option>
-            <option value="manager">Manajer</option>
-            <option value="admin">Admin</option>
-            <option value="demo">Demo (Hanya Lihat)</option>
-          </select>
-        </div>
+        {isAdmin && (
+          <>
+            <div>
+              <label
+                htmlFor="pengguna-role"
+                className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
+              >
+                Peran
+              </label>
+              <select
+                id="pengguna-role"
+                value={form.role}
+                disabled={isSelf}
+                onChange={(e) =>
+                  setForm({ ...form, role: e.target.value as AppRole })
+                }
+                className={inputClass}
+              >
+                <option value="user">Pengguna</option>
+                <option value="operator">Operator</option>
+                <option value="kasir">Kasir</option>
+                <option value="staff">Staf</option>
+                <option value="manager">Manajer</option>
+                <option value="admin">Admin</option>
+                <option value="demo">Demo (Hanya Lihat)</option>
+              </select>
+              {isSelf && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Peran akun admin yang sedang masuk tidak dapat diturunkan.
+                </p>
+              )}
+            </div>
 
-        <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
-          <input
-            type="checkbox"
-            id="aktif_status"
-            checked={isSelf ? true : form.aktif_status === 1}
-            disabled={isSelf}
-            onChange={(e) =>
-              setForm({ ...form, aktif_status: e.target.checked ? 1 : 0 })
-            }
-            className="h-4 w-4 rounded border-slate-300 text-[var(--blue)] focus:ring-[var(--blue)]"
-          />
-          <label
-            htmlFor="aktif_status"
-            className="text-sm font-medium text-[var(--navy)] dark:text-slate-100"
-          >
-            Pengguna Aktif
-            {isSelf && (
-              <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
-                Akun yang sedang masuk tidak dapat dinonaktifkan.
-              </span>
-            )}
-          </label>
-        </div>
+            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
+              <input
+                type="checkbox"
+                id="aktif_status"
+                checked={isSelf ? true : form.aktif_status === 1}
+                disabled={isSelf}
+                onChange={(e) =>
+                  setForm({ ...form, aktif_status: e.target.checked ? 1 : 0 })
+                }
+                className="h-4 w-4 rounded border-slate-300 text-[var(--blue)] focus:ring-[var(--blue)]"
+              />
+              <label
+                htmlFor="aktif_status"
+                className="text-sm font-medium text-[var(--navy)] dark:text-slate-100"
+              >
+                Pengguna Aktif
+                {isSelf && (
+                  <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+                    Akun yang sedang masuk tidak dapat dinonaktifkan.
+                  </span>
+                )}
+              </label>
+            </div>
+          </>
+        )}
       </form>
     </ModalFormShell>
   );

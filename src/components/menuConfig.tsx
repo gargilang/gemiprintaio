@@ -366,7 +366,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <UserIcon size={18} />,
         label: "Manajemen Pengguna",
         color: "from-[#0a1b3d] to-[#00afef]",
-        allowedRoles: ADMIN_ONLY,
+        // Terlihat untuk semua peran; selain admin hanya melihat & mengubah akun sendiri.
       },
     ],
   },

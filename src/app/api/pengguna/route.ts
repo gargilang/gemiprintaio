@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createUser, getUser, getUsers } from "@/lib/services/users-service";
 import {
   AuthGuardError,
-  requireAdminOrManager,
+  requireAdmin,
   requireSession,
 } from "@/lib/auth-guard-server";
 
@@ -12,28 +12,31 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const session = await requireSession();
-    // Akun demo hanya membaca tabel tampilan fiktif `demo.profil` lewat isolasi dataset server.
-    if (
-      session.role !== "admin" &&
-      session.role !== "manager" &&
-      session.role !== "demo"
-    ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Admin melihat seluruh pengguna; demo membaca tabel fiktif `demo.profil`.
+    if (session.role === "admin" || session.role === "demo") {
+      const users = await getUsers();
+      return NextResponse.json({ users });
     }
-    const users = await getUsers();
-    return NextResponse.json({ users });
+    const sendiri = await getUser(session.uid);
+    return NextResponse.json({ users: sendiri ? [sendiri] : [] });
   } catch (error) {
     if (error instanceof AuthGuardError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
     }
-    console.error("GET /api/users error:", error);
-    return NextResponse.json({ error: "Gagal memuat users" }, { status: 500 });
+    console.error("GET /api/pengguna error:", error);
+    return NextResponse.json(
+      { error: "Gagal memuat daftar pengguna" },
+      { status: 500 },
+    );
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminOrManager();
+    await requireAdmin();
     const {
       nama_pengguna,
       email,
@@ -54,11 +57,15 @@ export async function POST(request: NextRequest) {
 
     const user = await getUser(id);
     return NextResponse.json({ success: true, user }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (error instanceof AuthGuardError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
     }
-    const message = error?.message || "Gagal menambah user";
+    const message =
+      error instanceof Error ? error.message : "Gagal menambah pengguna";
     if (
       message.includes("wajib") ||
       message.includes("Nama pengguna") ||
@@ -66,10 +73,13 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: message },
-        { status: message.includes("wajib") ? 400 : 409 }
+        { status: message.includes("wajib") ? 400 : 409 },
       );
     }
-    console.error("POST /api/users error:", error);
-    return NextResponse.json({ error: "Gagal menambah user" }, { status: 500 });
+    console.error("POST /api/pengguna error:", error);
+    return NextResponse.json(
+      { error: "Gagal menambah pengguna" },
+      { status: 500 },
+    );
   }
 }

@@ -90,13 +90,11 @@ export default function UsersPage() {
       : null;
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser);
 
-  const canViewUsers =
-    currentUser?.role === "admin" ||
-    currentUser?.role === "manager" ||
-    currentUser?.role === "demo";
-  const canManageUsers =
-    currentUser?.role === "admin" || currentUser?.role === "manager";
+  const isAdmin = currentUser?.role === "admin";
   const isDemo = currentUser?.role === "demo";
+  const canViewUsers = Boolean(currentUser);
+  const canManageAllUsers = isAdmin;
+  const showUserFilters = isAdmin || isDemo;
 
   const [activeTab, setActiveTab] = useState<SectionTab>("users");
 
@@ -198,15 +196,7 @@ export default function UsersPage() {
       }
       const typedUser = user as User;
       setCurrentUser(typedUser);
-      const allowed =
-        typedUser.role === "admin" ||
-        typedUser.role === "manager" ||
-        typedUser.role === "demo";
-      if (!allowed) {
-        setActiveTab("passwords");
-      } else {
-        await mutateUsers();
-      }
+      await mutateUsers();
       await loadCredentials(typedUser);
     })();
     return () => {
@@ -284,13 +274,19 @@ export default function UsersPage() {
     if (!canViewUsers) return;
     try {
       await mutateUsers();
+      const updatedSession = await fetchSessionUser({ refresh: true });
+      if (updatedSession) {
+        setCurrentUser(updatedSession as User);
+      }
     } catch {
       showMsg("error", "Tidak dapat memuat data pengguna");
     }
   };
 
   const handleOpenUserModal = (user?: User) => {
-    if (!canManageUsers) return;
+    if (isDemo) return;
+    if (!user && !canManageAllUsers) return;
+    if (user && !canManageAllUsers && user.id !== currentUser?.id) return;
     setEditingUser(user ?? null);
     setShowModal(true);
   };
@@ -465,7 +461,7 @@ export default function UsersPage() {
   return (
     <div className="space-y-6">
       {/* Header merek gemiprint */}
-      {showingUsersTab && canManageUsers ? (
+      {showingUsersTab && canManageAllUsers ? (
         <JudulDaftar
           ikon={UsersIcon}
           judul="Manajemen Pengguna"
@@ -494,7 +490,7 @@ export default function UsersPage() {
             <p className="mt-1 text-sm text-blue-50 dark:text-blue-50">
               {isDemo
                 ? "Mode demo hanya lihat: perubahan pengguna dan kredensial dinonaktifkan"
-                : "Kelola akun pengguna dan kredensial layanan internal"}
+                : "Kelola profil akun Anda, ganti nama atau kata sandi, dan brankas kredensial"}
             </p>
           </div>
         </div>
@@ -547,58 +543,60 @@ export default function UsersPage() {
       {/* TAB 1: KELOLA PENGGUNA */}
       {showingUsersTab && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-            <div
-              role="group"
-              aria-label="Filter status pengguna"
-              className="flex flex-wrap gap-2"
-            >
-              {(["Semua", "Aktif", "Nonaktif"] as const).map((status) => {
-                const dipilih = statusFilter === status;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    aria-pressed={dipilih}
-                    onClick={() => setStatusFilter(status)}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                      dipilih
-                        ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
-                        : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    {status !== "Semua" && (
-                      <span
-                        aria-hidden
-                        className={`h-2 w-2 rounded-full ${
-                          status === "Aktif" ? "bg-emerald-500" : "bg-amber-400"
-                        }`}
-                      />
-                    )}
-                    {status}{" "}
-                    <span className="font-semibold tabular-nums">
-                      {userCounts[status]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          {showUserFilters && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+              <div
+                role="group"
+                aria-label="Filter status pengguna"
+                className="flex flex-wrap gap-2"
+              >
+                {(["Semua", "Aktif", "Nonaktif"] as const).map((status) => {
+                  const dipilih = statusFilter === status;
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      aria-pressed={dipilih}
+                      onClick={() => setStatusFilter(status)}
+                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                        dipilih
+                          ? "border-[var(--blue)] bg-[var(--blue)] text-white dark:border-[var(--cyan)] dark:bg-[var(--cyan)] dark:text-[var(--navy)]"
+                          : "border-blue-200 bg-white text-[var(--navy)] hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {status !== "Semua" && (
+                        <span
+                          aria-hidden
+                          className={`h-2 w-2 rounded-full ${
+                            status === "Aktif" ? "bg-emerald-500" : "bg-amber-400"
+                          }`}
+                        />
+                      )}
+                      {status}{" "}
+                      <span className="font-semibold tabular-nums">
+                        {userCounts[status]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-            <label className="relative w-full sm:w-72">
-              <SearchIcon
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-              />
-              <input
-                type="search"
-                aria-label="Cari nama, username, surel, atau peran pengguna"
-                placeholder="Cari nama atau surel pengguna..."
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
-              />
-            </label>
-          </div>
+              <label className="relative w-full sm:w-72">
+                <SearchIcon
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+                />
+                <input
+                  type="search"
+                  aria-label="Cari nama, username, surel, atau peran pengguna"
+                  placeholder="Cari nama atau surel pengguna..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
+                />
+              </label>
+            </div>
+          )}
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <table
@@ -739,14 +737,18 @@ export default function UsersPage() {
                           </span>
                         </td>
                         <td className="px-4 py-4 max-lg:col-span-2 max-lg:flex max-lg:justify-end">
-                          {canManageUsers ? (
+                          {!isDemo && (canManageAllUsers || isSelf) ? (
                             <div className="flex justify-center">
                               <MenuAksi
                                 labelMenu={`Aksi untuk ${displayName}`}
                                 aksi={[
                                   {
-                                    label: "Ubah Pengguna",
-                                    judul: "Ubah data dan kata sandi pengguna",
+                                    label: canManageAllUsers
+                                      ? "Ubah Pengguna"
+                                      : "Ubah Akun",
+                                    judul: canManageAllUsers
+                                      ? "Ubah data dan kata sandi pengguna"
+                                      : "Ubah nama atau kata sandi akun Anda",
                                     onClick: () => handleOpenUserModal(user),
                                     ikon: (
                                       <PencilIcon
@@ -762,7 +764,7 @@ export default function UsersPage() {
                                     judul: isActive
                                       ? "Nonaktifkan akses pengguna"
                                       : "Aktifkan akses pengguna",
-                                    tampil: !isSelf,
+                                    tampil: canManageAllUsers && !isSelf,
                                     onClick: () => handleToggleActive(user),
                                     ikon: (
                                       <CheckIcon
@@ -779,7 +781,7 @@ export default function UsersPage() {
                                     label: "Hapus Pengguna",
                                     judul: "Hapus pengguna secara permanen",
                                     varian: "bahaya",
-                                    tampil: !isSelf,
+                                    tampil: canManageAllUsers && !isSelf,
                                     onClick: () => handleDeleteUser(user),
                                     ikon: (
                                       <TrashIcon
@@ -1164,6 +1166,7 @@ export default function UsersPage() {
         <FormPenggunaModal
           pengguna={editingUser}
           isSelf={editingUser?.id === currentUser?.id}
+          isAdmin={isAdmin}
           onClose={handleCloseUserModal}
           onSuccess={loadUsers}
           showNotification={showMsg}

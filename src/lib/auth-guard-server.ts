@@ -13,6 +13,22 @@ export async function requireSession(): Promise<SessionPayload> {
   return s;
 }
 
+export async function requireAdmin(): Promise<SessionPayload> {
+  const s = await requireSession();
+  if (s.role !== "admin") {
+    throw new AuthGuardError("Forbidden", 403);
+  }
+  return s;
+}
+
+export async function requireAdminOrSelf(
+  targetUserId: string,
+): Promise<SessionPayload> {
+  const s = await requireSession();
+  if (s.uid === targetUserId || s.role === "admin") return s;
+  throw new AuthGuardError("Forbidden", 403);
+}
+
 export async function requireAdminOrManager(): Promise<SessionPayload> {
   const s = await requireSession();
   if (s.role !== "admin" && s.role !== "manager") {
