@@ -158,7 +158,7 @@ export default function SettingsPage() {
         </div>
         <p className="mt-2.5 px-1 text-xs text-slate-600 dark:text-slate-300">
           {tabAktif.ringkasan}. Perubahan yang belum disimpan tetap tersimpan
-          sementara saat Anda berpindah tab.
+          sementara saat kamu berpindah tab.
         </p>
       </div>
 

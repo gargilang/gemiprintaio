@@ -315,7 +315,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <MoneyIcon size={18} />,
         label: "Keuangan",
         color: "from-orange-500 to-pink-600",
-        allowedRoles: FULL_STAFF,
+        allowedRoles: ADMIN_ONLY,
       },
       {
         href: "/penggajian",
@@ -336,7 +336,7 @@ export const MENU_ENTRIES: MenuEntry[] = [
         icon: <ChartIcon size={18} />,
         label: "Laporan",
         color: "from-[#ff2f91] to-[#2266ff]",
-        allowedRoles: FULL_STAFF,
+        allowedRoles: ADMIN_ONLY,
       },
     ],
   },

@@ -335,7 +335,7 @@ it("menyediakan tombol pin di luar kartu, color picker warna bebas, dan hapus po
   expect(await screen.findByText(/Penanggung jawab: Andi/i)).toBeVisible();
 
   // Tombol toggle pin berada di luar kartu.
-  const tombolPin = screen.getByRole("button", { name: "Sematkan postingan" });
+  const tombolPin = screen.getByRole("button", { name: "Pin postingan" });
   fireEvent.click(tombolPin);
   await waitFor(() =>
     expect(

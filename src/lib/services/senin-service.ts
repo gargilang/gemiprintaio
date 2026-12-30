@@ -25,7 +25,7 @@ type Aktivitas = {
 
 function tolak(): never {
   throw new AuthGuardError(
-    "Anda tidak memiliki akses untuk tindakan ini.",
+    "Kamu tidak memiliki akses untuk tindakan ini.",
     403,
   );
 }

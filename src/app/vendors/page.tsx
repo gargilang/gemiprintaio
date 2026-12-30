@@ -253,7 +253,7 @@ export default function VendorPage() {
             <SearchIcon size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input
               type="search"
-              aria-label="Cari perusahaan, surel, telepon, atau narahubung"
+              aria-label="Cari perusahaan, email, telepon, atau narahubung"
               placeholder="Cari vendor..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -452,7 +452,7 @@ export default function VendorPage() {
 
             <div className="md:col-span-2">
               <label htmlFor="vendor-email" className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                Surel
+                Email
               </label>
               <input
                 type="email"

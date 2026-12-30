@@ -647,7 +647,7 @@ function ThemePanel() {
     {
       value: "system",
       label: "Ikuti Sistem",
-      description: "Menyesuaikan tema perangkat Anda secara otomatis.",
+      description: "Menyesuaikan tema perangkat kamu secara otomatis.",
       icon: (
         <svg
           className="h-5 w-5"

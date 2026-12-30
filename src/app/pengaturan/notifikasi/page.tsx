@@ -25,7 +25,7 @@ const FILTER_OPTIONS: Array<{
   dotClass?: string;
 }> = [
   { id: "all", label: "Semua" },
-  { id: "error", label: "Galat", dotClass: "bg-rose-500" },
+  { id: "error", label: "Gagal", dotClass: "bg-rose-500" },
   { id: "warning", label: "Peringatan", dotClass: "bg-amber-400" },
   { id: "success", label: "Berhasil", dotClass: "bg-emerald-500" },
   { id: "info", label: "Info", dotClass: "bg-sky-500" },
@@ -50,7 +50,7 @@ function apiToLogEntry(item: ApiNotification): NotificationLogEntry {
 }
 
 function getTypeLabel(type: NotificationLogType) {
-  if (type === "error") return "Galat";
+  if (type === "error") return "Gagal";
   if (type === "success") return "Berhasil";
   if (type === "warning") return "Peringatan";
   return "Info";
@@ -426,7 +426,7 @@ export default function NotifikasiPage() {
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {logs.length > 0
               ? "Coba ubah kata kunci pencarian atau pilih filter tipe lainnya."
-              : "Notifikasi yang muncul saat Anda menggunakan aplikasi akan tercatat otomatis di sini."}
+              : "Notifikasi yang muncul saat kamu menggunakan aplikasi akan tercatat otomatis di sini."}
           </p>
         </div>
       ) : (

@@ -188,7 +188,7 @@ function CompanyTab() {
               />
               <TextInput
                 id="toko-email"
-                label="Surel"
+                label="Email"
                 value={form.email || ""}
                 onChange={(value) => updateField("email", value)}
                 placeholder="cs@gemiprint.com"

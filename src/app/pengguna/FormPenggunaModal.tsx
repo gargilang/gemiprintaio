@@ -87,7 +87,7 @@ export default function FormPenggunaModal({
         }
         showNotification(
           "success",
-          isAdmin ? "Pengguna berhasil diperbarui" : "Akun Anda berhasil diperbarui",
+          isAdmin ? "Pengguna berhasil diperbarui" : "Akun kamu berhasil diperbarui",
         );
       } else {
         await createUserAction({
@@ -239,7 +239,7 @@ export default function FormPenggunaModal({
             htmlFor="pengguna-email"
             className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
           >
-            Surel{" "}
+            Email{" "}
             {isAdmin ? (
               <span className="text-rose-500">*</span>
             ) : (

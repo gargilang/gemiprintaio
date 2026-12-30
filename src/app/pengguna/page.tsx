@@ -392,7 +392,7 @@ export default function UsersPage() {
     setConfirmDialog({
       show: true,
       title: "Hapus Pengguna",
-      message: `Yakin ingin menghapus pengguna "${userToDelete.nama_lengkap || userToDelete.nama_pengguna}" (@${userToDelete.nama_pengguna})?\n\nSurel: ${userToDelete.email || "—"}\nPeran: ${ROLE_LABEL[userToDelete.role]}\n\nTindakan ini tidak dapat dibatalkan.`,
+      message: `Yakin ingin menghapus pengguna "${userToDelete.nama_lengkap || userToDelete.nama_pengguna}" (@${userToDelete.nama_pengguna})?\n\nEmail: ${userToDelete.email || "—"}\nPeran: ${ROLE_LABEL[userToDelete.role]}\n\nTindakan ini tidak dapat dibatalkan.`,
       confirmText: "Ya, Hapus",
       cancelText: "Batal",
       type: "danger",
@@ -490,7 +490,7 @@ export default function UsersPage() {
             <p className="mt-1 text-sm text-blue-50 dark:text-blue-50">
               {isDemo
                 ? "Mode demo hanya lihat: perubahan pengguna dan kredensial dinonaktifkan"
-                : "Kelola profil akun Anda, ganti nama atau kata sandi, dan brankas kredensial"}
+                : "Kelola profil akun kamu, ganti nama atau kata sandi, dan brankas kredensial"}
             </p>
           </div>
         </div>
@@ -588,8 +588,8 @@ export default function UsersPage() {
                 />
                 <input
                   type="search"
-                  aria-label="Cari nama, username, surel, atau peran pengguna"
-                  placeholder="Cari nama atau surel pengguna..."
+                  aria-label="Cari nama, username, email, atau peran pengguna"
+                  placeholder="Cari nama atau email pengguna..."
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[var(--cyan)] dark:focus:ring-[var(--cyan)]/30"
@@ -619,7 +619,7 @@ export default function UsersPage() {
                     </button>
                   </th>
                   <th scope="col" className="w-[28%] px-4 py-3 max-lg:sr-only">
-                    Surel
+                    Email
                   </th>
                   <th
                     scope="col"
@@ -693,7 +693,7 @@ export default function UsersPage() {
                                 <span>{displayName}</span>
                                 {isSelf && (
                                   <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-semibold text-[var(--blue)] dark:bg-cyan-950 dark:text-[var(--cyan)]">
-                                    Akun Anda
+                                    Akun Kamu
                                   </span>
                                 )}
                               </div>
@@ -705,7 +705,7 @@ export default function UsersPage() {
                         </td>
                         <td className="px-4 py-4 text-sm text-slate-600 wrap-anywhere dark:text-slate-300 max-lg:col-span-2">
                           <span className="mr-1.5 text-xs text-slate-500 dark:text-slate-400 lg:hidden">
-                            Surel:
+                            Email:
                           </span>
                           {user.email || "—"}
                         </td>
@@ -748,7 +748,7 @@ export default function UsersPage() {
                                       : "Ubah Akun",
                                     judul: canManageAllUsers
                                       ? "Ubah data dan kata sandi pengguna"
-                                      : "Ubah nama atau kata sandi akun Anda",
+                                      : "Ubah nama atau kata sandi akun kamu",
                                     onClick: () => handleOpenUserModal(user),
                                     ikon: (
                                       <PencilIcon
@@ -1271,7 +1271,7 @@ export default function UsersPage() {
               htmlFor="cred-akun"
               className="mb-1.5 block text-sm font-semibold text-[var(--navy)] dark:text-slate-100"
             >
-              Akun (Surel / Nama Pengguna){" "}
+              Akun (Email / Nama Pengguna){" "}
               <span className="text-rose-500">*</span>
             </label>
             <input

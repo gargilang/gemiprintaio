@@ -138,3 +138,12 @@ it("tidak mengulang judul halaman di bilah atas", async () => {
   expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   expect(screen.getByRole("button", { name: "Buka kalkulator" })).toBeVisible();
 });
+
+it("menyembunyikan Keuangan dan Laporan untuk peran staff", async () => {
+  mockSesi.role = "staff";
+  const navigasi = await tampilkan();
+  fireEvent.click(within(navigasi).getByRole("button", { name: "Administrasi" }));
+  expect(within(navigasi).queryByRole("link", { name: "Keuangan" })).toBeNull();
+  expect(within(navigasi).queryByRole("link", { name: "Laporan" })).toBeNull();
+  expect(within(navigasi).getByRole("link", { name: "Karyawan" })).toBeVisible();
+});

@@ -614,7 +614,7 @@ export default function ReportsPage() {
               : "Pilih periode lalu klik Muat Laporan"}
           </p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Anda juga bisa memilih pintasan Bulan Ini, Bulan Lalu, atau Tahun
+            Kamu juga bisa memilih pintasan Bulan Ini, Bulan Lalu, atau Tahun
             Ini di atas.
           </p>
         </div>

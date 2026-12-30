@@ -1128,7 +1128,7 @@ export default function TabelRiwayatPenjualan({
         <DialogKonfirmasi
           show={confirmDialog.show}
           title="Batalkan Transaksi"
-          message={`Apakah Anda yakin ingin membatalkan transaksi ${confirmDialog.invoiceNumber}?\n\nTransaksi tidak akan dihapus permanen. Stok akan dikembalikan lewat jurnal pembalik, dan data keuangan terkait ditandai VOID.`}
+          message={`Apakah kamu yakin ingin membatalkan transaksi ${confirmDialog.invoiceNumber}?\n\nTransaksi tidak akan dihapus permanen. Stok akan dikembalikan lewat jurnal pembalik, dan data keuangan terkait ditandai VOID.`}
           onConfirm={async () => {
             setConfirmDialog(null);
             setDeletingId(confirmDialog.saleId);

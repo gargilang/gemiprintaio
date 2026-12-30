@@ -109,7 +109,7 @@ describe("Halaman Manajemen Pengguna", () => {
     render(<UsersPage />);
 
     expect(await screen.findByText("Aldo Rachman")).toBeInTheDocument();
-    expect(screen.getByText("Akun Anda")).toBeInTheDocument();
+    expect(screen.getByText("Akun Kamu")).toBeInTheDocument();
 
     // Untuk akun sendiri hanya 1 aksi (Ubah Pengguna) -> MenuAksi merender tombol langsung tanpa Hapus/Nonaktifkan
     expect(
@@ -188,7 +188,7 @@ describe("Halaman Manajemen Pengguna", () => {
     render(<UsersPage />);
 
     expect(await screen.findByText("Budi Operator")).toBeInTheDocument();
-    expect(screen.getByText("Akun Anda")).toBeInTheDocument();
+    expect(screen.getByText("Akun Kamu")).toBeInTheDocument();
     expect(screen.queryByText("Aldo Rachman")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Tambah Pengguna/i }),

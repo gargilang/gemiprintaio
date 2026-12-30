@@ -378,7 +378,7 @@ export default function ModalTambahCepatBarang({
 
         <div className="text-base text-gray-500 dark:text-slate-400 bg-blue-50 dark:bg-slate-800 p-3 rounded-lg">
           <strong>Info:</strong> Barang akan ditambahkan dengan stok awal 0 dan
-          status tracking inventori aktif. Anda bisa edit detail lengkap di
+          status tracking inventori aktif. Kamu bisa edit detail lengkap di
           halaman Data Barang.
         </div>
       </form>

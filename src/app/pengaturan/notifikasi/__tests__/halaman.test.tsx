@@ -67,7 +67,7 @@ describe("Halaman Notifikasi", () => {
       screen.queryByText("Data barang berhasil diperbarui"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Semua 1/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Galat 1/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gagal 1/i })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Berhasil 0/i }),
     ).toBeInTheDocument();

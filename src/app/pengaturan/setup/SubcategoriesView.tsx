@@ -367,7 +367,7 @@ export function SubcategoriesView({
               Kategori ini memerlukan Spesifikasi
             </p>
             <p className="text-amber-700 dark:text-amber-300 mt-1">
-              Anda bisa mengelola spesifikasi (ukuran, gramasi, dll) di section
+              Kamu bisa mengelola spesifikasi (ukuran, gramasi, dll) di section
               "Kelola Spesifikasi" di bawah.
             </p>
           </div>
