@@ -280,3 +280,33 @@ it("menampilkan versi lampiran v2, riwayat versi, dan deteksi revisi saat seret 
     1,
   );
 });
+
+it("mendukung sebutan @Nama di komentar serta menampilkan penanda @ Kamu disebut", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({
+      ...papan,
+      kiriman: [
+        {
+          ...papan.kiriman[0],
+          isi: "Tolong @Andi periksa hasil cetak hari ini.",
+        },
+      ],
+    }),
+  });
+
+  render(<Halaman />);
+  expect(await screen.findByText("@ Kamu disebut")).toBeVisible();
+
+  fireEvent.click(screen.getByText("Cetak Banner"));
+  const kotak = screen.getByLabelText("Isi komentar");
+  fireEvent.change(kotak, {
+    target: { value: "Siap @si", selectionStart: 8 },
+  });
+
+  const opsi = await screen.findByRole("option", { name: /@Siti/i });
+  expect(opsi).toBeVisible();
+  fireEvent.mouseDown(opsi);
+  expect(kotak).toHaveValue("Siap @Siti ");
+});

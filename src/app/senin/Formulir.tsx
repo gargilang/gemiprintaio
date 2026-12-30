@@ -14,6 +14,7 @@ import {
   warna,
 } from "./bersama";
 import { Unggah, useLampiran } from "./Lampiran";
+import { KotakTeksSebutan } from "./Sebutan";
 import type { Kiriman } from "@/lib/senin";
 
 export function BuatRuang({ papan, kirim, tutup }: Dialog) {
@@ -142,6 +143,13 @@ export function Formulir({
   );
   const berkas = useLampiran(lama?.lampiran, riwayatLama);
   const lokasi = papan.ruang.find((r) => r.id === ruang);
+  const anggotaRuang = useMemo(
+    () =>
+      papan.pengguna.filter(
+        (u) => !lokasi?.privat || lokasi.anggota.includes(u.id),
+      ),
+    [papan.pengguna, lokasi],
+  );
   const butir = baris(daftar),
     opsi = baris(pilihan);
   const kosong =
@@ -233,13 +241,14 @@ export function Formulir({
             onChange={(e) => beriJudul(e.target.value)}
             className="w-full bg-transparent p-1 text-2xl font-bold dark:bg-transparent"
           />
-          <textarea
+          <KotakTeksSebutan
             maxLength={12000}
             rows={4}
             value={isi}
-            onChange={(e) => tulis(e.target.value)}
-            aria-label="Isi postingan"
+            onChange={tulis}
+            ariaLabel="Isi postingan"
             placeholder="Tulis sesuatu…"
+            anggota={anggotaRuang}
             className="w-full bg-transparent p-1 dark:bg-transparent"
           />
         </div>

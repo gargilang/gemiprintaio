@@ -4,7 +4,9 @@ import {
   kelompokkanVersiLampiran,
   susunRiwayatLampiranDariKiriman,
 } from "@/lib/versi-lampiran";
+import { menyebutPengguna } from "@/lib/sebutan-senin";
 import { PencilIcon, CalendarIcon } from "@/components/icons/ContentIcons";
+import { KotakTeksSebutan, TeksSebutan } from "./Sebutan";
 import {
   type Dialog,
   Jendela,
@@ -87,6 +89,12 @@ function Ringkasan({ papan, k }: Konten) {
 }
 export function Kartu({ papan, k, buka }: Konten & { buka: () => void }) {
   const riwayat = useMemo(() => susunRiwayatLampiranDariKiriman(k), [k]);
+  const disebut = useMemo(
+    () =>
+      menyebutPengguna(k.isi, papan.uid, papan.pengguna) ||
+      k.komentar.some((c) => menyebutPengguna(c.isi, papan.uid, papan.pengguna)),
+    [k.isi, k.komentar, papan.uid, papan.pengguna],
+  );
   return (
     <button
       onClick={buka}
@@ -96,11 +104,22 @@ export function Kartu({ papan, k, buka }: Konten & { buka: () => void }) {
       }
     >
       <Identitas papan={papan} k={k} />
+      {disebut && (
+        <span className="inline-block rounded-full bg-indigo-600 px-2.5 py-0.5 text-sm font-semibold text-white dark:bg-indigo-500 dark:text-white">
+          @ Kamu disebut
+        </span>
+      )}
       {k.judul && (
         <span className="line-clamp-3 text-2xl font-bold">{k.judul}</span>
       )}
       {k.isi && (
-        <span className="line-clamp-6 whitespace-pre-wrap">{k.isi}</span>
+        <span className="line-clamp-6 whitespace-pre-wrap">
+          <TeksSebutan
+            teks={k.isi}
+            anggota={papan.pengguna}
+            uidAktif={papan.uid}
+          />
+        </span>
       )}
       <Pratinjau kiriman={k.id} daftar={k.lampiran} riwayat={riwayat} singkat />
       {!!k.daftar.length && (
@@ -164,6 +183,12 @@ export function Rincian({
     () => kelompokkanVersiLampiran(riwayat),
     [riwayat],
   );
+  const anggotaRuang = useMemo(() => {
+    const lokasi = papan.ruang.find((r) => r.id === k.ruang);
+    return papan.pengguna.filter(
+      (u) => !lokasi?.privat || lokasi.anggota.includes(u.id),
+    );
+  }, [papan.pengguna, papan.ruang, k.ruang]);
   const berkas = useLampiran([], riwayat);
   const id = k.id;
   const pengelola = papan.admin || papan.uid === k.pembuat;
@@ -207,7 +232,15 @@ export function Rincian({
     >
       <Identitas papan={papan} k={k} />
       {k.judul && <h3 className="text-2xl font-bold">{k.judul}</h3>}
-      {k.isi && <p className="whitespace-pre-wrap">{k.isi}</p>}
+      {k.isi && (
+        <p className="whitespace-pre-wrap">
+          <TeksSebutan
+            teks={k.isi}
+            anggota={papan.pengguna}
+            uidAktif={papan.uid}
+          />
+        </p>
+      )}
       <Pratinjau
         kiriman={k.id}
         daftar={k.lampiran}
@@ -337,7 +370,15 @@ export function Rincian({
         >
           <strong>{nama(papan, c.uid)}</strong>{" "}
           <span className={redup}>{waktu(c.waktu)}</span>
-          <p className="whitespace-pre-wrap">{c.isi}</p>
+          {c.isi && (
+            <p className="whitespace-pre-wrap">
+              <TeksSebutan
+                teks={c.isi}
+                anggota={papan.pengguna}
+                uidAktif={papan.uid}
+              />
+            </p>
+          )}
           <Pratinjau
             kiriman={k.id}
             daftar={c.lampiran}
@@ -347,14 +388,15 @@ export function Rincian({
       ))}
       {!k.arsip && (
         <Unggah berkas={berkas}>
-          <textarea
-            aria-label="Isi komentar"
-            placeholder="Tulis komentar…"
+          <KotakTeksSebutan
+            ariaLabel="Isi komentar"
+            placeholder="Tulis komentar… (ketik @ untuk menyebut)"
             className={kolom}
             rows={2}
             maxLength={12000}
             value={isi}
-            onChange={(e) => tulis(e.target.value)}
+            onChange={tulis}
+            anggota={anggotaRuang}
           />
         </Unggah>
       )}
