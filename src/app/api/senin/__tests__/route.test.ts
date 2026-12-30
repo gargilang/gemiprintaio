@@ -264,3 +264,26 @@ it("menyimpan riwayat lampiran lintas buat, ubah, dan komentar termasuk sidik SH
   );
   expect(kiriman.riwayatLampiran?.[0].sidik).toBe(sidik1);
 });
+
+it("mendukung warna kartu hex kustom serta penghapusan postingan hanya oleh pembuat atau admin", async () => {
+  expect(await kirim({ ...buat, warna: "#10b981" })).toBe(200);
+  expect(await kirim({ ...buat, warna: "#zzz" })).toBe(422);
+  const { id } = (await baca()).kiriman[0];
+  expect((await baca()).kiriman[0].warna).toBe("#10b981");
+
+  // Pengguna lain tidak boleh menghapus.
+  mockUid = "b";
+  expect(await kirim({ aksi: "hapus", id })).toBe(403);
+  expect(await (await GET(new Request(url + "?jumlah=1"))).json()).toEqual({
+    jumlah: 1,
+  });
+
+  // Pembuat (atau admin) dapat menghapus dan penanda baru ikut hilang.
+  mockUid = "a";
+  expect(await kirim({ aksi: "hapus", id })).toBe(200);
+  expect((await baca()).kiriman).toHaveLength(0);
+  mockUid = "b";
+  expect(await (await GET(new Request(url + "?jumlah=1"))).json()).toEqual({
+    jumlah: 0,
+  });
+});

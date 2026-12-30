@@ -18,11 +18,15 @@ const lampiran = z
   .max(10);
 const indeks = z.number().int().min(0).max(99);
 const isi = z.string().trim().max(12000);
+const warnaKartu = z.union([
+  z.enum(["putih", "biru", "kuning", "hijau", "merah", "ungu"]),
+  z.string().regex(/^#[0-9a-fA-F]{6}$/),
+]);
 const utama = {
   judul: z.string().trim().max(200),
   isi,
   lampiran,
-  warna: z.enum(["putih", "biru", "kuning", "hijau", "merah", "ungu"]),
+  warna: warnaKartu,
   tugas: z.array(id).max(200),
   tenggat: z.union([z.literal(""), z.string().date()]),
   daftar: z.array(nama).max(100),
@@ -71,6 +75,7 @@ export const skemaSenin = z
       lampiran: lampiran.default([]),
     }),
     z.object({ aksi: z.literal("baca"), id }),
+    z.object({ aksi: z.literal("hapus"), id }),
   ])
   .refine((a) => {
     if (a.aksi === "buat" || a.aksi === "ubah")

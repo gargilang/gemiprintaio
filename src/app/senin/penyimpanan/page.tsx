@@ -34,24 +34,24 @@ export default async function PenyimpananSenin({
       <div className="bg-gradient-to-br from-indigo-600 to-violet-700 dark:from-indigo-700 dark:to-violet-900 rounded-2xl shadow-lg p-6 text-white dark:text-white flex items-center gap-4">
         <SettingsIcon size={32} />
         <div>
-          <h1 className="text-2xl font-bold">PENYIMPANAN SENIN.COM</h1>
-          <p className="text-lg">
+          <h1 className="text-xl font-bold">PENYIMPANAN SENIN.COM</h1>
+          <p className="text-base">
             Satu akun Google Drive untuk lampiran seluruh ruang.
           </p>
         </div>
       </div>
-      <section className="max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-4 text-slate-800 dark:text-slate-100 shadow-sm">
-        <h2 className="text-2xl font-bold">Google Drive</h2>
+      <section className="max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-4 text-base text-slate-800 dark:text-slate-100 shadow-sm">
+        <h2 className="text-xl font-bold">Google Drive</h2>
         {peringatan && (
           <p
             role="alert"
-            className="text-lg text-amber-800 dark:text-amber-300"
+            className="text-base text-amber-800 dark:text-amber-300"
           >
             {peringatan}
           </p>
         )}
         {!siap ? (
-          <p className="text-lg">
+          <p className="text-base">
             Konfigurasi server belum lengkap. Siapkan kredensial OAuth Google
             Drive dan kunci enkripsi sebelum menghubungkan akun.
           </p>
@@ -60,7 +60,7 @@ export default async function PenyimpananSenin({
             <p className="font-semibold break-all text-emerald-700 dark:text-emerald-400">
               Terhubung dengan {akun.akun}
             </p>
-            <p className="text-lg">
+            <p className="text-base">
               Pemakaian seluruh akun Google mencapai {kapasitas(akun.terpakai)}
               {akun.batas > 0 && " dari " + kapasitas(akun.batas)}.
             </p>
@@ -70,14 +70,14 @@ export default async function PenyimpananSenin({
             <p>Belum terhubung. Gunakan akun pemilik penyimpanan perusahaan.</p>
           )
         )}
-        <p className="text-lg text-slate-600 dark:text-slate-300">
+        <p className="text-base text-slate-600 dark:text-slate-300">
           Lampiran disimpan dalam folder{" "}
           <strong>Gemiprint AIO - Senin.com</strong> sejak unggahan pertama.
           Jaga folder dan berkas tetap privat. Pemilik akun Google dapat membuka
           semua lampiran, termasuk milik ruang privat.
         </p>
         {akun !== null && (
-          <p className="text-lg text-slate-600 dark:text-slate-300">
+          <p className="text-base text-slate-600 dark:text-slate-300">
             Gunakan akun yang sama saat menghubungkan ulang agar lampiran lama
             tetap dapat dibuka.
           </p>
@@ -89,14 +89,14 @@ export default async function PenyimpananSenin({
         >
           <Link
             href="/senin"
-            className="text-lg font-semibold text-indigo-700 dark:text-indigo-300 hover:underline"
+            className="text-base font-semibold text-indigo-700 dark:text-indigo-300 hover:underline"
           >
             Kembali ke papan
           </Link>
           <button
             type="submit"
             disabled={!siap}
-            className="rounded-xl bg-indigo-600 dark:bg-indigo-600 px-4 py-2 text-lg font-semibold text-white dark:text-white hover:bg-indigo-700 dark:hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded-xl bg-indigo-600 dark:bg-indigo-600 px-4 py-2 text-base font-semibold text-white dark:text-white hover:bg-indigo-700 dark:hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {akun === null ? "Hubungkan Google Drive" : "Hubungkan Ulang"}
           </button>

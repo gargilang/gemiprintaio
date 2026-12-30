@@ -58,7 +58,7 @@ function PapanKerja() {
   const [galat, setGalat] = useState("");
   if (error?.status === 401 || error?.status === 403)
     return (
-      <div role="alert" className="space-y-6 text-lg">
+      <div role="alert" className="space-y-6 text-base">
         {error.message}
       </div>
     );
@@ -123,17 +123,17 @@ function PapanKerja() {
     }) ?? [];
   const dialog = papan ? { papan, kirim, tutup } : null;
   return (
-    <div className="space-y-6 text-lg">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-6 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
+    <div className="space-y-5 text-base">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[var(--blue)] p-5 text-white shadow-lg dark:from-[var(--navy)] dark:to-blue-800 dark:text-white">
         <div className="flex items-center gap-3">
           <ClipboardIcon
-            size={32}
+            size={28}
             className="shrink-0 text-[var(--cyan)] dark:text-[var(--cyan)]"
           />
           <div>
-            <h2 className="text-3xl font-bold tracking-tight">SENIN.COM</h2>
-            <p className="text-lg text-blue-100 dark:text-blue-100">
-              Papan kerja bersama Gemiprint
+            <h2 className="text-2xl font-bold tracking-tight">SENIN.COM</h2>
+            <p className="text-base text-blue-100 dark:text-blue-100">
+              Papan kerja bersama gemiprint
             </p>
           </div>
         </div>
@@ -141,7 +141,7 @@ function PapanKerja() {
           <nav className="flex flex-wrap gap-2">
             {papan.admin && (
               <Link
-                className="inline-flex items-center gap-1 p-2 text-lg"
+                className="inline-flex items-center gap-1 p-2 text-base"
                 href="/senin/penyimpanan"
                 aria-label="Pengaturan penyimpanan"
               >
@@ -149,7 +149,7 @@ function PapanKerja() {
               </Link>
             )}
             <button
-              className="min-h-11 rounded-xl bg-white/15 px-3 text-lg font-semibold hover:bg-white/25 dark:bg-white/15 dark:hover:bg-white/25"
+              className="min-h-10 rounded-xl bg-white/15 px-3 text-base font-semibold hover:bg-white/25 dark:bg-white/15 dark:hover:bg-white/25"
               onClick={() => buka("ruang")}
             >
               Buat Ruang
@@ -236,7 +236,7 @@ function PapanKerja() {
             return (
               kumpulan.length > 0 && (
                 <section key={String(semat)}>
-                  <h3 className="mb-3 text-xl font-bold">
+                  <h3 className="mb-3 text-lg font-bold">
                     {semat ? "Disematkan" : "Postingan Terbaru"}{" "}
                     <span className={redup}>· {kumpulan.length}</span>
                   </h3>
@@ -253,6 +253,15 @@ function PapanKerja() {
                         k={item}
                         papan={papan}
                         buka={() => bukaKartu(item)}
+                        sematkan={() =>
+                          void kirim({
+                            aksi: "atur",
+                            id: item.id,
+                            semat: !item.semat,
+                          }).catch(() =>
+                            setGalat("Gagal mengubah sematan postingan."),
+                          )
+                        }
                       />
                     ))}
                   </div>

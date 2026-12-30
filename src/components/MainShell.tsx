@@ -198,6 +198,12 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
     return found ? PAGE_TITLE_MAP[found] : "Beranda";
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = `${computedTitle} — gemiprint`;
+    }
+  }, [computedTitle]);
+
   const { effective, setTheme } = useTheme();
   const toggleTheme = useCallback(() => {
     setTheme(effective === "dark" ? "light" : "dark");
@@ -295,33 +301,57 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex h-full flex-col gap-3 px-2 py-3">
           <div
-            className={`flex shrink-0 items-center gap-2 ${sidebarCollapsed ? "flex-col" : "px-2"}`}
+            className={`flex shrink-0 items-center gap-2 ${sidebarCollapsed ? "justify-center" : "px-2"}`}
           >
-            <Image
-              src="/assets/images/logo-gemiprint-default.svg"
-              alt="gemiprint Logo"
-              width={40}
-              height={40}
-              className="size-9 shrink-0"
-            />
-            {!sidebarCollapsed && (
-              <span className="font-bauhaus text-2xl tracking-wide italic min-w-0 truncate">
-                <span className="text-[#00afef]">gemi</span>
-                <span className="text-[#0a1b3d] dark:text-slate-100">
-                  print
+            {sidebarCollapsed ? (
+              <div className="group relative grid size-10 place-items-center">
+                <Image
+                  src="/assets/images/logo-gemiprint-default.svg"
+                  alt="gemiprint Logo"
+                  width={40}
+                  height={40}
+                  className="size-9 shrink-0 transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0"
+                />
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  title={labelMenu}
+                  aria-label={labelMenu}
+                  aria-expanded={false}
+                  className="absolute inset-0 grid size-10 place-items-center rounded-full text-slate-800 opacity-0 transition-opacity duration-150 hover:bg-slate-100 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 dark:text-slate-100 dark:hover:bg-white/10"
+                >
+                  <IkonPanel />
+                </button>
+              </div>
+            ) : (
+              <>
+                <Image
+                  src="/assets/images/logo-gemiprint-default.svg"
+                  alt="gemiprint Logo"
+                  width={40}
+                  height={40}
+                  className="size-9 shrink-0"
+                />
+                <span className="font-bauhaus text-2xl tracking-wide italic min-w-0 truncate">
+                  <span className="text-[#00afef]">gemi</span>
+                  <span className="text-[#0a1b3d] dark:text-slate-100">
+                    print
+                  </span>
                 </span>
-              </span>
+                <button
+                  type="button"
+                  onClick={
+                    menuPonsel ? () => setMenuPonsel(false) : toggleSidebar
+                  }
+                  title={labelMenu}
+                  aria-label={labelMenu}
+                  aria-expanded={true}
+                  className="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10"
+                >
+                  {menuPonsel ? <TutupIcon size={22} /> : <IkonPanel />}
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              onClick={menuPonsel ? () => setMenuPonsel(false) : toggleSidebar}
-              title={labelMenu}
-              aria-label={labelMenu}
-              aria-expanded={!sidebarCollapsed}
-              className={`grid size-10 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10 ${sidebarCollapsed ? "" : "ml-auto"}`}
-            >
-              {menuPonsel ? <TutupIcon size={22} /> : <IkonPanel />}
-            </button>
           </div>
             <div className={`flex shrink-0 items-center gap-3 ${sidebarCollapsed ? "justify-center border-y border-slate-200 py-2 dark:border-slate-800" : "mx-1 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-800/75"}`}>
               <div
@@ -444,13 +474,13 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
 
       {/* Area konten */}
       <div className="flex-1 flex flex-col min-h-screen min-w-0">
-        {/* Header dengan indikator */}
-        <header className="bg-white dark:bg-slate-900 shadow-sm sticky top-0 z-30 border-b border-gray-200 dark:border-slate-800">
-          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-2 min-w-0 md:gap-3">
+        {/* Bilah alat ringkas tanpa mengulang judul halaman */}
+        <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm sticky top-0 z-30 border-b border-gray-200/80 dark:border-slate-800">
+          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex justify-between items-center gap-2">
+            <div className="flex items-center">
               <button
                 type="button"
-                className="grid size-10 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10 md:hidden"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/10 md:hidden"
                 aria-label="Buka navigasi"
                 aria-expanded={menuPonsel}
                 aria-controls="panel-navigasi"
@@ -458,16 +488,13 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
               >
                 <IkonMenu />
               </button>
-              <h1 className="text-xl md:text-3xl font-bold text-[#0a1b3d] dark:text-slate-100 font-twcenmt uppercase tracking-wide truncate">
-                {computedTitle}
-              </h1>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCalculatorOpen((open) => !open)}
-                className={`w-10 h-10 rounded-lg border flex items-center justify-center transition-colors ${
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
                   calculatorOpen
                     ? "bg-[#00afef] border-[#00afef] text-white shadow-sm"
                     : "bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-[#0a1b3d] dark:text-slate-100 hover:bg-gray-100 dark:hover:bg-slate-700"
@@ -477,7 +504,7 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
                 aria-pressed={calculatorOpen}
               >
                 <svg
-                  className="w-5 h-5"
+                  className="w-4 h-4"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -490,7 +517,7 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
               </button>
 
               {/* Komponen status sinkronisasi */}
-              <StatusSinkronisasi className="px-3 py-1.5 bg-gray-50 dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700" />
+              <StatusSinkronisasi className="px-2.5 py-1 text-xs bg-gray-50 dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700" />
             </div>
           </div>
         </header>
@@ -526,7 +553,7 @@ export default function MainShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 min-w-0">
+        <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex-1 min-w-0">
           {children}
         </main>
       </div>

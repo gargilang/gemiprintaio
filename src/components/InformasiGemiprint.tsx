@@ -21,7 +21,7 @@ export default function InformasiGemiprint({
           >
             <Image
               src="/assets/images/logo-gemiprint-default.svg"
-              alt="Gemiprint"
+              alt="gemiprint"
               width={142}
               height={36}
             />
@@ -45,7 +45,7 @@ export default function InformasiGemiprint({
         </article>
         <footer className="flex flex-wrap justify-between gap-3 text-lg text-blue-800 dark:text-blue-200">
           <Link className="underline" href="/tentang">
-            Tentang Gemiprint AIO
+            Tentang gemiprint AIO
           </Link>
           <Link className="underline" href="/kebijakan-privasi">
             Kebijakan Privasi

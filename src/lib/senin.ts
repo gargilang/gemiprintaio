@@ -70,4 +70,5 @@ export type Aksi =
   | { aksi: "centang"; id: string; indeks: number; nilai: boolean }
   | { aksi: "pilih"; id: string; indeks: number }
   | { aksi: "komentar"; id: string; isi: string; lampiran: Lampiran[] }
-  | { aksi: "baca"; id: string };
+  | { aksi: "baca"; id: string }
+  | { aksi: "hapus"; id: string };

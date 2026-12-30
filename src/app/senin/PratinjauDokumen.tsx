@@ -306,7 +306,7 @@ export function ModalPratinjauLampiran({
             >
               {labelKategori(kategori)}
             </span>
-            <h2 className="truncate text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
               {lampiran.nama}
             </h2>
             {infoVersi && infoVersi.jumlahVersi > 1 && (
@@ -355,7 +355,7 @@ export function ModalPratinjauLampiran({
         {memuat && (
           <p
             role="status"
-            className="py-10 text-center text-lg text-slate-600 dark:text-slate-300"
+            className="py-10 text-center text-base text-slate-600 dark:text-slate-300"
           >
             Memuat pratinjau berkas…
           </p>
@@ -569,7 +569,7 @@ export function ModalPratinjauLampiran({
                 className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xl font-bold">{s.judul}</h3>
+                  <h3 className="text-lg font-bold">{s.judul}</h3>
                   <span className="shrink-0 rounded-full bg-amber-600 px-2.5 py-0.5 text-xs font-bold text-white dark:bg-amber-500 dark:text-white">
                     Slide {s.nomor}
                   </span>

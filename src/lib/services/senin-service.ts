@@ -98,7 +98,7 @@ export async function jumlahBaru(sesi: Sesi) {
   const papan = await akses(sesi);
   const baru = new Set<string>();
   for (const a of await riwayat(papan, undefined, true)) {
-    if (a.dibuat_oleh === papan.uid || a.aksi === "arsip")
+    if (a.dibuat_oleh === papan.uid || a.aksi === "arsip" || a.aksi === "hapus")
       baru.delete(a.kiriman_id);
     else if (a.aksi !== "baca") baru.add(a.kiriman_id);
   }
@@ -229,6 +229,9 @@ function susun(aktivitas: Aktivitas[], uid: string): Kiriman[] {
         if (a.nilai) k.centang[a.indeks] = { uid: oleh, waktu };
         else delete k.centang[a.indeks];
         break;
+      case "hapus":
+        daftar.delete(id);
+        break;
     }
   }
   return [...daftar.values()].reverse();
@@ -276,10 +279,12 @@ export async function catatAksi(sesi: Sesi, a: Aksi) {
     if (
       k.arsip &&
       a.aksi !== "baca" &&
+      a.aksi !== "hapus" &&
       !(a.aksi === "atur" && a.arsip === false)
     )
       tolak();
     const pengelola = k.pembuat === uid || papan.admin;
+    if (a.aksi === "hapus" && !pengelola) tolak();
     if (a.aksi === "ubah" && !pengelola && !k.bersama) tolak();
     if (
       a.aksi === "atur" &&

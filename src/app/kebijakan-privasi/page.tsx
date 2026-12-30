@@ -4,11 +4,11 @@ export default function KebijakanPrivasi() {
   return (
     <InformasiGemiprint
       judul="Kebijakan Privasi"
-      ringkasan="Gemiprint AIO (gemiprintaio) dan integrasi Google Drive pada papan Senin.com."
+      ringkasan="gemiprint AIO (gemiprintaio) dan integrasi Google Drive pada papan Senin.com."
     >
       <h2>Data yang digunakan</h2>
       <p>
-        Gemiprint mencatat identitas pengirim, isi postingan, komentar, tugas,
+        gemiprint mencatat identitas pengirim, isi postingan, komentar, tugas,
         waktu aktivitas, dan keanggotaan ruang untuk menjalankan papan kerja
         serta membatasi akses.
       </p>
@@ -21,7 +21,7 @@ export default function KebijakanPrivasi() {
       </p>
       <h2>Penyimpanan dan akses</h2>
       <p>
-        Google Drive menyimpan lampiran. Server Gemiprint di Vercel memproses
+        Google Drive menyimpan lampiran. Server gemiprint di Vercel memproses
         permintaan unggah dan unduh. Basis data aplikasi di Supabase menyimpan
         data papan, nama, jenis, ukuran dan identitas berkas, serta token akses
         berkelanjutan Google dalam bentuk terenkripsi.
@@ -35,7 +35,7 @@ export default function KebijakanPrivasi() {
       </p>
       <p>
         Integrasi ini menggunakan data Google untuk menyimpan dan menampilkan
-        lampiran serta mengelola koneksi. Gemiprint tidak menjual data Google
+        lampiran serta mengelola koneksi. gemiprint tidak menjual data Google
         atau menggunakannya untuk iklan.
       </p>
       <h2>Pencabutan izin dan penghapusan</h2>
@@ -48,11 +48,11 @@ export default function KebijakanPrivasi() {
         </a>
         . Setelah izin berakhir, aplikasi tidak dapat membuka lampiran melalui
         koneksi tersebut. Pencabutan izin tidak menghapus berkas di Drive atau
-        catatan di Gemiprint.
+        catatan di gemiprint.
       </p>
       <p>
         Untuk meminta akses, koreksi, atau penghapusan data dan token tersimpan,
-        hubungi pengelola Gemiprint di{" "}
+        hubungi pengelola gemiprint di{" "}
         <a href="mailto:gemi@gemiprint.com">gemi@gemiprint.com</a>. Sebutkan
         ruang dan postingan terkait tanpa menyertakan kata sandi atau token.
       </p>

@@ -183,7 +183,7 @@ export function KotakTeksSebutan({
                 }}
                 onMouseEnter={() => setIndeksAktif(i)}
                 className={
-                  "flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-base font-medium transition " +
+                  "flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition " +
                   (aktif
                     ? "bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white"
                     : "text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800")

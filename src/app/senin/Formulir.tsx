@@ -2,11 +2,14 @@ import { useMemo, useState } from "react";
 import { PlusIcon } from "@/components/icons/ContentIcons";
 import { susunRiwayatLampiranDariKiriman } from "@/lib/versi-lampiran";
 import {
+  adalahHexWarna,
+  gayaWarnaKartu,
   Jendela,
   PilihAnggota,
   type Dialog,
   judulRuang,
   kolom,
+  nilaiHexWarna,
   redup,
   tombol,
   utama,
@@ -228,30 +231,38 @@ export function Formulir({
       </label>
       <p className={redup}>
         {lokasi?.privat
-          ? "Hanya anggota ruang ini yang dapat melihat postingan di Gemiprint. Pemilik Google Drive juga dapat mengakses lampiran."
-          : "Semua pengguna Gemiprint dapat melihat postingan ini."}
+          ? "Hanya anggota ruang ini yang dapat melihat postingan di gemiprint. Pemilik Google Drive juga dapat mengakses lampiran."
+          : "Semua pengguna gemiprint dapat melihat postingan ini."}
       </p>
       <Unggah berkas={berkas}>
-        <div className={"space-y-1 rounded-xl border p-3 " + warna[corak]}>
-          <input
-            aria-label="Judul"
-            placeholder="Judul (opsional)"
-            maxLength={200}
-            value={judul}
-            onChange={(e) => beriJudul(e.target.value)}
-            className="w-full bg-transparent p-1 text-2xl font-bold dark:bg-transparent"
-          />
-          <KotakTeksSebutan
-            maxLength={12000}
-            rows={4}
-            value={isi}
-            onChange={tulis}
-            ariaLabel="Isi postingan"
-            placeholder="Tulis sesuatu…"
-            anggota={anggotaRuang}
-            className="w-full bg-transparent p-1 dark:bg-transparent"
-          />
-        </div>
+        {(() => {
+          const gaya = gayaWarnaKartu(corak);
+          return (
+            <div
+              className={"space-y-1 rounded-xl border p-3 " + gaya.className}
+              style={gaya.style}
+            >
+              <input
+                aria-label="Judul"
+                placeholder="Judul (opsional)"
+                maxLength={200}
+                value={judul}
+                onChange={(e) => beriJudul(e.target.value)}
+                className="w-full bg-transparent p-1 text-xl font-bold dark:bg-transparent"
+              />
+              <KotakTeksSebutan
+                maxLength={12000}
+                rows={4}
+                value={isi}
+                onChange={tulis}
+                ariaLabel="Isi postingan"
+                placeholder="Tulis sesuatu…"
+                anggota={anggotaRuang}
+                className="w-full bg-transparent p-1 text-base dark:bg-transparent"
+              />
+            </div>
+          );
+        })()}
       </Unggah>
       <div className="flex flex-wrap gap-2 [&_label]:w-full">
         <Butir label="Daftar Centang" teks={daftar} ubah={setDaftar} />
@@ -265,10 +276,11 @@ export function Formulir({
           </p>
         )}
       <div className="flex flex-wrap items-center gap-2">
-        Warna kartu
+        <span className="font-medium">Warna kartu</span>
         {Object.keys(warna).map((w) => (
           <button
             key={w}
+            type="button"
             aria-pressed={corak === w}
             aria-label={"Warna " + w}
             onClick={() => pilih(w)}
@@ -281,6 +293,16 @@ export function Formulir({
             }
           />
         ))}
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+          <input
+            type="color"
+            aria-label="Pilih warna kustom"
+            value={nilaiHexWarna(corak)}
+            onChange={(e) => pilih(e.target.value.toLowerCase())}
+            className="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
+          />
+          <span>{adalahHexWarna(corak) ? corak.toUpperCase() : "Lainnya"}</span>
+        </label>
       </div>
       <details open={!!tugas.length || !!tenggat}>
         <summary className="mb-2 cursor-pointer font-semibold">
@@ -293,11 +315,11 @@ export function Formulir({
           pilihan={tugas}
           ubah={tugaskan}
         />
-        <label className="mt-3 flex items-center gap-2">
-          Tenggat
+        <label className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <span className="shrink-0 font-medium">Tenggat</span>
           <input
             type="date"
-            className={kolom}
+            className={kolom + " min-w-[10rem] flex-1 sm:max-w-56"}
             value={tenggat}
             onChange={(e) => jadwalkan(e.target.value)}
           />

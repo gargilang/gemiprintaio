@@ -200,3 +200,16 @@ html {
 .dark table tbody tr:hover > th {
   background-color: transparent !important;
 }
+
+/* Warna kartu kustom Senin.com agar tetap nyaman dibaca di mode terang maupun gelap. */
+.senin-kartu-kustom {
+  background-color: color-mix(in srgb, var(--warna-kartu) 15%, #ffffff);
+  border-color: color-mix(in srgb, var(--warna-kartu) 45%, #cbd5e1);
+  box-shadow: inset 4px 0 0 var(--warna-kartu);
+}
+
+.dark .senin-kartu-kustom {
+  background-color: color-mix(in srgb, var(--warna-kartu) 22%, #0f172a);
+  border-color: color-mix(in srgb, var(--warna-kartu) 52%, #334155);
+  box-shadow: inset 4px 0 0 var(--warna-kartu);
+}

@@ -3,11 +3,11 @@ import InformasiGemiprint from "@/components/InformasiGemiprint";
 export default function Tentang() {
   return (
     <InformasiGemiprint
-      judul="Gemiprint AIO"
-      ringkasan="Aplikasi internal untuk tim percetakan Gemiprint."
+      judul="gemiprint AIO"
+      ringkasan="Aplikasi internal untuk tim percetakan gemiprint."
     >
       <p>
-        Tim Gemiprint menggunakan Gemiprint AIO (gemiprintaio) untuk mencatat
+        Tim gemiprint menggunakan gemiprint AIO (gemiprintaio) untuk mencatat
         pesanan, mengatur produksi, memantau persediaan, dan mengelola keuangan
         toko.
       </p>
@@ -20,7 +20,7 @@ export default function Tentang() {
       <p>
         Admin menghubungkan akun Google yang dikelola toko agar lampiran
         postingan dan komentar dapat disimpan serta dibuka kembali melalui
-        aplikasi. Karyawan menggunakan akun Gemiprint masing-masing.
+        aplikasi. Karyawan menggunakan akun gemiprint masing-masing.
       </p>
       <p>
         Untuk pertanyaan tentang aplikasi atau akses akun, hubungi{" "}

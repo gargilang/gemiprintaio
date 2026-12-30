@@ -310,3 +310,59 @@ it("mendukung sebutan @Nama di komentar serta menampilkan penanda @ Kamu disebut
   fireEvent.mouseDown(opsi);
   expect(kotak).toHaveValue("Siap @Siti ");
 });
+
+it("menyediakan tombol pin di luar kartu, color picker warna bebas, dan hapus postingan dengan konfirmasi", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      ...papan,
+      admin: true,
+      kiriman: [{ ...papan.kiriman[0], tugas: ["andi"] }],
+    }),
+  });
+
+  render(<Halaman />);
+  expect(await screen.findByText(/Penanggung jawab: Andi/i)).toBeVisible();
+
+  // Tombol toggle pin berada di luar kartu.
+  const tombolPin = screen.getByRole("button", { name: "Sematkan postingan" });
+  fireEvent.click(tombolPin);
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(([, init]) =>
+        String(init?.body ?? "").includes('"semat":true'),
+      ),
+    ).toBe(true),
+  );
+
+  // Color picker menerima warna hex kustom saat membuat postingan.
+  fireEvent.click(screen.getByRole("button", { name: "Buat Postingan" }));
+  fireEvent.change(screen.getByLabelText("Judul"), {
+    target: { value: "Kartu Warna" },
+  });
+  fireEvent.change(screen.getByLabelText("Pilih warna kustom"), {
+    target: { value: "#ff5500" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Terbitkan" }));
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(([, init]) =>
+        String(init?.body ?? "").includes('"warna":"#ff5500"'),
+      ),
+    ).toBe(true),
+  );
+
+  // Buka rincian: tidak ada tombol Sematkan di dalam modal, ada tombol Hapus dengan dialog konfirmasi.
+  fireEvent.click(screen.getByText("Cetak Banner"));
+  expect(screen.queryByRole("button", { name: "Sematkan" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Hapus" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ya, Hapus" }));
+  await waitFor(() =>
+    expect(
+      tiruan.mock.calls.some(([, init]) =>
+        String(init?.body ?? "").includes('"aksi":"hapus"'),
+      ),
+    ).toBe(true),
+  );
+});

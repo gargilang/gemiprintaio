@@ -132,3 +132,9 @@ it("meletakkan akun sebelum menu dan mengakhiri garis di halaman yang aktif", as
   ).toBeInTheDocument();
   expect(baris("Piutang")?.querySelector(".rounded-bl-lg")).toBeNull();
 });
+
+it("tidak mengulang judul halaman di bilah atas", async () => {
+  await tampilkan();
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  expect(screen.getByRole("button", { name: "Buka kalkulator" })).toBeVisible();
+});
