@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Halaman from "../page";
 
 it("membuka formulir yang menerima tangkapan layar tanpa mewajibkan judul", async () => {
@@ -695,12 +695,14 @@ it("menampilkan lencana saluran, prioritas, info kontak di kartu serta jejak akt
   });
 
   render(<Halaman />);
-  expect(await screen.findByText("WhatsApp")).toBeVisible();
-  expect(screen.getByText("Mendesak")).toBeVisible();
-  expect(screen.getByText("Bu Sari")).toBeVisible();
-  expect(screen.getByText("0812-3456-7890")).toBeVisible();
+  const kartu = (await screen.findByText("Cetak Banner")).closest("article");
+  expect(kartu).not.toBeNull();
+  expect(within(kartu!).getByText("WhatsApp")).toBeVisible();
+  expect(within(kartu!).getByText("Mendesak")).toBeVisible();
+  expect(within(kartu!).getByText("Bu Sari")).toBeVisible();
+  expect(within(kartu!).getByText("0812-3456-7890")).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "Salin info kontak" }),
+    within(kartu!).getByRole("button", { name: "Salin info kontak" }),
   ).toBeVisible();
 
   // Buka Rincian dan periksa Jejak Aktivitas
@@ -748,4 +750,208 @@ it("mengeluarkan akun nonaktif dari tugas saat menekan Ambil & Kerjakan di depan
       status: "Dikerjakan",
     }),
   );
+});
+
+it("menampilkan mode bawaan Papan Kanban 4 kolom dan mendukung perpindahan ke Kartu dan Daftar", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      ...papan,
+      kiriman: [
+        {
+          ...papan.kiriman[0],
+          id: "k1",
+          judul: "Spanduk Warung",
+          status: "Belum Dimulai",
+          semat: false,
+        },
+        {
+          ...papan.kiriman[0],
+          id: "k1-pin",
+          judul: "Pengumuman Penting",
+          status: "Belum Dimulai",
+          semat: true,
+        },
+        {
+          ...papan.kiriman[0],
+          id: "k2",
+          judul: "Kartu Nama",
+          status: "Dikerjakan",
+          tugas: ["andi"],
+          semat: false,
+        },
+        {
+          ...papan.kiriman[0],
+          id: "k4",
+          judul: "Brosur Promo",
+          status: "Selesai",
+          tugas: ["andi"],
+          semat: false,
+        },
+      ],
+    }),
+  });
+
+  render(<Halaman />);
+
+  const grupTampilan = await screen.findByRole("group", {
+    name: "Pilih tampilan papan",
+  });
+  expect(
+    within(grupTampilan).getByRole("button", { name: "Papan" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  const kolomBelum = screen.getByRole("region", {
+    name: "Kolom Belum Dimulai",
+  });
+  const kolomKerja = screen.getByRole("region", { name: "Kolom Dikerjakan" });
+  const kolomTunggu = screen.getByRole("region", { name: "Kolom Menunggu" });
+  const kolomSelesai = screen.getByRole("region", { name: "Kolom Selesai" });
+
+  expect(within(kolomBelum).getByText("Spanduk Warung")).toBeInTheDocument();
+  expect(within(kolomKerja).getByText("Kartu Nama")).toBeInTheDocument();
+  expect(within(kolomTunggu).getByText("Belum ada tugas")).toBeInTheDocument();
+  expect(within(kolomSelesai).getByText("Brosur Promo")).toBeInTheDocument();
+
+  // Kartu disematkan berada di urutan teratas dalam kolomnya
+  const artikelBelum = within(kolomBelum).getAllByRole("article");
+  expect(artikelBelum[0]).toHaveTextContent("Pengumuman Penting");
+  expect(artikelBelum[1]).toHaveTextContent("Spanduk Warung");
+
+  // Tab status layar sempit tampil dan dapat dipilih
+  const tabStatus = screen.getByRole("tablist", {
+    name: "Pilih kolom status",
+  });
+  const tabDikerjakan = within(tabStatus).getByRole("tab", {
+    name: /Dikerjakan \(1\)/,
+  });
+  fireEvent.click(tabDikerjakan);
+  expect(tabDikerjakan).toHaveAttribute("aria-selected", "true");
+
+  // Filter Selesai menampilkan tata letak datar tanpa 4 kolom Kanban kosong
+  fireEvent.click(screen.getByRole("button", { name: "Selesai" }));
+  expect(
+    screen.queryByRole("region", { name: "Kolom Belum Dimulai" }),
+  ).toBeNull();
+  expect(screen.getByText("Brosur Promo")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Semua" }));
+
+  // Pindah ke tampilan Kartu
+  const tombolKartu = within(grupTampilan).getByRole("button", {
+    name: "Kartu",
+  });
+  fireEvent.click(tombolKartu);
+  expect(tombolKartu).toHaveAttribute("aria-pressed", "true");
+  expect(
+    screen.queryByRole("region", { name: "Kolom Belum Dimulai" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("heading", { name: /Disematkan/ }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: /Postingan Terbaru/ }),
+  ).toBeVisible();
+  expect(screen.getByText("Spanduk Warung")).toBeVisible();
+
+  // Pindah ke tampilan Daftar
+  const tombolDaftar = within(grupTampilan).getByRole("button", {
+    name: "Daftar",
+  });
+  fireEvent.click(tombolDaftar);
+  expect(tombolDaftar).toHaveAttribute("aria-pressed", "true");
+  expect(
+    screen.queryByRole("region", { name: "Kolom Belum Dimulai" }),
+  ).toBeNull();
+  expect(screen.getByText("Brosur Promo")).toBeVisible();
+});
+
+it("menyaring postingan berdasarkan saluran, chip Belum Diambil, chip Mendesak, serta pencarian kontak", async () => {
+  const tiruan = global.fetch as jest.Mock;
+  tiruan.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      ...papan,
+      kiriman: [
+        {
+          ...papan.kiriman[0],
+          id: "k-wa",
+          judul: "Order WA Bu Sari",
+          status: "Belum Dimulai",
+          saluran: "whatsapp",
+          prioritas: "mendesak",
+          tugas: [],
+          kontakNama: "Bu Sari",
+          kontakInfo: "0812-3456-7890",
+        },
+        {
+          ...papan.kiriman[0],
+          id: "k-mail",
+          judul: "Order Email Pak Budi",
+          status: "Dikerjakan",
+          saluran: "email",
+          prioritas: "segera",
+          tugas: ["andi"],
+          kontakNama: "Pak Budi",
+          kontakInfo: "budi@contoh.id",
+        },
+        {
+          ...papan.kiriman[0],
+          id: "k-int",
+          judul: "Catatan Stok Kertas",
+          status: "Selesai",
+          saluran: "internal",
+          prioritas: "normal",
+          tugas: [],
+          kontakNama: "",
+          kontakInfo: "",
+        },
+      ],
+    }),
+  });
+
+  render(<Halaman />);
+  await screen.findByText("Order WA Bu Sari");
+
+  // Filter saluran WhatsApp
+  const pilihSaluran = screen.getByLabelText("Saring saluran");
+  fireEvent.change(pilihSaluran, { target: { value: "whatsapp" } });
+  expect(screen.getByText("Order WA Bu Sari")).toBeInTheDocument();
+  expect(screen.queryByText("Order Email Pak Budi")).toBeNull();
+  expect(screen.queryByText("Catatan Stok Kertas")).toBeNull();
+
+  // Reset saluran ke Semua Saluran
+  fireEvent.change(pilihSaluran, { target: { value: "" } });
+  expect(screen.getByText("Order Email Pak Budi")).toBeInTheDocument();
+
+  // Filter chip Belum Diambil (tugas kosong dan belum Selesai)
+  fireEvent.click(screen.getByRole("button", { name: "Belum Diambil" }));
+  expect(screen.getByText("Order WA Bu Sari")).toBeInTheDocument();
+  expect(screen.queryByText("Order Email Pak Budi")).toBeNull();
+  expect(screen.queryByText("Catatan Stok Kertas")).toBeNull();
+
+  // Filter chip Mendesak (prioritas mendesak atau segera)
+  fireEvent.click(screen.getByRole("button", { name: "Mendesak" }));
+  expect(screen.getByText("Order WA Bu Sari")).toBeInTheDocument();
+  expect(screen.getByText("Order Email Pak Budi")).toBeInTheDocument();
+  expect(screen.queryByText("Catatan Stok Kertas")).toBeNull();
+
+  // Kembali ke Semua lalu cari berdasarkan nama & info kontak pelanggan
+  fireEvent.click(screen.getByRole("button", { name: "Semua" }));
+  const kotakCari = screen.getByPlaceholderText(
+    "Cari judul, isi, pelanggan, atau kontak…",
+  );
+  fireEvent.change(kotakCari, { target: { value: "budi@contoh.id" } });
+  expect(screen.getByText("Order Email Pak Budi")).toBeInTheDocument();
+  expect(screen.queryByText("Order WA Bu Sari")).toBeNull();
+
+  fireEvent.change(kotakCari, { target: { value: "Bu Sari" } });
+  expect(screen.getByText("Order WA Bu Sari")).toBeInTheDocument();
+  expect(screen.queryByText("Order Email Pak Budi")).toBeNull();
+});
+
+it("tidak menampilkan bilah ringkasan beban kerja Siapa Pegang Apa di halaman papan", async () => {
+  render(<Halaman />);
+  await screen.findByText("Cetak Banner");
+  expect(screen.queryByText(/Siapa Pegang Apa/i)).toBeNull();
 });
