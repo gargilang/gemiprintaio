@@ -3,6 +3,113 @@
  * menetapkan kode galat singkat (ERR-XXX) agar mudah ditelusuri di halaman Notifikasi.
  */
 
+export interface InfoKodeGalat {
+  kode: string;
+  judul: string;
+  penyebab: string;
+  solusi: string;
+}
+
+/** Katalog resmi kode galat untuk halaman Dokumentasi dan penelusuran Notifikasi. */
+export const DAFTAR_KODE_GALAT: InfoKodeGalat[] = [
+  {
+    kode: "ERR-401",
+    judul: "Sesi berakhir atau belum masuk",
+    penyebab:
+      "Token login sudah kedaluwarsa (masa aktif 24 jam) atau kamu belum masuk ke akun.",
+    solusi:
+      "Muat ulang halaman lalu masuk kembali di halaman login. Untuk CLI Senin.com, jalankan ulang `node scripts/senin.mjs masuk`.",
+  },
+  {
+    kode: "ERR-403",
+    judul: "Tidak memiliki izin akses",
+    penyebab:
+      "Peran akun saat ini tidak diizinkan menjalankan aksi tersebut (mis. akun Staf mencoba menambah karyawan, akun Demo mencoba mengubah data, atau akun belum diaktifkan Admin).",
+    solusi:
+      "Pastikan kamu masuk memakai akun dengan peran yang sesuai (Admin/Manajer) atau minta Admin mengaktifkan akun di Pengaturan → Manajemen Pengguna.",
+  },
+  {
+    kode: "ERR-404",
+    judul: "Data atau lampiran tidak ditemukan",
+    penyebab:
+      "Data sudah dihapus, tautan tidak valid, atau kamu tidak terdaftar sebagai anggota ruang privat yang memiliki lampiran tersebut.",
+    solusi:
+      "Klik Muat Ulang untuk menyegarkan data terbaru. Jika lampiran berasal dari ruang privat Senin.com, minta pembuat ruang menambahkan akun kamu.",
+  },
+  {
+    kode: "ERR-409",
+    judul: "Data duplikat atau bentrok",
+    penyebab:
+      "Nama pengguna, email, kode barang, atau nomor dokumen sudah terpakai oleh data lain.",
+    solusi:
+      "Gunakan nama/kode lain yang belum dipakai atau periksa apakah data tersebut sudah tercatat sebelumnya.",
+  },
+  {
+    kode: "ERR-413",
+    judul: "Ukuran berkas melebihi batas",
+    penyebab:
+      "Berkas yang diunggah melampaui batas maksimal aplikasi (100 MB per berkas di Senin.com).",
+    solusi:
+      "Kompres berkas terlebih dahulu atau unggah file desain raksasa (seperti PSD 1–2 GB) lewat Google Drive Desktop lalu bagikan catatan/referensinya di Senin.com.",
+  },
+  {
+    kode: "ERR-422",
+    judul: "Isian formulir belum valid",
+    penyebab:
+      "Ada kolom wajib yang masih kosong, format tanggal/angka salah, atau rentang nomor (seperti NSFP) terbalik.",
+    solusi:
+      "Periksa pesan peringatan di dekat kolom formulir, lengkapi data yang diminta, lalu coba simpan kembali.",
+  },
+  {
+    kode: "ERR-429",
+    judul: "Terlalu banyak percobaan",
+    penyebab:
+      "Terlalu banyak percobaan login atau pendaftaran dalam waktu singkat sehingga pembatas keamanan aktif sementara.",
+    solusi:
+      "Tunggu beberapa menit sebelum mencoba lagi, dan pastikan nama pengguna serta kata sandi sudah benar.",
+  },
+  {
+    kode: "ERR-NET",
+    judul: "Koneksi jaringan terputus atau lambat",
+    penyebab:
+      "Internet lokal/kapal terputus, koneksi dibatasi, atau waktu tunggu permintaan habis sebelum server merespons.",
+    solusi:
+      "Periksa sambungan internet, coba lagi beberapa saat, dan untuk data besar di Senin.com tunggu hingga progres unggah mencapai 100%.",
+  },
+  {
+    kode: "ERR-DRV",
+    judul: "Kendala koneksi atau privasi Google Drive",
+    penyebab:
+      "Koneksi OAuth Google Drive belum terhubung, izin dicabut, kuota penuh, atau folder `Gemiprint AIO - Senin.com` sempat dibagikan ke luar.",
+    solusi:
+      "Minta Admin membuka `/senin/penyimpanan` untuk memeriksa status akun Google Drive, memastikan folder tetap privat, atau klik Hubungkan Ulang dengan akun semula.",
+  },
+  {
+    kode: "ERR-PRD",
+    judul: "Periode akuntansi sudah ditutup",
+    penyebab:
+      "Transaksi bertanggal pada bulan yang sudah dikunci melalui fitur Tutup Periode tidak boleh diubah agar laporan keuangan tetap konsisten.",
+    solusi:
+      "Gunakan tanggal pada periode berjalan, atau minta Admin/Manajer membuka kembali periode terkait di Pengaturan → Umum → Tutup Periode.",
+  },
+  {
+    kode: "ERR-SRV",
+    judul: "Gangguan server atau konfigurasi",
+    penyebab:
+      "Server produksi sedang memuat ulang, konfigurasi variabel lingkungan belum lengkap, atau terjadi galat internal sementara.",
+    solusi:
+      "Tunggu 1 menit lalu muat ulang halaman. Jika berlanjut, catat waktu dan halaman asal dari menu Notifikasi lalu laporkan ke pengelola.",
+  },
+  {
+    kode: "ERR-000",
+    judul: "Galat umum lainnya",
+    penyebab:
+      "Kesalahan spesifik yang tidak masuk kategori standar di atas (rincian tertulis langsung di isi pesan).",
+    solusi:
+      "Baca detail pesan pada kartu Notifikasi, muat ulang halaman, dan catat halaman asal bila perlu bantuan troubleshooting.",
+  },
+];
+
 const PETA_PERSIS: Record<string, string> = {
   forbidden: "Kamu tidak memiliki izin untuk melakukan tindakan ini.",
   unauthorized: "Sesi berakhir atau belum masuk. Silakan masuk kembali.",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import DialogKonfirmasi from "@/components/DialogKonfirmasi";
 import {
@@ -321,6 +322,12 @@ export default function NotifikasiPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dokumentasi?tab=troubleshooting"
+            className="rounded-lg bg-white/15 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-white/25 transition-colors"
+          >
+            Panduan Kode Error
+          </Link>
           <button
             type="button"
             onClick={() => void refresh()}
@@ -475,9 +482,13 @@ export default function NotifikasiPage() {
                                 {getTypeLabel(log.type)}
                               </span>
                               {kode && (
-                                <span className="rounded-md bg-rose-600 px-2 py-0.5 font-mono text-xs font-bold text-white dark:bg-rose-500 dark:text-white">
+                                <Link
+                                  href={`/dokumentasi?tab=troubleshooting&cari=${encodeURIComponent(kode)}`}
+                                  title={`Lihat solusi untuk ${kode}`}
+                                  className="rounded-md bg-rose-600 px-2 py-0.5 font-mono text-xs font-bold text-white transition-colors hover:bg-rose-700 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-600"
+                                >
                                   {kode}
-                                </span>
+                                </Link>
                               )}
                               <span className="text-sm font-bold text-[var(--navy)] dark:text-slate-100">
                                 {pageTitle}

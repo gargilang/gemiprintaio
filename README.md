@@ -53,16 +53,18 @@ This repository was built entirely using AI coding agents — [GitHub Copilot](h
 
 ## Features
 
-- **POS / Kasir** — sell stocked goods, services (JASA), and subcontract jobs (MAKLON, which auto-generates a linked vendor PO). Roll items are billed by roll-width-aligned dimensions; thermal receipt and A4 faktur (invoice) printing.
+- **POS / Kasir** — sell stocked goods, services (JASA), and subcontract jobs (MAKLON / Katalog Extra, which auto-generates a linked vendor PO). Includes **Keranjang Tersimpan** (park carts & convert to quotations), roll-width-aligned billing, thermal receipt, and A4 faktur (invoice) printing.
+- **Senin.com (Internal Collaboration Board)** — Google Keep + Monday.com style workspace with public & private rooms, checklists, single-choice polls, assignees, due dates, card pinning, custom color picker, `@Nama` mentions, Google Drive Resumable Upload up to **100 MB** with progress bar, fast in-browser previews (images, PDF, Word `.docx`, Excel/CSV, PowerPoint `.pptx`, text ≤ 15 MB), SHA-256 automatic attachment versioning (`v1`, `v2`, `v3`), and a headless CLI (`scripts/senin.mjs`).
 - **Inventory ledger** — `inventory_movements` is the single source of truth for stock and moving-average cost (AVCO). Supports purchase receipt, sale issue, void/return, adjustment, waste, and roll conversion (cutting one roll width into several), all idempotent and AVCO-aware.
-- **Roll/dimensional materials** — items sold by area (m²) but stocked physically as rolls of fixed width × variable length, tracked per width in `barang_roll_variants`.
-- **Purchasing** — purchases with PPN, debt (NET30/COD) vs cash, purchase orders with auto-reorder suggestions, and purchase returns.
-- **Production** — work orders (SPK) with item/finishing status tracking and material consumption posting; an AI design-brief prompt generator.
-- **Finance** — a formula-driven cashbook with a custom AST expression engine, configurable per-person profit sharing / cash advance / bonus, accounting period close, and CSV import.
+- **Roll/dimensional materials** — items sold by area (m²) but stocked physically as rolls of fixed width × variable length, tracked per width in `barang_roll_variants` with roll-aware stock opname.
+- **Purchasing** — purchases with PPN, debt (NET30/COD) vs cash, purchase orders with auto-reorder suggestions, Katalog Extra reconciliation, and purchase returns.
+- **Production** — work orders (SPK) with item/finishing status tracking, material consumption posting, **Pengambilan** pickup workflow (collect remaining receivables & mark picked up), and an AI design-brief prompt generator.
+- **Finance & Payroll (Karyawan)** — a formula-driven cashbook with a custom AST expression engine, employee payroll components, cash advances (kasbon), profit sharing, payslip printing, accounting period close (Admin & Manager only), and CSV import.
 - **Indonesian VAT (PPN)** — output/input VAT, NSFP (tax serial number) pool, and a monthly report to cross-check against Coretax DJP.
 - **Documents** — quotations (penawaran), delivery notes (surat jalan), and PDF/print exports.
+- **Users, Credential Vault & Notifications** — role-based access (`admin`, `manager`, `staff`, `kasir`, `operator`, `user`, isolated read-only `demo`), self-service profile & password editing, AES-256-GCM encrypted password manager, centralized Notification Center with structured error codes (`ERR-XXX`), in-app `/dokumentasi` guide, floating calculator, dark mode, and full audit log.
+- **Public Info Pages** — `/tentang` and `/kebijakan-privasi` for Google Drive OAuth transparency.
 - **Offline-first desktop** — local SQLite with a background sync engine to Supabase.
-- **Roles & audit** — admin / manager / production / warehouse / kasir guards on mutations, with a full audit log.
 
 ## Download
 
@@ -106,9 +108,11 @@ SUPABASE_SERVICE_ROLE_KEY=eyJ...
 DATABASE_URL=postgresql://...
 SESSION_SECRET=random-string-32-chars-min
 PASSWORD_ENC_SECRET=random-string-for-credential-vault
+GOOGLE_CLIENT_ID=your-oauth-web-client-id
+GOOGLE_CLIENT_SECRET=your-oauth-web-client-secret
 ```
 
-> `SESSION_SECRET` must be at least 32 characters and `PASSWORD_ENC_SECRET` must be set in production — the app throws on startup otherwise (intentional fail-fast). `PASSWORD_ENC_SECRET` encrypts the stored-credentials vault; changing it makes previously stored credentials unreadable.
+> `SESSION_SECRET` must be at least 32 characters and `PASSWORD_ENC_SECRET` must be set in production — the app throws on startup otherwise (intentional fail-fast). `PASSWORD_ENC_SECRET` encrypts the stored-credentials vault and the Senin.com Google Drive OAuth refresh token; changing it makes previously stored secrets unreadable. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are required for Google Drive attachment storage in Senin.com (see `docs/penyimpanan-senin.md`).
 
 ### Updater Signing Key (developer only)
 

@@ -26,7 +26,7 @@ import {
   MovementLedgerIcon,
   PurchaseOrderFlowIcon,
 } from "./icons/PageIcons";
-import { BoxIcon, ClipboardIcon } from "./icons/ContentIcons";
+import { BoxIcon, ClipboardIcon, DocumentIcon } from "./icons/ContentIcons";
 import type { UserRole } from "@/types/database";
 
 export interface MenuItem {
@@ -368,6 +368,13 @@ export const MENU_ENTRIES: MenuEntry[] = [
         color: "from-[#0a1b3d] to-[#00afef]",
         // Terlihat untuk semua peran; selain admin hanya melihat & mengubah akun sendiri.
       },
+      {
+        href: "/dokumentasi",
+        icon: <DocumentIcon size={18} />,
+        label: "Dokumentasi",
+        color: "from-[#2266ff] to-[#00afef]",
+        // Panduan penggunaan aplikasi & kamus kode galat untuk semua peran.
+      },
     ],
   },
 ];
@@ -402,6 +409,7 @@ export const PAGE_TITLE_MAP: { [key: string]: string } = {
   "/laporan-ppn": "Laporan PPN",
   "/aktivitas": "Log Audit",
   "/pengguna": "Manajemen Pengguna",
+  "/dokumentasi": "Dokumentasi",
   "/pengaturan/notifikasi": "Notifikasi",
   "/pengaturan": "Pengaturan",
 };
