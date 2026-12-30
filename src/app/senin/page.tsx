@@ -114,6 +114,7 @@ function PapanKerja() {
           nama(papan, item.pembuat),
           ...item.komentar.map((c) => c.isi),
           ...item.lampiran.map((l) => l.nama),
+          ...(item.riwayatLampiran ?? []).map((l) => l.nama),
         ]
           .join(" ")
           .toLowerCase()

@@ -3,6 +3,13 @@ export type Lampiran = {
   nama: string;
   jenis: string;
   ukuran: number;
+  sidik?: string;
+};
+export type RiwayatLampiran = Lampiran & {
+  oleh: string;
+  waktu: string;
+  sumber: "postingan" | "komentar";
+  komentarId?: string;
 };
 export type Ruang = {
   id: string;
@@ -38,6 +45,7 @@ export type Kiriman = Isi & {
     waktu: string;
     lampiran: Lampiran[];
   }[];
+  riwayatLampiran?: RiwayatLampiran[];
   baru: boolean;
 };
 export type Papan = {

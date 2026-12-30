@@ -1,5 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Kiriman, Papan } from "@/lib/senin";
+import {
+  kelompokkanVersiLampiran,
+  susunRiwayatLampiranDariKiriman,
+} from "@/lib/versi-lampiran";
 import { PencilIcon, CalendarIcon } from "@/components/icons/ContentIcons";
 import {
   type Dialog,
@@ -82,6 +86,7 @@ function Ringkasan({ papan, k }: Konten) {
   );
 }
 export function Kartu({ papan, k, buka }: Konten & { buka: () => void }) {
+  const riwayat = useMemo(() => susunRiwayatLampiranDariKiriman(k), [k]);
   return (
     <button
       onClick={buka}
@@ -97,7 +102,7 @@ export function Kartu({ papan, k, buka }: Konten & { buka: () => void }) {
       {k.isi && (
         <span className="line-clamp-6 whitespace-pre-wrap">{k.isi}</span>
       )}
-      <Pratinjau kiriman={k.id} daftar={k.lampiran} singkat />
+      <Pratinjau kiriman={k.id} daftar={k.lampiran} riwayat={riwayat} singkat />
       {!!k.daftar.length && (
         <span className="block space-y-1">
           {k.daftar.slice(0, 4).map((b, i) => (
@@ -154,7 +159,12 @@ export function Rincian({
 }: Konten & Dialog & { sunting: () => void }) {
   const { simpan, sibuk, galat } = useSimpan(kirim);
   const [isi, tulis] = useState("");
-  const berkas = useLampiran();
+  const riwayat = useMemo(() => susunRiwayatLampiranDariKiriman(k), [k]);
+  const { versiPerId } = useMemo(
+    () => kelompokkanVersiLampiran(riwayat),
+    [riwayat],
+  );
+  const berkas = useLampiran([], riwayat);
   const id = k.id;
   const pengelola = papan.admin || papan.uid === k.pembuat;
   function komentar() {
@@ -198,7 +208,12 @@ export function Rincian({
       <Identitas papan={papan} k={k} />
       {k.judul && <h3 className="text-2xl font-bold">{k.judul}</h3>}
       {k.isi && <p className="whitespace-pre-wrap">{k.isi}</p>}
-      <Pratinjau kiriman={k.id} daftar={k.lampiran} />
+      <Pratinjau
+        kiriman={k.id}
+        daftar={k.lampiran}
+        riwayat={riwayat}
+        namaPengguna={(uid) => nama(papan, uid)}
+      />
       {!!k.daftar.length && (
         <div>
           {k.daftar.map((b, indeks) => {
@@ -323,7 +338,11 @@ export function Rincian({
           <strong>{nama(papan, c.uid)}</strong>{" "}
           <span className={redup}>{waktu(c.waktu)}</span>
           <p className="whitespace-pre-wrap">{c.isi}</p>
-          <Pratinjau kiriman={k.id} daftar={c.lampiran} />
+          <Pratinjau
+            kiriman={k.id}
+            daftar={c.lampiran}
+            versiPerId={versiPerId}
+          />
         </div>
       ))}
       {!k.arsip && (
