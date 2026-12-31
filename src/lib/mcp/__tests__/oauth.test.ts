@@ -4,7 +4,9 @@ import {
   bacaToken,
   buatKode,
   daftarKlien,
+  MASA_AKSES_DETIK,
   periksaPermintaan,
+  segarkanToken,
   tukarKode,
 } from "../oauth";
 
@@ -13,7 +15,9 @@ jest.mock("jose", () =>
   process.getBuiltinModule("node:module").createRequire(__filename)("jose"),
 );
 jest.mock("../sekali", () => ({ pakaiSekali: jest.fn() }), { virtual: true });
+jest.mock("@/lib/services/users-service", () => ({ getUser: jest.fn() }));
 import { pakaiSekali } from "../sekali";
+import { getUser } from "@/lib/services/users-service";
 
 const rahasia = process.env.SESSION_SECRET;
 const tujuan = "http://127.0.0.1:1234/callback";
@@ -29,6 +33,12 @@ beforeEach(async () => {
     .mockReset()
     .mockResolvedValueOnce(true)
     .mockResolvedValue(false);
+  jest.mocked(getUser).mockReset().mockResolvedValue({
+    id: "u1",
+    nama_pengguna: "staf",
+    role: "staff",
+    aktif_status: 1,
+  });
   klien = await daftarKlien([tujuan]);
   izin = new URLSearchParams({
     client_id: klien,
@@ -55,18 +65,91 @@ async function penukaran() {
   });
 }
 
-test("kode berlaku 90 detik dan hanya dapat dipakai sekali, token berlaku 24 jam", async () => {
+test("kode berlaku 90 detik dan sekali pakai, token akses 365 hari + refresh token berputar", async () => {
   const p = await penukaran();
   const kode = decodeJwt(p.get("code")!);
   expect(kode.exp! - kode.iat!).toBe(90);
-  const token = await tukarKode(p);
+  const hasil = await tukarKode(p);
   expect(pakaiSekali).toHaveBeenCalledWith("kode", kode.jti);
   await expect(tukarKode(p)).rejects.toThrow();
-  const akses = decodeJwt(token);
-  expect(akses.exp! - akses.iat!).toBe(86400);
-  await expect(bacaToken(token)).resolves.toBe("u1");
+
+  const akses = decodeJwt(hasil.access_token);
+  expect(akses.exp! - akses.iat!).toBe(MASA_AKSES_DETIK);
+  expect(hasil.expires_in).toBe(MASA_AKSES_DETIK);
+  await expect(bacaToken(hasil.access_token)).resolves.toBe("u1");
   expect(akses.aud).toBe(resource);
   expect(akses.scope).toBe("gemiprint");
+  expect(hasil.refresh_token).toBeTruthy();
+
+  // Refresh token tidak boleh dipakai langsung sebagai bearer access token.
+  await expect(bacaToken(hasil.refresh_token)).rejects.toThrow();
+
+  // Refresh token dapat ditukar sekali untuk akun aktif, lalu diputar (replay ditolak).
+  jest
+    .mocked(pakaiSekali)
+    .mockReset()
+    .mockResolvedValueOnce(true)
+    .mockResolvedValue(false);
+  const reqSegar = new URLSearchParams({
+    grant_type: "refresh_token",
+    client_id: klien,
+    refresh_token: hasil.refresh_token,
+    resource,
+  });
+  const baru = await segarkanToken(reqSegar);
+  expect(baru.access_token).not.toBe(hasil.access_token);
+  expect(baru.refresh_token).not.toBe(hasil.refresh_token);
+  await expect(bacaToken(baru.access_token)).resolves.toBe("u1");
+  await expect(segarkanToken(reqSegar)).rejects.toThrow();
+});
+
+test("penyegaran token menolak akun nonaktif, akun demo, dan klien berbeda", async () => {
+  const p = await penukaran();
+  const { refresh_token } = await tukarKode(p);
+  jest.mocked(pakaiSekali).mockReset().mockResolvedValue(true);
+
+  jest.mocked(getUser).mockResolvedValueOnce({
+    id: "u1",
+    nama_pengguna: "staf",
+    role: "staff",
+    aktif_status: 0,
+  });
+  await expect(
+    segarkanToken(
+      new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: klien,
+        refresh_token,
+      }),
+    ),
+  ).rejects.toThrow();
+
+  jest.mocked(getUser).mockResolvedValueOnce({
+    id: "u1",
+    nama_pengguna: "demo",
+    role: "demo",
+    aktif_status: 1,
+  });
+  await expect(
+    segarkanToken(
+      new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: klien,
+        refresh_token,
+      }),
+    ),
+  ).rejects.toThrow();
+
+  const klienLain = await daftarKlien([tujuan]);
+  await expect(
+    segarkanToken(
+      new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: klienLain,
+        refresh_token,
+      }),
+    ),
+  ).rejects.toThrow();
 });
 
 test("tolak kode, klien dan sesi aplikasi sebagai token MCP", async () => {
@@ -137,10 +220,10 @@ test("kompatibel dengan klien yang tidak mengirim parameter resource atau scope 
     code: kode,
     code_verifier: verifier,
   });
-  const token = await tukarKode(tukar);
-  const akses = decodeJwt(token);
+  const { access_token } = await tukarKode(tukar);
+  const akses = decodeJwt(access_token);
   expect(akses.aud).toBe(resource);
-  await expect(bacaToken(token)).resolves.toBe("u2");
+  await expect(bacaToken(access_token)).resolves.toBe("u2");
 
   // Resource kosong eksplisit tetap ditolak.
   const resourceKosong = new URLSearchParams(izin);

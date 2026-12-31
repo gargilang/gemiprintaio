@@ -4,7 +4,7 @@ import { hashPayload } from "@/lib/payload-hash-util";
 
 // Hanya simpan sidik penanda acak di tabel terkunci khusus service_role.
 export async function pakaiSekali(
-  jenis: "kode" | "tugas" | "operasi",
+  jenis: "kode" | "tugas" | "operasi" | "segar",
   id: string,
 ): Promise<boolean> {
   if (!id) return false;

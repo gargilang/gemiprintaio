@@ -67,7 +67,7 @@ Saat pertama kali digunakan, Antigravity otomatis menemukan metadata OAuth dari 
    - Penemuan otomatis melalui `/.well-known/oauth-protected-resource/api/mcp` dan `/.well-known/oauth-authorization-server`.
    - Pendaftaran klien publik dinamis melalui `POST /api/mcp/daftar`.
    - Kode otorisasi berlaku **90 detik** dan hanya dapat dipakai **sekali** (dijaga tabel sisi server `public.mcp_pemakaian_sekali` yang dikunci khusus `service_role`, tanpa akses `anon`/`authenticated`).
-   - Token akses MCP berlaku **24 jam** dan terpisah dari cookie sesi situs web. Setiap panggilan memeriksa status aktif dan peran akun terbaru dari database.
+   - Token akses MCP bertahan jangka panjang (365 hari) disertai **refresh token berputar** (`grant_type=refresh_token`) agar pegawai cukup masuk sekali di perangkatnya. Token terpisah dari cookie sesi situs web, dan **setiap panggilan tetap memeriksa status aktif serta peran akun terbaru** dari database — menonaktifkan akun langsung memutus akses MCP seketika.
 2. **Penegakan izin di sisi server:**
    - Staf, Kasir, Operator, dan User tidak dapat melihat maupun mencatat transaksi manual Keuangan, Penggajian, Kasbon, atau Pengelolaan Finishing — baik lewat MCP maupun panggilan API langsung (ditolak dengan HTTP 403).
    - Akun `demo`, akun nonaktif, dan peran tidak dikenal ditolak sepenuhnya.

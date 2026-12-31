@@ -13,7 +13,7 @@ async function proses(req:Request){
  await periksaPermintaan(p);
  const sesi=await requireNotDemo(await requireSession());
  const tujuan=new URL(p.get("redirect_uri")!);
- if(req.method==="GET")return halaman(`<h1>Izinkan aplikasi AI?</h1><p>Akun <b>${aman(sesi.nama_pengguna||sesi.uid)}</b> akan terhubung selama 24 jam. Periksa alamat penerima kode akses berikut.</p><code>${aman(tujuan.href)}</code><p>Aplikasi dapat membaca dan menyalin data usaha sesuai peran Anda, termasuk ruang privat yang bisa Anda akses. Untuk mengubah data, Anda harus membuka tautan dan menyetujui rincian di gemiprint.</p><p>Batalkan jika Anda tidak memulai sambungan ini atau tidak mengenali penerimanya.</p><form method="post"><button name="izin" value="tidak">Batalkan</button><button name="izin" value="ya">Izinkan akses</button></form>`);
+ if(req.method==="GET")return halaman(`<h1>Izinkan aplikasi AI?</h1><p>Akun <b>${aman(sesi.nama_pengguna||sesi.uid)}</b> akan tetap terhubung di perangkat ini sampai Anda keluar atau akun dinonaktifkan. Periksa alamat penerima kode akses berikut.</p><code>${aman(tujuan.href)}</code><p>Aplikasi dapat membaca dan menyalin data usaha sesuai peran Anda, termasuk ruang privat yang bisa Anda akses. Untuk mengubah data, Anda harus membuka tautan dan menyetujui rincian di gemiprint.</p><p>Batalkan jika Anda tidak memulai sambungan ini atau tidak mengenali penerimanya.</p><form method="post"><button name="izin" value="tidak">Batalkan</button><button name="izin" value="ya">Izinkan akses</button></form>`);
  if(!asalFormulirSah(req))return halaman("Asal permintaan tidak valid.",403);
  const data=await req.formData();
  if(data.get("izin")==="ya")tujuan.searchParams.set("code",await buatKode(p,sesi.uid));

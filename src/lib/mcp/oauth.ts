@@ -1,11 +1,21 @@
 import "server-only";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
+import { getUser } from "@/lib/services/users-service";
+import { runWithDataset } from "@/lib/dataset-context";
 import { pakaiSekali } from "./sekali";
 
 const penerbit = "https://app.gemiprint.com";
 const sumber = penerbit + "/api/mcp";
-type Jenis = "klien" | "kode" | "akses";
+const PERAN_AKTIF = ["admin", "manager", "staff", "operator", "kasir", "user"];
+export const MASA_AKSES_DETIK = 31536000; // 365 hari; status akun tetap diperiksa tiap permintaan.
+type Jenis = "klien" | "kode" | "akses" | "segar";
+
+export type HasilToken = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+};
 
 function wajib(ok: unknown): asserts ok {
   if (!ok) throw new Error("Permintaan OAuth gemiprint tidak sah.");
@@ -73,19 +83,23 @@ export async function daftarKlien(redirectUris: string[]): Promise<string> {
     for (const nama of ["code", "state", "error", "iss"])
       wajib(!url.searchParams.has(nama));
   }
-  return terbitkan("klien", { tujuan: redirectUris.map(sidik) }, "365d");
+  return terbitkan("klien", { tujuan: redirectUris.map(sidik) }, "3650d");
 }
 
-function periksaUmum(p: URLSearchParams) {
+function periksaResourceDanScope(p: URLSearchParams) {
   wajib(new Set(p.keys()).size === p.size);
   const res = p.get("resource");
   const ruangLingkup = p.get("scope");
-  // Jika klien mengirim resource, nilainya wajib persis URL MCP; jika dikosongkan/dihilangkan,
+  // Jika klien mengirim resource, nilainya wajib persis URL MCP; jika dihilangkan,
   // token tetap terikat ke satu-satunya audiens resmi gemiprint (/api/mcp).
   wajib(
     (res === null || res === sumber) &&
       (!ruangLingkup || ruangLingkup === "gemiprint"),
   );
+}
+
+function periksaUmum(p: URLSearchParams) {
+  periksaResourceDanScope(p);
   const klien = p.get("client_id");
   const tujuan = p.get("redirect_uri");
   wajib(klien && tujuan);
@@ -121,7 +135,22 @@ export async function buatKode(
   );
 }
 
-export async function tukarKode(p: URLSearchParams): Promise<string> {
+async function terbitkanPasangan(
+  uid: string,
+  klien: string,
+): Promise<HasilToken> {
+  const [access_token, refresh_token] = await Promise.all([
+    terbitkan("akses", { sub: uid, scope: "gemiprint", client_id: klien }, "365d"),
+    terbitkan(
+      "segar",
+      { sub: uid, scope: "gemiprint", klien: sidik(klien) },
+      "3650d",
+    ),
+  ]);
+  return { access_token, refresh_token, expires_in: MASA_AKSES_DETIK };
+}
+
+export async function tukarKode(p: URLSearchParams): Promise<HasilToken> {
   const { klien, tujuan } = periksaUmum(p);
   const verifier = p.get("code_verifier");
   wajib(
@@ -138,11 +167,31 @@ export async function tukarKode(p: URLSearchParams): Promise<string> {
       kode.tantangan === sidik(verifier),
   );
   wajib(await pakaiSekali("kode", kode.jti));
-  return terbitkan(
-    "akses",
-    { sub: kode.sub, scope: "gemiprint", client_id: klien },
-    "24h",
+  return terbitkanPasangan(kode.sub, klien);
+}
+
+export async function segarkanToken(p: URLSearchParams): Promise<HasilToken> {
+  periksaResourceDanScope(p);
+  wajib(p.get("grant_type") === "refresh_token");
+  const klien = p.get("client_id");
+  const tokenSegar = p.get("refresh_token");
+  wajib(klien && tokenSegar);
+  await periksa("klien", klien);
+  const data = await periksa("segar", tokenSegar);
+  wajib(
+    data.sub &&
+      data.jti &&
+      data.scope === "gemiprint" &&
+      data.klien === sidik(klien),
   );
+  const akun = await runWithDataset("public", () => getUser(data.sub!));
+  wajib(
+    akun?.aktif_status &&
+      akun.id === data.sub &&
+      PERAN_AKTIF.includes(akun.role),
+  );
+  wajib(await pakaiSekali("segar", data.jti));
+  return terbitkanPasangan(data.sub, klien);
 }
 
 export async function bacaToken(token: string): Promise<string> {
