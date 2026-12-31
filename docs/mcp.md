@@ -15,7 +15,7 @@ Pegawai dapat menghubungkan klien AI yang mendukung **Streamable HTTP + OAuth 2.
 Tambahkan server MCP jarak jauh lalu lakukan login OAuth per pegawai:
 
 ```bash
-codex mcp add gemiprint --url https://app.gemiprint.com/api/mcp --oauth-resource https://app.gemiprint.com/api/mcp
+codex mcp add gemiprint --url https://app.gemiprint.com/api/mcp
 codex mcp login gemiprint
 codex mcp list
 ```

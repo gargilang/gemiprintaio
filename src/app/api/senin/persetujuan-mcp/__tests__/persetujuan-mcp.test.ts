@@ -267,3 +267,32 @@ it("memperingatkan kemungkinan transaksi ganda dan mewajibkan konfirmasi ulang",
   expect(res.status).toBe(200);
   expect(catatJejak).toHaveBeenCalledTimes(1);
 });
+
+it("menerima Origin: null dari Firefox/Zen hanya bila Sec-Fetch-Site same-origin", async () => {
+  const tautan = await tautanTugas(sesi, draf);
+  const urlObj = new URL(tautan);
+  const body = new URLSearchParams({
+    kode: urlObj.searchParams.get("kode")!,
+    aksi: "terbitkan",
+  });
+
+  // Origin: null tanpa Sec-Fetch-Site: same-origin wajib ditolak.
+  const ditolak = await POST(
+    new Request(urlObj.origin + urlObj.pathname, {
+      method: "POST",
+      headers: { Origin: "null", "Sec-Fetch-Site": "cross-site" },
+      body,
+    }),
+  );
+  expect(ditolak.status).toBe(403);
+
+  // Origin: null dengan Sec-Fetch-Site: same-origin (perilaku Firefox/Zen) diterima.
+  const diterima = await POST(
+    new Request(urlObj.origin + urlObj.pathname, {
+      method: "POST",
+      headers: { Origin: "null", "Sec-Fetch-Site": "same-origin" },
+      body,
+    }),
+  );
+  expect(diterima.status).toBe(303);
+});

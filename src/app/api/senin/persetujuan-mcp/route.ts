@@ -6,6 +6,7 @@ import {
   requireNotDemo,
   requireSession,
 } from "@/lib/auth-guard-server";
+import { asalFormulirSah } from "@/lib/mcp/alamat";
 import { asalTugas, periksaTugas } from "@/lib/mcp/tugas";
 import {
   catatJejakOperasi,
@@ -215,7 +216,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (req.headers.get("origin") !== asalTugas)
+    if (!asalFormulirSah(req))
       throw new AuthGuardError("Asal tidak valid.", 403);
     const sesi = await akunAktif();
     const data = await req.formData();
