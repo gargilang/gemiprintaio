@@ -24,6 +24,8 @@ jobs:
         run: npm run type-check
       - name: Test
         run: npm test
+      - name: Uji MCP dan Senin.com
+        run: node --test scripts/mcp/*.test.mjs scripts/senin.test.mjs
       - name: Build
         run: npm run build
         env:

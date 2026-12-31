@@ -80,7 +80,7 @@ export const DAFTAR_KODE_GALAT: InfoKodeGalat[] = [
     kode: "ERR-DRV",
     judul: "Kendala koneksi atau privasi Google Drive",
     penyebab:
-      "Koneksi OAuth Google Drive belum terhubung, izin dicabut, kuota penuh, atau folder `Gemiprint AIO - Senin.com` sempat dibagikan ke luar.",
+      "Koneksi OAuth Google Drive belum terhubung, izin dicabut, kuota penuh, atau folder `gemiprint AIO - Senin.com` sempat dibagikan ke luar.",
     solusi:
       "Minta Admin membuka `/senin/penyimpanan` untuk memeriksa status akun Google Drive, memastikan folder tetap privat, atau klik Hubungkan Ulang dengan akun semula.",
   },

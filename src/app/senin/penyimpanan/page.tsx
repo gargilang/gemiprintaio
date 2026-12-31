@@ -72,7 +72,7 @@ export default async function PenyimpananSenin({
         )}
         <p className="text-base text-slate-600 dark:text-slate-300">
           Lampiran disimpan dalam folder{" "}
-          <strong>Gemiprint AIO - Senin.com</strong> sejak unggahan pertama.
+          <strong>gemiprint AIO - Senin.com</strong> sejak unggahan pertama.
           Jaga folder dan berkas tetap privat. Pemilik akun Google dapat membuka
           semua lampiran, termasuk milik ruang privat.
         </p>

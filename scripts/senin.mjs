@@ -58,7 +58,7 @@ export async function jalankan(
   if (perintah === "masuk") {
     const [username, password] = lokal("zenity", [
       "--forms",
-      "--title=Gemiprint • Senin.com",
+      "--title=gemiprint • Senin.com",
       "--add-entry=Nama pengguna",
       "--add-password=Kata sandi",
       "--separator=\x1f",
@@ -73,7 +73,7 @@ export async function jalankan(
       throw new Pesan("Gagal masuk.");
     lokal(
       "secret-tool",
-      ["store", "--label=Gemiprint Senin.com", ...atribut],
+      ["store", "--label=gemiprint Senin.com", ...atribut],
       hasil.token,
     );
     return { ok: true };

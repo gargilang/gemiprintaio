@@ -456,7 +456,7 @@ fn ensure_sync_v2_schema(conn: &Connection) -> SqlResult<()> {
           deleted_at TEXT,
           client_mutation_id TEXT
         );
-        INSERT OR IGNORE INTO pengaturan_toko (id, nama_toko) VALUES ('default', 'Gemiprint');
+        INSERT OR IGNORE INTO pengaturan_toko (id, nama_toko) VALUES ('default', 'gemiprint');
 
         CREATE TABLE IF NOT EXISTS nsfp_pool (
           id TEXT PRIMARY KEY,

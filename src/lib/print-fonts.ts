@@ -1,5 +1,5 @@
 /**
- * Font branding Gemiprint + helper cetak browser (popup/iframe).
+ * Fon gemiprint dan alat bantu cetak peramban (jendela baru atau iframe).
  * Font diambil dari /public/assets/fonts — tidak bergantung font sistem.
  */
 

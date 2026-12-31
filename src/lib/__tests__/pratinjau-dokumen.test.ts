@@ -91,7 +91,7 @@ describe("pratinjau-dokumen", () => {
     zip.file(
       "ppt/slides/slide1.xml",
       `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-        <a:p><a:r><a:t>Katalog Gemiprint</a:t></a:r></a:p>
+        <a:p><a:r><a:t>Katalog gemiprint</a:t></a:r></a:p>
         <a:p><a:r><a:t>Edisi 2026</a:t></a:r></a:p>
       </p:sld>`,
     );
@@ -103,7 +103,7 @@ describe("pratinjau-dokumen", () => {
     expect(hasil.slide).toHaveLength(2);
     expect(hasil.slide[0]).toMatchObject({
       nomor: 1,
-      judul: "Katalog Gemiprint",
+      judul: "Katalog gemiprint",
       butir: ["Edisi 2026"],
     });
     expect(hasil.slide[1]).toMatchObject({
@@ -132,8 +132,8 @@ describe("pratinjau-dokumen", () => {
   });
 
   it("mengurai dan memotong berkas teks yang terlalu panjang", () => {
-    const kecil = uraiTeks(new TextEncoder().encode("Halo Gemiprint"));
-    expect(kecil).toEqual({ teks: "Halo Gemiprint", terpotong: false });
+    const kecil = uraiTeks(new TextEncoder().encode("Halo gemiprint"));
+    expect(kecil).toEqual({ teks: "Halo gemiprint", terpotong: false });
 
     const besar = uraiTeks(new TextEncoder().encode("x".repeat(60_000)));
     expect(besar.terpotong).toBe(true);

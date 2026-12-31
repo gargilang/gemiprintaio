@@ -22,7 +22,7 @@
 Some agents have extra skills/workflows (brainstorming, planning, structured execution, TDD, systematic debugging, code review). These raise quality but cost tokens, so match them to task size.
 
 **Big / complex tasks** (new feature across many files, architectural change, ambiguous or multi-step request, risky refactor): use a structured approach even if not asked.
-- Intent/design still unclear → brainstorm first.
+- Intent/design still unclear → clarify the design first.
 - Confirmed multi-step work → write a plan, then execute it.
 - Bug / failing test / unexpected behavior → systematic debugging before proposing a fix.
 - New feature/bugfix → use test-driven development when a suitable test framework exists.
@@ -32,26 +32,10 @@ Some agents have extra skills/workflows (brainstorming, planning, structured exe
 
 ## Execution preferences
 
-When executing a `writing-plans` plan:
-- **Use subagent-driven development** (`subagent-driven-development` skill) — fresh subagent per task, review between tasks.
-- **Create an isolated git worktree first** — use `using-git-worktrees` skill before executing any plan. Never work directly on `main`.
-- **Run parallel agents** when tasks have no shared state or sequential dependencies. Sequential tasks run one by one.
-- **Code review after every task** — use `requesting-code-review` and `receiving-code-review` skills so each task meets superpowers quality standards before committing.
-- Subagents should also invoke relevant skills (`test-driven-development` for new code, `systematic-debugging` for bugs, `verification-before-completion` before claiming done).
-
-## Agent skills (`.agents/skills/`)
-
-Reusable skills live in `.agents/skills/` (project-local, committed to git) and are picked up by any agent that supports the `SKILL.md` format — Zed, Kiro, OpenCode, Claude, etc. Each skill is a folder with a `SKILL.md` (frontmatter `name` + `description`) plus optional `references/` and `scripts/`.
-
-**How skills get triggered:** a skill is NOT a slash command. The agent reads each skill's `description` and invokes the matching skill via its skill tool when a request fits. So you trigger brainstorming by saying "help me brainstorm feature X" — not by typing `/brainstorming`. (Exception: `graphify` also honors an explicit `/graphify` typed by the user.)
-
-Installed skills:
-
-- **superpowers** (from github.com/obra/superpowers) — workflow skills: `brainstorming`, `writing-plans`, `executing-plans`, `subagent-driven-development`, `dispatching-parallel-agents`, `test-driven-development`, `systematic-debugging`, `requesting-code-review`, `receiving-code-review`, `verification-before-completion`, `using-git-worktrees`, `finishing-a-development-branch`, `writing-skills`, `using-superpowers`. These are the structured workflows referenced in "Scale effort to task size" above. Scale them to task size — skip them for trivial tasks.
-- **graphify** (from github.com/safishamsi/graphify) — knowledge-graph query/build over the codebase. See the `## graphify` section below.
-- **supabase**, **supabase-postgres-best-practices** — Supabase + Postgres guidance.
-
-These skills are meant to be used **by default** to keep agents efficient: prefer `graphify` for codebase questions, and reach for the superpowers workflow skills on non-trivial work. They cost tokens, so match them to task size per the rules above.
+- Work on an isolated branch in a git worktree. Never implement changes directly on main.
+- Use parallel agents for independent tasks when available. Review and verify each task before committing.
+- Use available project tools when they help. No particular plugin is required.
+- For database work, see the project-local `supabase` and `supabase-postgres-best-practices` skills.
 
 ## Tools and access (use without asking)
 
@@ -161,7 +145,7 @@ You have grep/file-search and file reads. No tool is mandatory. Pick whichever r
 Rough guide (use judgment, not dogma):
 
 - **Local / known target** (rename a string, swap a logo/asset, edit one known file, find an exact symbol): grep/file-search/read is usually cheapest. Go straight to it.
-- **Relational / impact / architecture** ("what calls X and what breaks if I change it", "trace the flow from POS to the cashbook", "which files touch this column"): start with a targeted search, then read the key files. If the repo has a knowledge graph (e.g. `graphify-out/`), it can return a small subgraph instead of many full-file reads — use it when available and cheapest.
+- **Relational / impact / architecture** ("what calls X and what breaks if I change it", "trace the flow from POS to the cashbook", "which files touch this column"): start with a targeted search, then read the key files.
 - **Mixed**: a quick search to localize, then a targeted read/grep to confirm the exact line, is often the cheapest combined path.
 
 ## Iron rules — icons (SVG only, never emoji)
@@ -196,16 +180,3 @@ Pick the option that: matches existing patterns (search first), minimizes new in
 - `docs/SETUP.md` — fresh-machine developer setup.
 - `docs/supabase-local-development.md` — local Supabase workflow.
 - `docs/migrasi-singapura-dan-perbaikan.md` — DB migration to Singapore, migration collapse, Vercel configuration, and improvement candidates (SQLite/N+1).
-
-## graphify
-
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-When the user types `/graphify`, invoke the `skill` tool with `skill: "graphify"` before doing anything else.
-
-Rules:
-- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).

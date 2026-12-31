@@ -272,7 +272,7 @@ function cetakBagian(judul, daftar) {
 const temuan = audit();
 const total = Object.values(temuan).reduce((jumlah, daftar) => jumlah + daftar.length, 0);
 
-console.log("Audit bahasa Gemiprint");
+console.log("Audit bahasa gemiprint");
 console.log("=======================");
 console.log("Mode: read-only. Command ini tidak mengubah file.");
 

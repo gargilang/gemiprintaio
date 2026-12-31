@@ -114,7 +114,7 @@ const LANGKAH_CEPAT_TROUBLESHOOT = [
   "Buka menu Pengaturan → Notifikasi untuk melihat riwayat pesan Gagal beserta halaman asal, waktu kejadian, dan kode error (ERR-XXX).",
   "Klik langsung badge kode ERR-XXX pada baris notifikasi untuk membuka penjelasan penyebab dan solusinya di halaman ini.",
   "Untuk kendala login/izin (ERR-401 / ERR-403), pastikan akun sudah diaktifkan Admin dan perannya sesuai kebutuhan pekerjaan.",
-  "Untuk kendala unggah/unduh lampiran Senin.com (ERR-DRV), minta Admin cek `/senin/penyimpanan` dan pastikan folder `Gemiprint AIO - Senin.com` di Google Drive tetap bersifat privat.",
+  "Untuk kendala unggah/unduh lampiran Senin.com (ERR-DRV), minta Admin cek `/senin/penyimpanan` dan pastikan folder `gemiprint AIO - Senin.com` di Google Drive tetap bersifat privat.",
 ];
 
 export default function HalamanDokumentasi() {

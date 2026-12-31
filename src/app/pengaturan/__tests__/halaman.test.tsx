@@ -101,7 +101,7 @@ const SHOP_FIXTURE = {
   website: "www.gemiprint.com",
   bank_nama: "BCA",
   bank_nomor: "1234567890",
-  bank_atas_nama: "PT Gemiprint",
+  bank_atas_nama: "PT gemiprint",
   catatan_faktur: "Catatan faktur",
   catatan_struk: "Catatan struk",
   npwp: "012345678901234",

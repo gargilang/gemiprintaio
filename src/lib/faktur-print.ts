@@ -1,14 +1,11 @@
 /**
- * A4 sales invoice ("Faktur") generator.
+ * Membuat faktur penjualan ukuran A4 sesuai nota fisik gemiprint.
+ * Kop berwarna sian dan biru tua memuat logo serta kontak toko. Tabel barang
+ * memakai tanda air logo. Bagian bawah berisi tanda tangan, informasi transfer
+ * BCA, total tagihan, pembayaran, dan sisa tagihan.
  *
- * Mirrors the physical Gemiprint nota: cyan/navy header with logo + contact
- * info, an item table with NO/NAMA BARANG/UKURAN/QTY/HARGA/JUMLAH
- * columns and a faint logo watermark behind it, then a footer with
- * "Hormat Kami" signature, BCA transfer info, and TOTAL/BAYAR/SISA totals.
- *
- * Output is plain HTML; printing uses the same popup-window-with-iframe-fallback
- * pattern as `thermal-print.ts`. The browser handles rasterization, so users
- * can pick "Save as PDF" from the print dialog if they want a file.
+ * Hasil HTML dicetak melalui jendela baru atau iframe seperti di thermal-print.ts.
+ * Pengguna dapat menyimpan PDF lewat dialog cetak peramban.
  */
 
 import { formatJakartaDate, formatRupiahPlain } from "@/lib/format-id";
@@ -930,7 +927,7 @@ export type PurchaseOrderPrintData = {
   shop?: FakturData["shop"];
 };
 
-/** HTML cetak Pesanan Pembelian — layout sama dengan faktur penjualan Gemiprint. */
+/** HTML cetak Pesanan Pembelian — tata letak sama dengan faktur penjualan gemiprint. */
 export function generatePurchaseOrderHTML(
   data: PurchaseOrderPrintData,
 ): string {

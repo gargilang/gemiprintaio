@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pasang font branding Gemiprint ke profil pengguna (Linux).
+# Pasang fon gemiprint ke profil pengguna (Linux).
 # Font asli ada di public/assets/fonts — dipakai web app & cetak browser.
 
 set -euo pipefail
@@ -24,7 +24,7 @@ install -m 0644 \
 
 if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -fv "$FONT_DEST" >/dev/null
-  echo "Font Gemiprint terpasang di $FONT_DEST (fc-cache diperbarui)."
+  echo "Font gemiprint terpasang di $FONT_DEST (fc-cache diperbarui)."
 else
   echo "Font disalin ke $FONT_DEST. Jalankan: fc-cache -fv ~/.local/share/fonts"
 fi

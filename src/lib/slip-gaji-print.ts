@@ -1,5 +1,5 @@
 /**
- * Generator slip gaji karyawan dengan layout branding Gemiprint
+ * Pembuat slip gaji karyawan dengan tata letak gemiprint
  * (mengikuti faktur-print / surat-jalan-print: logo, font Bauhaus 93 + TW Cen MT,
  * warna navy/cyan, tabel bergaris, kotak total).
  *
@@ -86,7 +86,7 @@ function resolvePrintAssetOrigin(explicit?: string): string {
   return "";
 }
 
-/** @font-face branding Gemiprint — sama dengan faktur-print.ts */
+/** @font-face gemiprint — sama dengan faktur-print.ts */
 function renderGemiprintFontFaces(assetOrigin: string): string {
   const fontBase = assetOrigin
     ? `${assetOrigin}/assets/fonts`

@@ -137,7 +137,7 @@ async function folderPrivat(headers: { Authorization: string }) {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: "Gemiprint AIO - Senin.com",
+        name: "gemiprint AIO - Senin.com",
         mimeType: folderDrive,
         appProperties: { gemiprint: penanda },
       }),

@@ -1,6 +1,6 @@
 /**
  * Generator HTML Laporan Manajemen Bulanan A4 portrait.
- * Desain konsisten dengan faktur Gemiprint: logo SVG, Bauhaus 93 italic,
+ * Desain konsisten dengan faktur gemiprint: logo SVG, Bauhaus 93 italic,
  * TW Cen MT, palette navy #0a1b3d + cyan #00AFEF.
  * Output: HTML standalone, bisa dibuka di popup/iframe → window.print().
  */
