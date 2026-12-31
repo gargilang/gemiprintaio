@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { operasiUntuk } from "../katalog";
+import { bolehLangsung, operasiUntuk } from "../katalog";
 
 test("setiap metode API usaha memiliki aturan unik dan halaman aplikasi yang tersedia", () => {
   const daftar = operasiUntuk("admin");
@@ -142,4 +142,34 @@ test("matriks jumlah operasi yang dapat dijalankan MCP per peran", () => {
     user: { baca: 10, tinjau: 2, aplikasi: 20 },
     demo: { baca: 0, tinjau: 0, aplikasi: 0 },
   });
+});
+
+test("persetujuan bertingkat memisahkan aksi langsung, uang/stok, dan hapus", () => {
+  // Tier 1: langsung tersimpan
+  expect(bolehLangsung("POST", "/api/pelanggan", { nama: "Budi" })).toBe(true);
+  expect(bolehLangsung("PUT", "/api/vendors", { nama_perusahaan: "Cello" })).toBe(true);
+  expect(bolehLangsung("POST", "/api/senin", { aksi: "buat", judul: "Cek" })).toBe(true);
+  expect(bolehLangsung("PATCH", "/api/surat-jalan/[id]", { status: "TERKIRIM" })).toBe(true);
+  expect(bolehLangsung("PATCH", "/api/produksi/[id]", { status: "DIPROSES" })).toBe(true);
+  expect(bolehLangsung("POST", "/api/pesanan-pembelian", { status: "DRAFT" })).toBe(true);
+  expect(bolehLangsung("POST", "/api/penawaran", {})).toBe(true);
+  expect(bolehLangsung("POST", "/api/inventori/opname", {})).toBe(true);
+
+  // Tier 2: uang, stok, non-draf wajib tautan persetujuan
+  expect(bolehLangsung("POST", "/api/pos/sales", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/pembelian", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/keuangan/cash-book", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/penggajian/pinjaman", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/inventori/konversi-rol", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/pesanan-pembelian", { status: "SENT" })).toBe(false);
+  expect(bolehLangsung("POST", "/api/pesanan-pembelian/[id]/terima", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/penawaran/[id]/konversi", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/inventori/opname/[id]/posting", {})).toBe(false);
+
+  // Tier 3: semua DELETE, hapus Senin.com, dan retur wajib tautan persetujuan
+  expect(bolehLangsung("DELETE", "/api/pelanggan", {})).toBe(false);
+  expect(bolehLangsung("DELETE", "/api/surat-jalan/[id]", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/senin", { aksi: "hapus", id: "1" })).toBe(false);
+  expect(bolehLangsung("POST", "/api/retur-penjualan", {})).toBe(false);
+  expect(bolehLangsung("POST", "/api/retur-pembelian", {})).toBe(false);
 });

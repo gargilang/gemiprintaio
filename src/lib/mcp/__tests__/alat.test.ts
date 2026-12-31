@@ -3,22 +3,25 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { daftarAlat } from "../alat";
-import { tautanTugas } from "../tugas";
-import { ambilPapan } from "@/lib/services/senin-service";
+import { ambilPapan, catatAksi } from "@/lib/services/senin-service";
 import { getMaterials } from "@/lib/services/materials-service";
 import { listBusinessActors } from "@/lib/services/business-actor-service";
+import { cekDuplikatOperasiTerbaru } from "../sekali";
 
 // Alat draf diuji secara terpisah oleh pengujian stdio Node.js.
 jest.mock("../../../../scripts/mcp/draf.mjs", () => ({
   daftarDraf: jest.fn(),
 }));
-jest.mock(
-  "../tugas",
-  () => ({
-    tautanTugas: jest.fn(async () => "https://app.gemiprint.com/tinjau"),
+jest.mock("@/lib/auth-guard-server", () => ({
+  requireNotDemo: jest.fn(async (s: { role: string }) => {
+    if (s.role === "demo") throw new Error("Akun demo ditolak");
+    return s;
   }),
-  { virtual: true },
-);
+}));
+jest.mock("../sekali", () => ({
+  cekDuplikatOperasiTerbaru: jest.fn(async () => false),
+  catatJejakOperasi: jest.fn(async () => undefined),
+}));
 jest.mock("@/lib/services/senin-service", () => ({
   ambilPapan: jest.fn(async () => ({
     ruang: [{ id: "umum", nama: "Umum", privat: false, anggota: ["rahasia"] }],
@@ -28,6 +31,7 @@ jest.mock("@/lib/services/senin-service", () => ({
       { id: "3", ruang: "lain" },
     ],
   })),
+  catatAksi: jest.fn(async () => "tugas-baru-1"),
 }));
 jest.mock("@/lib/services/vendors-service", () => ({
   getVendors: jest.fn(async () => [
@@ -139,19 +143,27 @@ it("tidak mengirim galat layanan atau memuat stok untuk peran tanpa akses", asyn
   const staf = await mulai("staff");
   expect(await staf("periksa_stok", { nama: "Flexi" })).toBeNull();
 });
-it("hanya menampilkan ruang akun sendiri dan menyiapkan tautan persetujuan", async () => {
+it("hanya menampilkan ruang akun sendiri dan langsung menyimpan tugas Senin.com", async () => {
   const staf = await mulai("staff");
   expect(await staf("daftar_ruang_senin")).toEqual([
     { id: "umum", nama: "Umum", privat: false },
   ]);
   expect(await staf("daftar_tugas_senin", { ruang: "umum" })).toHaveLength(1);
   const tugas = { ruang: "umum", judul: "Neon", isi: "Hubungi Dede" };
-  expect(tautanTugas).not.toHaveBeenCalled();
   expect(await staf("buat_tugas_senin", tugas)).toMatchObject({
-    tersimpan: false,
+    tersimpan: true,
+    eksekusi: "langsung",
+    id: "tugas-baru-1",
   });
-  expect(tautanTugas).toHaveBeenCalledWith({ uid: "u", role: "staff" }, tugas);
+  expect(catatAksi).toHaveBeenCalledWith(
+    { uid: "u", role: "staff" },
+    expect.objectContaining({ aksi: "buat", ...tugas }),
+  );
   expect(ambilPapan).toHaveBeenCalledWith({ uid: "u", role: "staff" });
+
+  // Cegah duplikat otomatis dalam jendela 10 menit.
+  jest.mocked(cekDuplikatOperasiTerbaru).mockResolvedValueOnce(true);
+  expect(await staf("buat_tugas_senin", tugas)).toBeNull();
 });
 
 it("mengikuti izin menu operator dan kasir", async () => {

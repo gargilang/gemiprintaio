@@ -2,9 +2,10 @@ import "server-only";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { createSessionWithUser, type SessionPayload } from "@/lib/session";
-import { operasiUntuk } from "./katalog";
+import { bolehLangsung, operasiUntuk } from "./katalog";
 import { siapkanOperasi } from "./operasi";
 import { panduanUntukPeran } from "./panduan";
+import { catatJejakOperasi, cekDuplikatOperasiTerbaru } from "./sekali";
 import { tautanOperasi } from "./tugas";
 
 const hasil = (data: unknown, isError = false) => ({
@@ -64,7 +65,7 @@ export function daftarApi(server: McpServer, sesi: SessionPayload) {
     "daftar_operasi",
     {
       description:
-        "Temukan operasi API gemiprint sesuai peran akun aktif. Gunakan baca_api untuk mode 'baca', siapkan_perubahan untuk mode 'tinjau', dan panduan_operasi untuk skema bidang serta alur bisnis. Untuk mode 'aplikasi', arahkan pengguna membuka halaman di https://app.gemiprint.com.",
+        "Temukan operasi API gemiprint sesuai peran akun aktif. Field 'eksekusi' menunjukkan: 'baca' (gunakan baca_api), 'langsung' (otomatis tersimpan lewat siapkan_perubahan tanpa tautan), 'tinjau' (butuh tautan persetujuan 10 menit untuk uang/stok/hapus), atau 'aplikasi' (buka https://app.gemiprint.com).",
       inputSchema: { cari: z.string().max(80).optional() },
       annotations: baca,
     },
@@ -82,14 +83,14 @@ export function daftarApi(server: McpServer, sesi: SessionPayload) {
     "panduan_operasi",
     {
       description:
-        "Baca dokumentasi terstruktur API gemiprint, aturan bisnis (dimensi rol, periode akuntansi, maklon, kasbon), serta contoh bidang JSON sesuai peran akun aktif. Panggil sebelum menyusun permintaan siapkan_perubahan.",
+        "Baca dokumentasi terstruktur API gemiprint, aturan bisnis (tier persetujuan otomatis vs tinjauan, dimensi rol, periode akuntansi, maklon, kasbon), serta contoh bidang JSON sesuai peran akun aktif. Panggil sebelum menyusun permintaan siapkan_perubahan.",
       inputSchema: {
         topik: z
           .string()
           .max(60)
           .optional()
           .describe(
-            "Saring topik, mis. penjualan_maklon, pembelian_rol, konversi_rol, kasbon_karyawan, buku_kas_manual, produksi_pengambilan, senin.",
+            "Saring topik, mis. penjualan_maklon, pembelian_rol, konversi_rol, kasbon_karyawan, buku_kas_manual, produksi_pengambilan, senin, pesanan_pembelian, penawaran, surat_jalan, retur, opname_stok.",
           ),
         jalur: z
           .string()
@@ -160,7 +161,7 @@ export function daftarApi(server: McpServer, sesi: SessionPayload) {
       "siapkan_perubahan",
       {
         description:
-          "Siapkan tautan persetujuan untuk perubahan data JSON berdasarkan daftar_operasi dan panduan_operasi. Jangan mengarang bidang atau ID. Data belum tersimpan sampai pengguna membuka tautan dan menyetujuinya di https://app.gemiprint.com.",
+          "Jalankan perubahan data JSON berdasarkan daftar_operasi dan panduan_operasi (persetujuan bertingkat). Tugas harian berisiko rendah (Senin.com non-hapus, status SPK/pengambilan, surat jalan non-hapus, tambah/ubah pelanggan & vendor, draf PO/penawaran/opname, notifikasi) LANGSUNG tersimpan dan mengembalikan tersimpan=true. Transaksi uang, stok, retur, karyawan, dan semua DELETE mengembalikan tautan persetujuan 10 menit (tersimpan=false).",
         inputSchema: {
           ...masukan,
           metode: z.enum(["POST", "PUT", "PATCH", "DELETE"]),
@@ -171,9 +172,72 @@ export function daftarApi(server: McpServer, sesi: SessionPayload) {
       async ({ jalur, metode, parameter = {}, kueri = {}, isi = {} }) => {
         try {
           const data = { jalur, metode, parameter, kueri, isi };
-          siapkanOperasi(sesi.role, data, "tinjau");
+          const { url } = siapkanOperasi(sesi.role, data, "tinjau");
+
+          // Tier 1: Eksekusi langsung untuk operasi harian berisiko rendah.
+          if (bolehLangsung(metode, jalur, isi)) {
+            const duplikat = await cekDuplikatOperasiTerbaru(
+              sesi.uid,
+              metode,
+              url,
+              isi,
+            );
+            if (duplikat) {
+              return hasil(
+                {
+                  tersimpan: false,
+                  duplikat: true,
+                  pesan:
+                    "Permintaan yang persis sama sudah dijalankan dalam 10 menit terakhir. Periksa data terlebih dahulu untuk menghindari duplikasi.",
+                },
+                true,
+              );
+            }
+            const token = await createSessionWithUser(
+              { ...sesi, nama_pengguna: sesi.nama_pengguna ?? "" },
+              { skipCookie: true },
+            );
+            const r = await fetch(url, {
+              method: metode,
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: "Bearer " + token,
+              },
+              body: JSON.stringify(isi),
+              cache: "no-store",
+              redirect: "error",
+              signal: AbortSignal.timeout(25000),
+            });
+            const isJson = r.headers
+              .get("content-type")
+              ?.includes("application/json");
+            const badan = isJson ? await r.json().catch(() => null) : null;
+            if (!r.ok) {
+              return hasil(
+                {
+                  tersimpan: false,
+                  status: r.status,
+                  galat:
+                    badan && typeof badan === "object" && "error" in badan
+                      ? (badan as { error: unknown }).error
+                      : "Permintaan gagal diproses.",
+                },
+                true,
+              );
+            }
+            await catatJejakOperasi(sesi.uid, metode, url, isi).catch(() => {});
+            return hasil({
+              tersimpan: true,
+              eksekusi: "langsung",
+              status: r.status,
+              data: badan ? ringkas(badan, 0).isi : null,
+            });
+          }
+
+          // Tier 2 & 3: Uang, stok, retur, karyawan, atau DELETE wajib tautan persetujuan.
           return hasil({
             tersimpan: false,
+            eksekusi: "tinjau",
             tautan: await tautanOperasi(sesi, data),
             berlaku_menit: 10,
             petunjuk:

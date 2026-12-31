@@ -2,6 +2,8 @@ import "server-only";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { canAccessPath } from "@/components/menuConfig";
+import { requireNotDemo } from "@/lib/auth-guard-server";
+import { skemaSenin } from "@/lib/schemas/senin";
 import type { SessionPayload } from "@/lib/session";
 import {
   listActorRoles,
@@ -11,10 +13,10 @@ import { getPelanggan } from "@/lib/services/customers-service";
 import { listKatalogMaklon } from "@/lib/services/katalog-maklon-service";
 import { getMaterials } from "@/lib/services/materials-service";
 import { getProductionOrders } from "@/lib/services/production-service";
-import { ambilPapan } from "@/lib/services/senin-service";
+import { ambilPapan, catatAksi } from "@/lib/services/senin-service";
 import { getVendors } from "@/lib/services/vendors-service";
 import { daftarDraf } from "../../../scripts/mcp/draf.mjs";
-import { tautanTugas } from "./tugas";
+import { catatJejakOperasi, cekDuplikatOperasiTerbaru } from "./sekali";
 
 const nama = z.string().trim().min(2).max(100);
 const ruang = z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/);
@@ -223,7 +225,7 @@ export function daftarAlat(server: McpServer, sesi: SessionPayload) {
     "buat_tugas_senin",
     {
       description:
-        "Siapkan tautan persetujuan tugas Senin.com. Gunakan satu baris per kolom. Hindari informasi sensitif. Kiriman belum terbit sampai disetujui pengguna.",
+        "Buat tugas baru langsung di Senin.com (tersimpan otomatis tanpa tautan persetujuan). Gunakan satu baris per kolom dan hindari informasi sensitif.",
       inputSchema: {
         ruang,
         judul: z.string().trim().min(1).max(100),
@@ -232,11 +234,35 @@ export function daftarAlat(server: McpServer, sesi: SessionPayload) {
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
     (tugas) =>
-      jawab(async () => ({
-        tersimpan: false,
-        tautan: await tautanTugas(sesi, tugas),
-        petunjuk:
-          "Masuk ke situs gemiprint dengan akun yang sama. Buka tautan dalam 10 menit untuk meninjau dan menyetujui kiriman.",
-      })),
+      jawab(async () => {
+        await requireNotDemo(sesi);
+        const papan = await ambilPapan(sesi);
+        const targetRuang = papan.ruang.find((r) => r.id === tugas.ruang);
+        if (!targetRuang || papan.hanyaBaca) {
+          throw new Error("Ruang tidak tersedia.");
+        }
+        const duplikat = await cekDuplikatOperasiTerbaru(
+          sesi.uid,
+          "POST",
+          "senin:buat",
+          tugas,
+        );
+        if (duplikat) {
+          throw new Error("Tugas identik baru saja dibuat.");
+        }
+        const aksi = skemaSenin.parse({ aksi: "buat", ...tugas });
+        const id = await catatAksi(sesi, aksi);
+        await catatJejakOperasi(sesi.uid, "POST", "senin:buat", tugas).catch(
+          () => {},
+        );
+        return {
+          tersimpan: true,
+          eksekusi: "langsung",
+          id,
+          ruang: targetRuang.nama,
+          judul: tugas.judul,
+          petunjuk: "Tugas berhasil diterbitkan di Senin.com.",
+        };
+      }),
   );
 }

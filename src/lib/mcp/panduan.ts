@@ -22,14 +22,14 @@ export interface AlurKerjaBisnis {
 }
 
 const ATURAN_BISNIS_UMUM = [
-  "Semua perubahan data (POST/PUT/PATCH/DELETE) melalui siapkan_perubahan atau buat_tugas_senin HANYA membuat tautan persetujuan 10 menit. Data belum tersimpan sampai pengguna membuka tautan dan menekan tombol setuju di https://app.gemiprint.com.",
+  "Sistem persetujuan bertingkat (3 tier): (1) Tugas harian berisiko rendah (buat_tugas_senin, POST /api/senin non-hapus, update status SPK/pengambilan, surat jalan non-hapus, tambah/ubah pelanggan & vendor, draf PO/penawaran/opname, notifikasi) LANGSUNG tersimpan tanpa tautan persetujuan. (2) Uang, stok, konversi rol, kasbon, buku kas, penggajian, retur, penerimaan PO, dan konversi penawaran wajib tautan persetujuan 10 menit. (3) Semua DELETE dan aksi hapus Senin.com wajib tautan persetujuan.",
   "Jangan pernah mengarang ID (pelanggan_id, barang_id, vendor_id, actor_id, source_roll_variant_id, ruang). Selalu cari dahulu lewat cari_data, periksa_stok, daftar_ruang_senin, atau baca_api.",
-  "Jika cari_data mengembalikan lebih dari satu kecocokan atau nominal/metode bayar belum disebut, tanyakan klarifikasi singkat ke pengguna sebelum membuat tautan persetujuan.",
-  "Jangan pernah mengisi dibuat_oleh, uid, password, atau token pada isi permintaan. Identitas pencatat selalu diturunkan server dari sesi pengguna yang menyetujui.",
+  "Jika cari_data mengembalikan lebih dari satu kecocokan atau nominal/metode bayar belum disebut, tanyakan klarifikasi singkat ke pengguna sebelum menjalankan perubahan.",
+  "Jangan pernah mengisi dibuat_oleh, uid, password, atau token pada isi permintaan. Identitas pencatat selalu diturunkan server dari sesi pengguna.",
   "Untuk barang berdimensi / rol (butuh_dimensi_status = 1), urutan masukan selalu Lebar × Panjang dalam meter, dan jumlah (m²) = jumlah_roll × panjang × lebar.",
   "Format tanggal selalu YYYY-MM-DD (mis. 2026-12-31). Transaksi pada periode akuntansi yang sudah ditutup akan ditolak server.",
   "Jangan pernah menulis token [REF:...] palsu pada keperluan buku kas. Pembayaran hutang, piutang, kasbon, dan pembelian sudah otomatis mencatat buku kas melalui endpoint modul masing-masing.",
-  "Jangan ulangi pembuatan tautan persetujuan yang sama kecuali pengguna memastikan percobaan sebelumnya gagal atau belum tercatat (cek terlebih dahulu lewat baca_api).",
+  "Jika panggilan langsung atau tautan gagal, periksa data lewat baca_api sebelum mengulangi agar tidak terjadi transaksi ganda.",
 ];
 
 const ALUR_KERJA: AlurKerjaBisnis[] = [

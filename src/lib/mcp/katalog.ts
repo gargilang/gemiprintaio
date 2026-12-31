@@ -3,13 +3,91 @@ import { canAccessPath } from "@/components/menuConfig";
 
 type Mode = "baca" | "tinjau" | "aplikasi";
 type Metode = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type TingkatEksekusi = "baca" | "langsung" | "tinjau" | "aplikasi";
 export type Operasi = {
   jalur: string;
   metode: Metode;
   halaman: string;
   mode: Mode;
+  eksekusi: TingkatEksekusi;
   keterangan: string;
 };
+
+// Daftar jalur berisiko rendah yang boleh langsung disimpan tanpa tautan persetujuan.
+// Semua DELETE, uang, stok, retur, pembatalan, posting opname, dan karyawan tetap wajib tautan tinjau.
+const LANGSUNG_SELALU = new Set<string>([
+  "POST /api/notifikasi",
+  "POST /api/pelanggan",
+  "PUT /api/pelanggan",
+  "POST /api/vendors",
+  "PUT /api/vendors",
+  "POST /api/keranjang-tersimpan",
+  "POST /api/keranjang-tersimpan/[id]/jadikan-penawaran",
+  "POST /api/produksi",
+  "PATCH /api/produksi/[id]",
+  "PATCH /api/produksi/items/[itemId]",
+  "POST /api/produksi/[id]/siap-diambil",
+  "POST /api/produksi/pengambilan/[orderId]/sudah-diambil",
+  "POST /api/surat-jalan",
+  "PUT /api/surat-jalan/[id]",
+  "PATCH /api/surat-jalan/[id]",
+  "POST /api/inventori/opname",
+  "PUT /api/inventori/opname/[id]",
+]);
+
+// Jalur yang hanya boleh langsung disimpan untuk isi/status tertentu (non-destruktif / draf).
+export function bolehLangsung(
+  metode: string,
+  jalur: string,
+  isi?: Record<string, unknown>,
+): boolean {
+  if (metode === "GET" || metode === "DELETE") return false;
+  const kunci = `${metode} ${jalur}`;
+  if (LANGSUNG_SELALU.has(kunci)) return true;
+
+  if (kunci === "POST /api/senin") {
+    const aksi = typeof isi?.aksi === "string" ? isi.aksi : "";
+    return aksi !== "" && aksi !== "hapus";
+  }
+
+  if (
+    kunci === "POST /api/pesanan-pembelian" ||
+    kunci === "PUT /api/pesanan-pembelian/[id]" ||
+    kunci === "POST /api/penawaran" ||
+    kunci === "PUT /api/penawaran/[id]"
+  ) {
+    const status = typeof isi?.status === "string" ? isi.status : "DRAFT";
+    return status === "DRAFT";
+  }
+
+  if (
+    kunci === "PATCH /api/pesanan-pembelian/[id]" ||
+    kunci === "PATCH /api/penawaran/[id]"
+  ) {
+    const status = typeof isi?.status === "string" ? isi.status : "";
+    return status === "DRAFT" || status === "SENT";
+  }
+
+  return false;
+}
+
+function tingkatEksekusi(metode: Metode, jalur: string, mode: Mode): TingkatEksekusi {
+  if (mode !== "tinjau") return mode;
+  const kunci = `${metode} ${jalur}`;
+  if (
+    LANGSUNG_SELALU.has(kunci) ||
+    kunci === "POST /api/senin" ||
+    kunci === "POST /api/pesanan-pembelian" ||
+    kunci === "PUT /api/pesanan-pembelian/[id]" ||
+    kunci === "PATCH /api/pesanan-pembelian/[id]" ||
+    kunci === "POST /api/penawaran" ||
+    kunci === "PUT /api/penawaran/[id]" ||
+    kunci === "PATCH /api/penawaran/[id]"
+  ) {
+    return "langsung";
+  }
+  return "tinjau";
+}
 
 const admin = ["admin"];
 const pengelola = [...admin, "manager"];
@@ -193,6 +271,7 @@ export function operasiUntuk(role: string): Operasi[] {
           metode: metode as Metode,
           halaman,
           mode,
+          eksekusi: tingkatEksekusi(metode as Metode, jalur, mode),
           keterangan,
         });
       }

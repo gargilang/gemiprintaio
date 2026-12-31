@@ -71,10 +71,12 @@ Saat pertama kali digunakan, Antigravity otomatis menemukan metadata OAuth dari 
 2. **Penegakan izin di sisi server:**
    - Staf, Kasir, Operator, dan User tidak dapat melihat maupun mencatat transaksi manual Keuangan, Penggajian, Kasbon, atau Pengelolaan Finishing — baik lewat MCP maupun panggilan API langsung (ditolak dengan HTTP 403).
    - Akun `demo`, akun nonaktif, dan peran tidak dikenal ditolak sepenuhnya.
-3. **Konfirmasi wajib sebelum perubahan data:**
-   - Seluruh operasi tulis (`POST`, `PUT`, `PATCH`, `DELETE`) melalui `siapkan_perubahan` atau `buat_tugas_senin` hanya menghasilkan **tautan persetujuan terenkripsi (JWE A256GCM)** yang berlaku **10 menit**, terikat ke akun & peran pembuatnya, dan hanya dapat dijalankan **sekali**.
-   - Halaman persetujuan menampilkan ringkasan dalam bahasa Indonesia (format Rupiah, tabel bidang utama, dan JSON mentah yang dapat dibuka) serta peringatan otomatis jika permintaan yang identik baru saja dijalankan dalam 10 menit terakhir untuk mencegah transaksi ganda.
-   - `dibuat_oleh` selalu diturunkan dari sesi akun yang menyetujui, tidak pernah dari masukan AI.
+3. **Persetujuan bertingkat (3 tier):**
+   - **Otomatis langsung tersimpan (tanpa tautan):** tugas harian berisiko rendah seperti `buat_tugas_senin`, `POST /api/senin` (selain `hapus`), update status SPK/pengambilan, surat jalan (`POST/PUT/PATCH`), tambah/ubah pelanggan & vendor, notifikasi, keranjang tersimpan, serta draf PO/penawaran/opname stok. Tetap dilengkapi pencegahan duplikat 10 menit.
+   - **Wajib tautan persetujuan 10 menit (JWE A256GCM):** seluruh transaksi uang, stok, penjualan/maklon POS, pembayaran hutang/piutang, penerimaan PO, konversi penawaran, konversi rol, kasbon, buku kas, penggajian, retur, dan posting opname stok.
+   - **Selalu wajib tautan persetujuan:** seluruh operasi `DELETE` dan `POST /api/senin` dengan `aksi: "hapus"`.
+   - Halaman persetujuan menampilkan ringkasan dalam bahasa Indonesia (format Rupiah, tabel bidang utama, dan JSON mentah yang dapat dibuka) serta peringatan otomatis jika permintaan yang identik baru saja dijalankan dalam 10 menit terakhir.
+   - `dibuat_oleh` selalu diturunkan dari sesi akun pengguna, tidak pernah dari masukan AI.
 
 ## Alat MCP yang Tersedia
 
