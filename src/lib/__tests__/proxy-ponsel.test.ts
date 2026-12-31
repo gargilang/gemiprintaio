@@ -38,6 +38,20 @@ describe("Akses web dari ponsel", () => {
     expect(hasil.headers.get("x-middleware-next")).toBe("1");
   });
 
+  it("mengarahkan pengguna yang sudah masuk dari /auth/login langsung ke /beranda", async () => {
+    const hasil = await proxy(
+      permintaan("/auth/login", { cookie: "gp_session=sesi-uji" }),
+    );
+    expect(hasil.status).toBe(307);
+    expect(hasil.headers.get("location")).toBe("https://app.gemiprint.com/beranda");
+
+    // Sesi kedaluwarsa/tidak sah tetap menampilkan halaman masuk.
+    const kedaluwarsa = await proxy(
+      permintaan("/auth/login", { cookie: "gp_session=kadaluwarsa" }),
+    );
+    expect(kedaluwarsa.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("mengarahkan pengunjung tanpa sesi ke halaman masuk web", async () => {
     const hasil = await proxy(permintaan("/beranda"));
     expect(hasil.headers.get("location")).toBe("https://app.gemiprint.com/auth/login");

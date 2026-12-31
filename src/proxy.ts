@@ -126,6 +126,26 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request: { headers: bersih } });
   }
 
+  // Jika pengguna sudah memiliki sesi aktif di peramban, arahkan langsung ke /beranda
+  // agar klik "Masuk" atau kunjungan ke /auth/login tidak meminta login ulang.
+  if (
+    pathname === "/auth/login" &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    const secret = getSecret();
+    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    if (secret && token) {
+      try {
+        const { payload } = await jwtVerify(token, secret);
+        if (payload.uid && payload.role) {
+          return NextResponse.redirect(new URL("/beranda", request.url));
+        }
+      } catch {
+        // Sesi kedaluwarsa atau tidak valid; biarkan halaman masuk tampil.
+      }
+    }
+  }
+
   if (halamanInformasi(pathname) || isPublicPath(pathname)) {
     return applyApiCors(request, NextResponse.next());
   }
