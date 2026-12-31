@@ -22,7 +22,7 @@ test("setiap metode API usaha memiliki aturan unik dan halaman aplikasi yang ter
         (m) => m[1] + " " + jalur,
       );
     });
-  expect(nyata).toHaveLength(144);
+  expect(nyata).toHaveLength(177);
   expect(daftar.map((a) => a.metode + " " + a.jalur).sort()).toEqual(
     nyata.sort(),
   );
@@ -92,7 +92,7 @@ test("jalur sensitif dan kredensial tetap terbatas di aplikasi web", () => {
     tinjau: daftarAdmin.filter((a) => a.mode === "tinjau").length,
     aplikasi: daftarAdmin.filter((a) => a.mode === "aplikasi").length,
   };
-  expect(hitung).toEqual({ baca: 46, tinjau: 72, aplikasi: 26 });
+  expect(hitung).toEqual({ baca: 58, tinjau: 93, aplikasi: 26 });
 
   for (const a of daftarAdmin) {
     if (
@@ -134,11 +134,11 @@ test("matriks jumlah operasi yang dapat dijalankan MCP per peran", () => {
     user: ringkas("user"),
     demo: ringkas("demo"),
   }).toEqual({
-    admin: { baca: 46, tinjau: 72, aplikasi: 26 },
-    manager: { baca: 46, tinjau: 72, aplikasi: 22 },
-    staff: { baca: 31, tinjau: 23, aplikasi: 20 },
-    kasir: { baca: 27, tinjau: 21, aplikasi: 20 },
-    operator: { baca: 17, tinjau: 10, aplikasi: 20 },
+    admin: { baca: 58, tinjau: 93, aplikasi: 26 },
+    manager: { baca: 58, tinjau: 93, aplikasi: 22 },
+    staff: { baca: 41, tinjau: 27, aplikasi: 20 },
+    kasir: { baca: 34, tinjau: 25, aplikasi: 20 },
+    operator: { baca: 19, tinjau: 10, aplikasi: 20 },
     user: { baca: 10, tinjau: 2, aplikasi: 20 },
     demo: { baca: 0, tinjau: 0, aplikasi: 0 },
   });

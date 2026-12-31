@@ -90,15 +90,15 @@ Saat pertama kali digunakan, Antigravity otomatis menemukan metadata OAuth dari 
 | `daftar_ruang_senin` / `daftar_tugas_senin` / `buat_tugas_senin` | Membaca ruang & tugas Senin.com serta menyiapkan tautan persetujuan tugas baru. |
 | `draf_penjualan_maklon` / `draf_penerimaan_rol` / `draf_kasbon` | Kalkulator draf cepat sesuai hak akses peran (tidak menulis ke database). |
 
-## Matriks Cakupan Operasi per Peran (144 Operasi API Usaha)
+## Matriks Cakupan Operasi per Peran (177 Operasi API Usaha)
 
 | Peran | Baca via MCP | Tinjau & Jalankan via MCP | Total Aktif di MCP | Khusus Situs Web | Catatan Cakupan |
 |---|---:|---:|---:|---:|---|
-| **Admin** | 46 | 72 | **118** | 26 | Seluruh operasional, keuangan, kasbon, karyawan, penggajian, konversi rol, master data, dan Senin.com. |
-| **Manager** | 46 | 72 | **118** | 22 | Sama seperti Admin, kecuali pembuatan/penghapusan akun pengguna dan koneksi Google Drive (khusus Admin). |
-| **Staff** | 31 | 23 | **54** | 20 | Penjualan POS, piutang, barang, konversi rol, produksi, pengambilan, pelanggan, vendor, maklon, pembelian (baca), dan Senin.com. **Tanpa akses Keuangan & Penggajian/Kasbon.** |
-| **Kasir** | 27 | 21 | **48** | 20 | POS, piutang, barang, konversi rol, pelanggan, vendor, pembelian (baca), pengambilan, dan Senin.com. |
-| **Operator** | 17 | 10 | **27** | 20 | SPK produksi, siap-diambil, pengambilan, POS, dan Senin.com. |
+| **Admin** | 58 | 93 | **151** | 26 | Seluruh operasional: POS, maklon, penawaran, surat jalan, pesanan pembelian (PO), pembelian, retur, barang, konversi rol, opname stok, keuangan, kasbon, karyawan, penggajian, laporan, log audit, master data, dan Senin.com. |
+| **Manager** | 58 | 93 | **151** | 22 | Sama seperti Admin, kecuali pembuatan/penghapusan akun pengguna dan koneksi Google Drive (khusus Admin). |
+| **Staff** | 41 | 27 | **68** | 20 | Penjualan POS, piutang, surat jalan, barang, konversi rol, produksi, pengambilan, pelanggan, vendor, maklon, baca PO/penawaran/pembelian/retur/opname, dan Senin.com. **Tanpa akses Keuangan, Laporan, Log Audit, & Penggajian/Kasbon.** |
+| **Kasir** | 34 | 25 | **59** | 20 | POS, piutang, surat jalan, barang, konversi rol, pelanggan, vendor, baca PO/penawaran/pembelian/retur penjualan, pengambilan, dan Senin.com. |
+| **Operator** | 19 | 10 | **29** | 20 | SPK produksi, siap-diambil, pengambilan, POS, baca PO, dan Senin.com. |
 | **User** | 10 | 2 | **12** | 20 | Profil sendiri, profil toko, notifikasi, master (baca), dan Senin.com. |
 | **Demo / Nonaktif** | 0 | 0 | **0** | — | Diblokir sepenuhnya dari MCP. |
 

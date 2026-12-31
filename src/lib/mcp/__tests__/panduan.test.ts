@@ -11,8 +11,14 @@ describe("panduanUntukPeran", () => {
       expect(topik).toContain("kasbon_karyawan");
       expect(topik).toContain("buku_kas_manual");
       expect(topik).toContain("senin");
-      expect(hasil.ringkasan_peran.dapat_dibaca).toBe(46);
-      expect(hasil.ringkasan_peran.dapat_disiapkan_dengan_persetujuan).toBe(72);
+      expect(topik).toContain("pesanan_pembelian");
+      expect(topik).toContain("penawaran");
+      expect(topik).toContain("surat_jalan");
+      expect(topik).toContain("retur");
+      expect(topik).toContain("opname_stok");
+      expect(topik).toContain("laporan_audit");
+      expect(hasil.ringkasan_peran.dapat_dibaca).toBe(58);
+      expect(hasil.ringkasan_peran.dapat_disiapkan_dengan_persetujuan).toBe(93);
     }
   });
 

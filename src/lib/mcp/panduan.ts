@@ -106,6 +106,66 @@ const ALUR_KERJA: AlurKerjaBisnis[] = [
       "Untuk aksi Senin.com lanjutan (ubah status, komentar, centang daftar, arsip, semat, atau buat ruang baru): gunakan siapkan_perubahan(metode='POST', jalur='/api/senin', isi={ aksi: ... }).",
     ],
   },
+  {
+    topik: "pesanan_pembelian",
+    judul: "Pesanan Pembelian (PO) & Penerimaan Barang Vendor",
+    perlu_izin_jalur: "/api/pesanan-pembelian",
+    langkah: [
+      "Cek daftar PO aktif lewat baca_api(jalur='/api/pesanan-pembelian').",
+      "Untuk membuat PO baru: cari vendor_id dan barang_id dahulu, lalu panggil siapkan_perubahan(metode='POST', jalur='/api/pesanan-pembelian', isi={ vendor_id, tanggal, expected_date, items }).",
+      "Untuk mengubah status (DRAFT -> SENT / CANCELLED): PATCH /api/pesanan-pembelian/[id] dengan { status }.",
+      "Saat barang tiba dari vendor: panggil POST /api/pesanan-pembelian/[id]/terima dengan nomor_faktur, metode_pembayaran, dan array items [{ purchase_order_item_id, qty }] untuk otomatis mencatat pembelian & menambah stok.",
+    ],
+  },
+  {
+    topik: "penawaran",
+    judul: "Penawaran Pelanggan & Konversi ke Penjualan POS",
+    perlu_izin_jalur: "/api/penawaran",
+    langkah: [
+      "Baca daftar penawaran lewat baca_api(jalur='/api/penawaran').",
+      "Untuk membuat penawaran baru: POST /api/penawaran dengan pelanggan_id, berlaku_sampai, dan items (mendukung BARANG, JASA, dan MAKLON).",
+      "Untuk mengubah status (DRAFT/SENT/ACCEPTED/CANCELLED/EXPIRED): PATCH /api/penawaran/[id] dengan { status }.",
+      "Saat pelanggan menyetujui penawaran: konversi langsung ke penjualan POS lewat POST /api/penawaran/[id]/konversi dengan metode_pembayaran dan jumlah_dibayar.",
+    ],
+  },
+  {
+    topik: "surat_jalan",
+    judul: "Surat Jalan Pengiriman (DRAFT -> TERKIRIM -> DITERIMA)",
+    perlu_izin_jalur: "/api/surat-jalan",
+    langkah: [
+      "Baca daftar surat jalan lewat baca_api(jalur='/api/surat-jalan').",
+      "Untuk membuat surat jalan baru (dari penjualan_id atau manual): POST /api/surat-jalan dengan pelanggan_nama, pelanggan_alamat, nomor_kendaraan, pengirim_nama, dan items [{ nama_barang, qty, satuan, ukuran }].",
+      "Untuk memperbarui status pengiriman menjadi TERKIRIM atau DITERIMA (beserta diterima_oleh): PATCH /api/surat-jalan/[id].",
+    ],
+  },
+  {
+    topik: "retur",
+    judul: "Retur Penjualan Pelanggan & Retur Pembelian Vendor",
+    perlu_izin_jalur: "/api/retur-penjualan",
+    langkah: [
+      "Untuk retur penjualan: baca daftar penjualan & retur lewat baca_api(jalur='/api/retur-penjualan'), lalu siapkan POST /api/retur-penjualan dengan sale_id, reason, dan items [{ item_penjualan_id, qty }].",
+      "Untuk retur pembelian: baca lewat baca_api(jalur='/api/retur-pembelian'), lalu siapkan POST /api/retur-pembelian dengan purchase_id, reason, dan items [{ item_pembelian_id, qty }].",
+    ],
+  },
+  {
+    topik: "opname_stok",
+    judul: "Opname Stok Fisik & Posting Penyesuaian",
+    perlu_izin_jalur: "/api/inventori/opname",
+    langkah: [
+      "Buat sesi opname draf lewat POST /api/inventori/opname (opsional barang_ids untuk memilih barang tertentu).",
+      "Baca daftar item sesi lewat baca_api(jalur='/api/inventori/opname/[id]'), lalu simpan hasil hitung fisik lewat PUT /api/inventori/opname/[id] dengan items [{ stock_opname_item_id, counted_qty atau counted_linear_m }].",
+      "Setelah hasil hitung diverifikasi, posting selisih ke buku mutasi stok lewat POST /api/inventori/opname/[id]/posting.",
+    ],
+  },
+  {
+    topik: "laporan_audit",
+    judul: "Laporan Akuntansi Formal & Log Audit (khusus Admin & Manajer)",
+    perlu_izin_jalur: "/api/laporan",
+    langkah: [
+      "Baca laporan laba rugi, arus kas, dan daftar periode lewat baca_api(jalur='/api/laporan', kueri={ startDate: 'YYYY-MM-DD', endDate: 'YYYY-MM-DD' }).",
+      "Baca riwayat log audit aktivitas aplikasi lewat baca_api(jalur='/api/aktivitas', kueri={ limit: '50' }).",
+    ],
+  },
 ];
 
 const PANDUAN_OPERASI: PanduanOperasiItem[] = [
@@ -452,6 +512,186 @@ const PANDUAN_OPERASI: PanduanOperasiItem[] = [
       tenggat: "YYYY-MM-DD",
       daftar: "Array checklist teks",
       saluran: "whatsapp | email | datang_langsung | telepon | internal",
+    },
+  },
+  {
+    topik: "pesanan_pembelian",
+    metode: "POST",
+    jalur: "/api/pesanan-pembelian",
+    ringkasan: "Buat Pesanan Pembelian (PO) baru ke vendor (khusus Admin/Manajer).",
+    isi_wajib: {
+      items: "Array minimal 1 item: { barang_id, jumlah, nama_satuan, faktor_konversi, harga_satuan, panjang?, lebar?, jumlah_roll? }",
+    },
+    isi_opsional: {
+      vendor_id: "ID vendor dari cari_data",
+      tanggal: "YYYY-MM-DD",
+      expected_date: "Perkiraan tanggal tiba (YYYY-MM-DD)",
+      status: "DRAFT | SENT (bawaan DRAFT)",
+      catatan: "Catatan PO",
+      kena_ppn: "boolean",
+    },
+  },
+  {
+    topik: "pesanan_pembelian",
+    metode: "POST",
+    jalur: "/api/pesanan-pembelian/[id]/terima",
+    ringkasan: "Catat penerimaan barang dari PO (otomatis membuat catatan pembelian & menambah stok).",
+    parameter_jalur: { id: "ID pesanan pembelian (PO)" },
+    isi_wajib: {
+      metode_pembayaran: "CASH | TRANSFER | NET30 | COD",
+      items: "Array [{ purchase_order_item_id, qty }]",
+    },
+    isi_opsional: {
+      nomor_faktur: "Nomor faktur/nota vendor",
+      tanggal: "YYYY-MM-DD (periode harus terbuka)",
+      jumlah_dibayar: "Nominal yang dibayarkan saat penerimaan",
+      catatan: "Catatan penerimaan",
+    },
+  },
+  {
+    topik: "penawaran",
+    metode: "POST",
+    jalur: "/api/penawaran",
+    ringkasan: "Buat penawaran harga (quotation) untuk pelanggan (khusus Admin/Manajer).",
+    isi_wajib: {
+      items: "Array minimal 1 item: { barang_id, jumlah, nama_satuan, faktor_konversi, harga_satuan, tipe_item?, vendor_subkontrak_id?, biaya_subkontrak? }",
+    },
+    isi_opsional: {
+      pelanggan_id: "ID pelanggan",
+      pelanggan_nama_snapshot: "Nama pelanggan jika belum terdaftar",
+      tanggal: "YYYY-MM-DD",
+      berlaku_sampai: "Tanggal masa berlaku (YYYY-MM-DD)",
+      status: "DRAFT | SENT | ACCEPTED",
+      catatan: "Catatan penawaran",
+    },
+  },
+  {
+    topik: "penawaran",
+    metode: "POST",
+    jalur: "/api/penawaran/[id]/konversi",
+    ringkasan: "Konversi penawaran yang disetujui menjadi transaksi penjualan POS nyata.",
+    parameter_jalur: { id: "ID penawaran" },
+    isi_wajib: {
+      metode_pembayaran: "CASH | TRANSFER | QRIS | DEBIT | DOWN_PAYMENT | NET30",
+      jumlah_dibayar: "Nominal pembayaran pelanggan (>= 0)",
+    },
+    isi_opsional: {
+      jumlah_kembalian: "Kembalian (bawaan 0)",
+      tanggal: "YYYY-MM-DD (periode harus terbuka)",
+      prioritas: "NORMAL | KILAT",
+      catatan: "Catatan penjualan",
+    },
+  },
+  {
+    topik: "surat_jalan",
+    metode: "POST",
+    jalur: "/api/surat-jalan",
+    ringkasan: "Buat surat jalan pengiriman barang (dari penjualan_id atau manual).",
+    isi_wajib: {
+      items: "Array minimal 1 item: { nama_barang, qty, satuan?, ukuran?, keterangan? }",
+    },
+    isi_opsional: {
+      penjualan_id: "ID transaksi penjualan terkait (opsional)",
+      pelanggan_nama: "Nama penerima/pelanggan",
+      pelanggan_alamat: "Alamat tujuan kirim",
+      pelanggan_telepon: "Telepon penerima",
+      tanggal: "YYYY-MM-DD",
+      nomor_kendaraan: "Plat nomor kendaraan pengirim",
+      pengirim_nama: "Nama kurir/pengirim",
+      catatan: "Catatan pengiriman",
+    },
+  },
+  {
+    topik: "surat_jalan",
+    metode: "PATCH",
+    jalur: "/api/surat-jalan/[id]",
+    ringkasan: "Perbarui status surat jalan (DRAFT -> TERKIRIM -> DITERIMA atau BATAL).",
+    parameter_jalur: { id: "ID surat jalan" },
+    isi_wajib: {
+      status: "DRAFT | TERKIRIM | DITERIMA | BATAL",
+    },
+    isi_opsional: {
+      diterima_oleh: "Nama penerima barang (saat status DITERIMA)",
+    },
+  },
+  {
+    topik: "retur",
+    metode: "POST",
+    jalur: "/api/retur-penjualan",
+    ringkasan: "Catat retur penjualan pelanggan beserta pengembalian stok dan penyesuaian piutang/kas.",
+    isi_wajib: {
+      sale_id: "ID transaksi penjualan",
+      reason: "Alasan retur",
+      items: "Array [{ item_penjualan_id, qty }]",
+    },
+    isi_opsional: {
+      tanggal: "YYYY-MM-DD (periode harus terbuka)",
+      catatan: "Catatan tambahan",
+    },
+  },
+  {
+    topik: "retur",
+    metode: "POST",
+    jalur: "/api/retur-pembelian",
+    ringkasan: "Catat retur pembelian ke vendor beserta pengurangan stok dan penyesuaian hutang/kas.",
+    isi_wajib: {
+      purchase_id: "ID transaksi pembelian",
+      reason: "Alasan retur",
+      items: "Array [{ item_pembelian_id, qty }]",
+    },
+    isi_opsional: {
+      tanggal: "YYYY-MM-DD (periode harus terbuka)",
+      catatan: "Catatan tambahan",
+    },
+  },
+  {
+    topik: "opname_stok",
+    metode: "POST",
+    jalur: "/api/inventori/opname",
+    ringkasan: "Mulai sesi draf opname stok fisik (khusus Admin/Manajer).",
+    isi_opsional: {
+      tanggal: "YYYY-MM-DD",
+      catatan: "Catatan sesi opname",
+      barang_ids: "Array ID barang pilihan (kosong = seluruh barang terlacak)",
+    },
+  },
+  {
+    topik: "opname_stok",
+    metode: "PUT",
+    jalur: "/api/inventori/opname/[id]",
+    ringkasan: "Simpan hasil hitungan fisik pada sesi opname draf.",
+    parameter_jalur: { id: "ID sesi opname stok" },
+    isi_wajib: {
+      items: "Array [{ stock_opname_item_id, counted_qty?, counted_linear_m?, catatan? }]",
+    },
+  },
+  {
+    topik: "opname_stok",
+    metode: "POST",
+    jalur: "/api/inventori/opname/[id]/posting",
+    ringkasan: "Posting hasil opname stok ke buku mutasi inventori (memperbarui saldo stok).",
+    parameter_jalur: { id: "ID sesi opname stok" },
+  },
+  {
+    topik: "laporan_audit",
+    metode: "GET",
+    jalur: "/api/laporan",
+    ringkasan: "Baca laporan akuntansi formal (laba rugi, arus kas, dan periode akuntansi) khusus Admin/Manajer.",
+    kueri: {
+      startDate: "Tanggal awal YYYY-MM-DD (bawaan awal bulan berjalan)",
+      endDate: "Tanggal akhir YYYY-MM-DD (bawaan hari ini)",
+      periodeId: "ID periode akuntansi (opsional)",
+    },
+  },
+  {
+    topik: "laporan_audit",
+    metode: "GET",
+    jalur: "/api/aktivitas",
+    ringkasan: "Baca log audit aktivitas pengguna khusus Admin/Manajer.",
+    kueri: {
+      limit: "Jumlah baris maksimal (bawaan 100, maks 500)",
+      from: "Tanggal awal YYYY-MM-DD",
+      to: "Tanggal akhir YYYY-MM-DD",
     },
   },
 ];
