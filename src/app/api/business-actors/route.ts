@@ -23,13 +23,18 @@ import {
 } from "@/lib/services/business-actor-service";
 import { syncFormulasForActor } from "@/lib/services/formula-service";
 import { recalculateCashbookIfAvailable } from "@/lib/services/finance-service";
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    await requireAdminManagerOrDemo();
     const includeInactive = request.nextUrl.searchParams.get("include_inactive") === "1";
     const [actors, roles] = await Promise.all([
       listBusinessActors({ includeInactive }),
@@ -37,6 +42,12 @@ export async function GET(request: NextRequest) {
     ]);
     return NextResponse.json({ actors, roles });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("GET /api/business-actors error:", error);
     return NextResponse.json(
       { error: "Gagal memuat daftar orang" },

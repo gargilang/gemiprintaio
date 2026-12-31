@@ -17,8 +17,9 @@ const meter = z
   );
 const mm = (nilai) => Math.round(nilai * 1000);
 
-export function daftarDraf(server) {
+export function daftarDraf(server, izin) {
   function tambah(alat, description, inputSchema, hitung) {
+    if (izin && !izin.has(alat)) return;
     server.registerTool(
       alat,
       {

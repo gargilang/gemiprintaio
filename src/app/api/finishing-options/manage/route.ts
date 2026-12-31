@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import {
   createFinishingOption,
   deleteFinishingOption,
@@ -10,12 +14,19 @@ import {
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const options = await getFinishingOptions();
     return NextResponse.json({
       success: true,
       options,
     });
   } catch (error: any) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Error fetching finishing options:", error);
     return NextResponse.json(
       {
@@ -135,6 +146,7 @@ export async function DELETE(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    await requireAdminOrManager();
     const body = await request.json();
     const { updates } = body;
 
@@ -152,6 +164,12 @@ export async function PATCH(request: Request) {
       message: "Urutan berhasil diperbarui",
     });
   } catch (error: any) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Error updating finishing option order:", error);
     return NextResponse.json(
       {

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminOrManager();
+    const session = await requireAdminOrManager();
     const body = await request.json();
 
     const parsed = inventoryAdjustmentSchema.safeParse(body);
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       reason: String(data.reason || ""),
       unit_cost: data.unit_cost == null ? null : data.unit_cost,
       tanggal: data.tanggal,
-      dibuat_oleh: data.dibuat_oleh,
+      dibuat_oleh: session.uid,
     });
 
     return NextResponse.json({ data: movement }, { status: 201 });

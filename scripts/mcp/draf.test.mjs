@@ -87,3 +87,16 @@ test("tolak nominal, nama, tanggal dan ukuran tidak valid", async () => {
     );
   }
 });
+
+test("hanya daftarkan draf sesuai hak akses klien jarak jauh", () => {
+  const tersedia = [];
+  daftarDraf(
+    {
+      registerTool(nama) {
+        tersedia.push(nama);
+      },
+    },
+    new Set(["draf_penjualan_maklon"]),
+  );
+  assert.deepEqual(tersedia, ["draf_penjualan_maklon"]);
+});

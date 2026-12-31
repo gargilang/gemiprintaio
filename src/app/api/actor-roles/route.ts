@@ -9,16 +9,27 @@ import {
   listActorRoles,
   type RoleGroup,
 } from "@/lib/services/business-actor-service";
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const roles = await listActorRoles();
     return NextResponse.json({ roles });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("GET /api/actor-roles error:", error);
     return NextResponse.json(
       { error: "Gagal memuat daftar peran" },

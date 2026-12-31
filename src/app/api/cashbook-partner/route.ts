@@ -5,16 +5,27 @@ import {
   upsertPartner,
 } from "@/lib/services/cashbook-formula-service";
 import { recalculateCashbookIfAvailable } from "@/lib/services/finance-service";
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const partners = await listPartners();
     return NextResponse.json({ partners });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("GET /api/cashbook-partner error:", error);
     return NextResponse.json(
       { error: "Gagal memuat daftar mitra" },

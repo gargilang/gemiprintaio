@@ -1,62 +1,125 @@
-# MCP gemiprint untuk komputer toko
+# MCP Jarak Jauh gemiprint
 
-Staf berbicara dengan Codex atau Google Antigravity. Klien AI menerjemahkan bahasa sehari-hari, foto, atau hasil dikte menjadi parameter alat sesuai kemampuan klien. Server lokal Node.js menerima parameter melalui stdio. Tidak ada halaman /input atau biaya API model dari server ini. Batas penggunaan masing-masing akun tetap berlaku.
+Server MCP jarak jauh **gemiprint** berjalan langsung di Vercel pada alamat:
 
-## Mulai
-
-Di Linux, siapkan Node.js 22, npm, Zenity, secret-tool (libsecret-tools), penyimpanan rahasia desktop yang terbuka dan akun gemiprint aktif. Gunakan profil Linux terpisah per pengguna. Jalankan dari direktori utama proyek yang tepercaya. Gunakan npm ci untuk pemasangan awal.
-
-```bash
-node scripts/senin.mjs masuk
+```text
+https://app.gemiprint.com/api/mcp
 ```
 
-Masukkan kredensial hanya di jendela lokal. Masa sesi 24 jam. Ulangi saat sesi berakhir. Server membaca sesi yang sama dengan CLI Senin.com. Jangan menaruh token di obrolan atau konfigurasi klien. Variabel GEMIPRINT_TOKEN mengesampingkan sesi lokal jika sudah disetel.
+Pegawai dapat menghubungkan klien AI yang mendukung **Streamable HTTP + OAuth 2.0 (PKCE S256)** tanpa menyalakan PC toko dan tanpa memasang server lokal. Setiap pegawai masuk memakai akun **gemiprint** masing-masing; hak akses ditegakkan di server mengikuti peran dan akses halaman aplikasi.
 
-### Daftarkan sekali untuk setiap klien yang dipakai
+## Cara Menghubungkan Klien AI
 
-Jalankan di Bash dalam sesi desktop pengguna. Variabel berikut menghubungkan dialog dan penyimpanan rahasia desktop. Daftarkan ulang jika lokasi proyek, Node.js, atau alamat sesi desktop berubah.
+### 1. OpenAI Codex (CLI / Desktop)
+
+Tambahkan server MCP jarak jauh lalu lakukan login OAuth per pegawai:
 
 ```bash
-lingkungan=()
-for nama in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS; do
-  if [[ -n ${!nama:-} ]]; then lingkungan+=(--env "$nama=${!nama}"); fi
-done
-codex mcp add "${lingkungan[@]}" gemiprint -- "$(command -v node)" "$PWD/scripts/mcp/server.mjs"
-agy mcp add "${lingkungan[@]}" gemiprint "$(command -v node)" "$PWD/scripts/mcp/server.mjs"
-codex mcp get gemiprint
-agy mcp list
+codex mcp add gemiprint --url https://app.gemiprint.com/api/mcp --oauth-resource https://app.gemiprint.com/api/mcp
+codex mcp login gemiprint
+codex mcp list
 ```
 
-Buka sesi baru. Coba “Gunakan gemiprint untuk menampilkan ruang Senin.com saya.” Lalu “Hitung draf Flexi 360 gsm dari Cello, panjang 70 m, lebar 1,5 m, 1 m, dan 0,5 m.” Hasilnya 210 m².
+Jika menggunakan `~/.codex/config.toml` secara manual:
 
-Untuk memakai peramban di komputer yang sama, jalankan `agy --hub` dan buka tautan lokal yang diberikan. Jangan bagikan tautan masuk atau membuka porta ke jaringan. Hentikan dengan Ctrl+C. [Panduan Hub](https://antigravity.google/docs/cli/hub/) dan [konfigurasi MCP Antigravity](https://antigravity.google/docs/mcp/).
+```toml
+[mcp_servers.gemiprint]
+url = "https://app.gemiprint.com/api/mcp"
+oauth_resource = "https://app.gemiprint.com/api/mcp"
+```
 
-## Alat dan batas akses
+### 2. Google Antigravity (CLI / App)
 
-| Alat | Masukan dan hasil |
+Tambahkan server HTTP jarak jauh:
+
+```bash
+agy mcp add --type http gemiprint https://app.gemiprint.com/api/mcp
+```
+
+Atau di `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "gemiprint": {
+      "serverUrl": "https://app.gemiprint.com/api/mcp"
+    }
+  }
+}
+```
+
+Saat pertama kali digunakan, Antigravity otomatis menemukan metadata OAuth dari `/.well-known/oauth-protected-resource/api/mcp` dan membuka peramban untuk login akun gemiprint.
+
+### 3. ChatGPT Plus (Peramban Web)
+
+- ChatGPT mendukung konektor MCP jarak jauh berbasis HTTPS (Streamable HTTP + OAuth) melalui menu **Apps / Connectors / Developer Mode** pada akun yang sudah mendapatkan fitur konektor kustom.
+- Ketersediaan penuh aksi tulis konektor kustom di web ChatGPT bergantung pada paket dan peluncuran wilayah akun (pada paket Plus individual terkadang terbatas dibandingkan paket Business/Enterprise; sementara Codex CLI/Desktop mendukung penuh).
+- Bila fitur konektor kustom tersedia di akun ChatGPT Anda, masukkan URL `https://app.gemiprint.com/api/mcp` dan pilih autentikasi **OAuth**.
+
+### 4. Google AI Pro (`gemini.google.com`)
+
+- Peramban web konsumen **gemini.google.com** (termasuk paket Google AI Pro) **belum menyediakan** kolom URL untuk menambahkan server MCP jarak jauh kustom secara langsung. Dukungan konektor MCP jarak jauh di web Gemini saat ini khusus untuk paket **Gemini Enterprise / Business / Team**.
+- Pengguna **Google AI Pro** tetap dapat terhubung ke `https://app.gemiprint.com/api/mcp` menggunakan **Google Antigravity** (App/CLI) atau **`gemini-cli`** yang mendukung penuh Streamable HTTP + OAuth.
+
+## Keamanan, OAuth, dan Persetujuan
+
+1. **Identitas per pegawai (OAuth 2.0 + PKCE S256):**
+   - Penemuan otomatis melalui `/.well-known/oauth-protected-resource/api/mcp` dan `/.well-known/oauth-authorization-server`.
+   - Pendaftaran klien publik dinamis melalui `POST /api/mcp/daftar`.
+   - Kode otorisasi berlaku **90 detik** dan hanya dapat dipakai **sekali** (dijaga tabel sisi server `public.mcp_pemakaian_sekali` yang dikunci khusus `service_role`, tanpa akses `anon`/`authenticated`).
+   - Token akses MCP berlaku **24 jam** dan terpisah dari cookie sesi situs web. Setiap panggilan memeriksa status aktif dan peran akun terbaru dari database.
+2. **Penegakan izin di sisi server:**
+   - Staf, Kasir, Operator, dan User tidak dapat melihat maupun mencatat transaksi manual Keuangan, Penggajian, Kasbon, atau Pengelolaan Finishing — baik lewat MCP maupun panggilan API langsung (ditolak dengan HTTP 403).
+   - Akun `demo`, akun nonaktif, dan peran tidak dikenal ditolak sepenuhnya.
+3. **Konfirmasi wajib sebelum perubahan data:**
+   - Seluruh operasi tulis (`POST`, `PUT`, `PATCH`, `DELETE`) melalui `siapkan_perubahan` atau `buat_tugas_senin` hanya menghasilkan **tautan persetujuan terenkripsi (JWE A256GCM)** yang berlaku **10 menit**, terikat ke akun & peran pembuatnya, dan hanya dapat dijalankan **sekali**.
+   - Halaman persetujuan menampilkan ringkasan dalam bahasa Indonesia (format Rupiah, tabel bidang utama, dan JSON mentah yang dapat dibuka) serta peringatan otomatis jika permintaan yang identik baru saja dijalankan dalam 10 menit terakhir untuk mencegah transaksi ganda.
+   - `dibuat_oleh` selalu diturunkan dari sesi akun yang menyetujui, tidak pernah dari masukan AI.
+
+## Alat MCP yang Tersedia
+
+| Alat | Fungsi |
 |---|---|
-| cari_data | jenis dan nama minimal dua karakter. Maksimal sepuluh ID dan nama pelanggan, vendor, barang, katalog maklon atau karyawan. Karyawan hanya untuk Admin dan Manajer, tanpa pemilik atau data gaji. |
-| daftar_ruang_senin | Ruang yang dapat diakses akun aktif dan penanda privat. |
-| daftar_tugas_senin | ID ruang. Maksimal 20 ringkasan kiriman di luar arsip. |
-| buat_tugas_senin | ID ruang, judul dan isi satu baris. Pengguna memeriksa tujuan, visibilitas dan isi di Zenity sebelum menerbitkan. Periksa papan bila hasil tidak pasti. Jangan kirim ulang otomatis. |
-| draf_penjualan_maklon | Pelanggan, produk, vendor, harga jual dan biaya. Hitung selisih kotor. |
-| draf_kasbon | Karyawan dan rupiah utuh. Tampilkan perubahan kas serta piutang. Nama perlu dicocokkan. |
-| draf_penerimaan_rol | Vendor, barang, panjang dan daftar lebar dalam meter. Hitung luas per rol dan total. |
+| `daftar_operasi` | Daftar seluruh operasi API gemiprint yang diizinkan untuk peran akun aktif (`baca`, `tinjau`, atau `aplikasi`). |
+| `panduan_operasi` | Dokumentasi terstruktur (skema bidang wajib/opsional, enum, contoh JSON, dan alur kerja bisnis Bahasa Indonesia) tersaring sesuai peran. |
+| `baca_api` | Membaca data dari operasi berjenis `baca` (maks. 20 baris per halaman, otomatis menyaring bidang sensitif). |
+| `siapkan_perubahan` | Membuat tautan persetujuan 10 menit untuk operasi berjenis `tinjau` (termasuk penjualan, maklon, pembelian, inventori, konversi rol, kasbon, karyawan, buku kas, produksi, dan Senin.com). |
+| `cari_data` | Pencarian cepat hingga 10 ID & nama (pelanggan, vendor, barang, katalog maklon, atau karyawan khusus Admin/Manajer). |
+| `periksa_stok` | Cek stok barang terlacak beserta daftar varian rol aktif (`id`, `lebar_m`, `panjang_tersedia_m`) tanpa biaya modal. |
+| `status_produksi` | Cari hingga 20 SPK produksi aktif berdasarkan nama pelanggan atau nomor SPK. |
+| `daftar_ruang_senin` / `daftar_tugas_senin` / `buat_tugas_senin` | Membaca ruang & tugas Senin.com serta menyiapkan tautan persetujuan tugas baru. |
+| `draf_penjualan_maklon` / `draf_penerimaan_rol` / `draf_kasbon` | Kalkulator draf cepat sesuai hak akses peran (tidak menulis ke database). |
 
-Draf hanya ada dalam hasil percakapan AI. Klien dapat menyimpan riwayat sesuai pengaturannya. Gunakan hanya akun yang boleh menerima data usaha. Hindari informasi pribadi di ruang umum. Sesi gemiprint menentukan akses, terpisah dari langganan AI. Konfigurasi berlaku untuk seluruh klien pada profil tersebut. Aktifkan hanya pada komputer tepercaya.
+## Matriks Cakupan Operasi per Peran (144 Operasi API Usaha)
 
-Data transaksi tetap di basis data gemiprint. Google Drive menyimpan lampiran melalui mekanisme [Senin.com](penyimpanan-senin.md) yang ada. MCP ini tidak mengunggah berkas, menyimpan rekaman, atau membuat basis data di Drive.
+| Peran | Baca via MCP | Tinjau & Jalankan via MCP | Total Aktif di MCP | Khusus Situs Web | Catatan Cakupan |
+|---|---:|---:|---:|---:|---|
+| **Admin** | 46 | 72 | **118** | 26 | Seluruh operasional, keuangan, kasbon, karyawan, penggajian, konversi rol, master data, dan Senin.com. |
+| **Manager** | 46 | 72 | **118** | 22 | Sama seperti Admin, kecuali pembuatan/penghapusan akun pengguna dan koneksi Google Drive (khusus Admin). |
+| **Staff** | 31 | 23 | **54** | 20 | Penjualan POS, piutang, barang, konversi rol, produksi, pengambilan, pelanggan, vendor, maklon, pembelian (baca), dan Senin.com. **Tanpa akses Keuangan & Penggajian/Kasbon.** |
+| **Kasir** | 27 | 21 | **48** | 20 | POS, piutang, barang, konversi rol, pelanggan, vendor, pembelian (baca), pengambilan, dan Senin.com. |
+| **Operator** | 17 | 10 | **27** | 20 | SPK produksi, siap-diambil, pengambilan, POS, dan Senin.com. |
+| **User** | 10 | 2 | **12** | 20 | Profil sendiri, profil toko, notifikasi, master (baca), dan Senin.com. |
+| **Demo / Nonaktif** | 0 | 0 | **0** | — | Diblokir sepenuhnya dari MCP. |
 
-## Verifikasi dan pemutusan
+### Mengapa 26 Operasi Tetap Khusus Situs Web?
 
-```bash
-node --test scripts/mcp/*.test.mjs scripts/senin.test.mjs
-```
+Operasi berikut sengaja **tidak** diekspos ke eksekusi MCP demi keamanan dan integritas data:
+- **Autentikasi & akun dengan kata sandi (6):** `POST /api/auth/{login,logout,register}`, `POST /api/pengguna`, `PUT/DELETE /api/pengguna/[id]`.
+- **Brankas kata sandi (5):** `GET/POST /api/passwords`, `GET/PUT/DELETE /api/passwords/[id]`.
+- **Penghapusan massal & rumus AST buku kas (2):** `DELETE /api/cashbook/delete-all`, `POST /api/cashbook-formula`.
+- **OAuth Google Drive & unggah berkas biner 100 MB (6):** `GET/POST /api/senin/drive`, `GET/POST /api/senin/lampiran`, `POST/PUT /api/senin/lampiran/sesi`.
+- **Sinkronisasi internal SQLite desktop (7):** `GET/POST /api/sync`, `/api/sync/auto`, `/api/sync/manual`, `POST /api/sync/offline-queue`.
 
-Pengujian memakai data tiruan dan klien stdio tanpa transaksi produksi. Untuk melepas integrasi, jalankan `codex mcp remove gemiprint` dan `agy mcp remove gemiprint`, lalu tutup sesi. Perintah `node scripts/senin.mjs keluar` juga menghapus sesi lokal bersama CLI Senin.com.
+## Contoh Perintah Bahasa Indonesia
 
-## Persyaratan tahap berikutnya
+- *"Cek stok Flexi 360 gsm lalu potong rol lebar 3,2 m sepanjang 50 m menjadi dua rol 1,6 m."*
+- *"Catat penjualan Neon Rp3.000.000 untuk pelanggan Budi, maklon ke vendor Budijaya Ads Rp2.800.000 (NET30), pelanggan bayar transfer lunas."*
+- *"Hitung lalu siapkan penerimaan 3 rol Flexi 360 gsm dari vendor Cello panjang 70 m lebar 1,5 m, 1 m, dan 0,5 m (total 210 m²)."*
+- *(Admin/Manajer)* *"Catat kasbon Dwie Rp500.000 hari ini."*
+- *(Admin/Manajer)* *"Catat pengeluaran buku kas Rp150.000 untuk beli lakban."*
+- *"Buat tugas di ruang Umum Senin.com: Follow up file desain spanduk Pak Rusman."*
 
-1. Untuk transaksi nyata, pastikan kecocokan ID, peran, tanggal dan periode, status pembayaran serta ringkasan final. Ikat persetujuan pada rincian draf yang tidak bisa diubah. Gunakan ID operasi tetap, cek hasil sebelum mencoba ulang dan simpan audit pengguna. Uji pembatalan, kegagalan sebagian, permintaan ganda dan sesi kedaluwarsa.
-2. Gunakan layanan POS yang membuat pembelian maklon terkait, layanan kasbon yang mencatat piutang serta kas, dan layanan inventori yang membedakan penerimaan dengan konversi rol. Pertahankan pembatasan peran yang ada. Uji pada data simulasi dahulu.
-3. Untuk situs AI yang mendukung MCP jarak jauh, sediakan HTTPS Streamable HTTP, OAuth per pengguna dengan PKCE, cakupan terbatas, pencabutan akses dan persetujuan yang dapat dipakai tanpa desktop. Jangan mengekspos proses lokal atau membagikan akun Admin. Verifikasi ketersediaan paket, wilayah dan bahasa dahulu. Lihat [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) dan [Gemini](https://support.google.com/gemini/answer/17209137).
+## Catatan Mode Lokal Lama
+
+Skrip stdio lokal di `scripts/mcp/server.mjs` tetap tersedia untuk pengembangan lokal dan pengujian regresi (`node --test scripts/mcp/*.test.mjs scripts/senin.test.mjs`), namun solusi resmi untuk pegawai adalah server MCP jarak jauh di `https://app.gemiprint.com/api/mcp`.

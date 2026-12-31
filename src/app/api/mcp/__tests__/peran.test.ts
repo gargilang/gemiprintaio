@@ -1,0 +1,33 @@
+import {daftarApi} from "@/lib/mcp/peralatan-api";
+import {tautanOperasi} from "@/lib/mcp/tugas";
+import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+jest.mock("@/lib/mcp/tugas",()=>({tautanOperasi:jest.fn().mockResolvedValue("https://app.gemiprint.com/tautan")}));
+jest.mock("@/lib/session",()=>({createSessionWithUser:jest.fn().mockResolvedValue("sesi")}));
+function alat(role:string){
+const aksi:Record<string,(arg:Record<string,unknown>)=>Promise<{isError:boolean;content:{text:string}[]}>>={};
+daftarApi({registerTool(nama:string,_:unknown,fn:typeof aksi[string]){aksi[nama]=fn}} as unknown as McpServer,{uid:"test",role});
+return aksi;
+}
+test("staf tidak bisa menyusun transaksi manual meski mengetahui alamat API",async()=>{
+ const staf=alat("staff");
+ expect(JSON.parse((await staf.daftar_operasi({cari:"/api/keuangan"})).content[0].text)).toEqual([]);
+ const panduan=JSON.parse((await staf.panduan_operasi({})).content[0].text);
+ expect(panduan.alur_kerja.map((a:{topik:string})=>a.topik)).not.toContain("buku_kas_manual");
+ expect((await staf.siapkan_perubahan({metode:"POST",jalur:"/api/keuangan/cash-book"})).isError).toBe(true);
+ expect(tautanOperasi).not.toHaveBeenCalled();
+});
+test.each(["admin","manager"])("peran %s hanya mendapat tautan persetujuan",async(role)=>{
+ const hasil=await alat(role).siapkan_perubahan({metode:"POST",jalur:"/api/keuangan/cash-book",isi:{kredit:500000}});
+ expect(JSON.parse(hasil.content[0].text)).toMatchObject({tersimpan:false});
+});
+test("tidak membuka tujuan di luar katalog atau mengembalikan rahasia",async()=>{
+ const tiruan=jest.spyOn(global,"fetch").mockResolvedValue(Response.json({password:"rahasia",barang:[{nama:"Kertas",access_token:"rahasia"}]}));
+ try{
+ const admin=alat("admin");
+ expect((await admin.baca_api({jalur:"/api/passwords"})).isError).toBe(true);
+ expect(tiruan).not.toHaveBeenCalled();
+ const hasil=await admin.baca_api({jalur:"/api/barang"});
+ expect(hasil.content[0].text).toContain("Kertas");
+ expect(hasil.content[0].text).not.toContain("rahasia");
+ } finally{tiruan.mockRestore();}
+});

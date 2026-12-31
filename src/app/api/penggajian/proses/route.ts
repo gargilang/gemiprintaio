@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import {
   daftarProsesGaji,
   hitungDraftGaji,
@@ -12,12 +16,19 @@ import {
 } from "@/lib/services/penggajian-service";
 import { prosesGajiActionSchema } from "@/lib/schemas/penggajian";
 
-/** GET /api/penggajian/proses — daftar proses gaji + slip (ungated read). */
+/** GET /api/penggajian/proses — daftar proses gaji + slip (khusus pengelola/demo). */
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const runs = await daftarProsesGaji();
     return NextResponse.json({ runs });
   } catch (error: any) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Error memuat proses gaji:", error);
     return NextResponse.json(
       { error: error.message || "Gagal memuat data penggajian" },

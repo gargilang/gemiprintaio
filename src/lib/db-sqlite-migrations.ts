@@ -2825,6 +2825,14 @@ export function ensureServerSQLiteSyncV2Schema(db: any) {
         INNER JOIN item_penjualan isp ON isp.id = ip.item_penjualan_id
         WHERE isp.tipe_item = 'MAKLON'
       );
+
+    CREATE TABLE IF NOT EXISTS mcp_pemakaian_sekali (
+      sidik TEXT PRIMARY KEY,
+      jenis TEXT NOT NULL,
+      dipakai_pada TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_mcp_pemakaian_sekali_dipakai_pada
+      ON mcp_pemakaian_sekali(dipakai_pada DESC);
   `);
 
   serverSqliteColumnsCache.clear();

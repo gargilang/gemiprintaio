@@ -52,3 +52,19 @@ export const payReceivableLumpSumSchema = z
 export type PayReceivableLumpSumInput = z.infer<
   typeof payReceivableLumpSumSchema
 >;
+
+/** Skema konversi / pemotongan varian rol barang berdimensi (atomik dan netral AVCO). */
+export const konversiRolSchema = z
+  .object({
+    source_roll_variant_id: z.string().trim().min(1),
+    target_widths_m: z
+      .array(finiteNumber.positive("Lebar tujuan harus lebih dari 0"))
+      .min(1, "Minimal satu lebar tujuan wajib diisi")
+      .max(20, "Maksimal 20 potongan lebar dalam satu konversi"),
+    length_m: finiteNumber.positive().nullable().optional(),
+    reason: z.string().trim().max(300).nullable().optional(),
+    tanggal: z.string().date().optional(),
+  })
+  .passthrough();
+
+export type KonversiRolInput = z.infer<typeof konversiRolSchema>;

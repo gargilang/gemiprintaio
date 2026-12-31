@@ -8,7 +8,11 @@ import {
 import { recalculateCashbookIfAvailable } from "@/lib/services/finance-service";
 import { validateAST } from "@/lib/ast/validate";
 import { listPartners } from "@/lib/services/cashbook-formula-service";
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import { logAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -16,9 +20,16 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const formulas = await listFormulas();
     return NextResponse.json({ formulas });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("GET /api/cashbook-formula error:", error);
     return NextResponse.json(
       { error: "Gagal memuat daftar rumus" },

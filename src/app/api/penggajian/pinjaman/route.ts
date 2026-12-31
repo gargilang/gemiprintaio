@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import {
   listPinjaman,
   catatTarikPinjaman,
@@ -21,6 +25,7 @@ const RIWAYAT_LIMIT = 30;
  */
 export async function GET(req: NextRequest) {
   try {
+    await requireAdminManagerOrDemo();
     const actorId = req.nextUrl.searchParams.get("actor_id") || undefined;
     const semua = await listPinjaman(actorId);
 
@@ -40,6 +45,12 @@ export async function GET(req: NextRequest) {
       saldo,
     });
   } catch (error: any) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Error fetching pinjaman karyawan:", error);
     return NextResponse.json(
       { error: error.message || "Gagal memuat data pinjaman" },

@@ -113,6 +113,19 @@ export async function proxy(request: NextRequest) {
   //   return NextResponse.redirect("https://m.gemiprint.com" + pathname);
   // }
 
+  // MCP memeriksa token khusus. Izin OAuth memeriksa sesi pengguna di rutenya.
+  if ([
+    "/api/senin/persetujuan-mcp", "/api/mcp", "/api/mcp/daftar", "/api/mcp/izin", "/api/mcp/token",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/api/mcp",
+  ].includes(pathname)) {
+    const bersih = new Headers(request.headers);
+    bersih.delete("x-session-uid");
+    bersih.delete("x-session-role");
+    return NextResponse.next({ request: { headers: bersih } });
+  }
+
   if (halamanInformasi(pathname) || isPublicPath(pathname)) {
     return applyApiCors(request, NextResponse.next());
   }

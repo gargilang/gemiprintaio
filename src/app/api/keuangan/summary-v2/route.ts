@@ -12,6 +12,10 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import {
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 
 import {
   disableLegacyOrphanActorFormulas,
@@ -40,6 +44,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    await requireAdminManagerOrDemo();
     const month = request.nextUrl.searchParams.get("month") || undefined;
     const isDemo = (await resolveRequestDataset()) === "demo";
 
@@ -156,6 +161,12 @@ export async function GET(request: NextRequest) {
       legacyOrphanFormulas: 0,
     });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("GET /api/finance/summary-v2 error:", error);
     return NextResponse.json(
       { error: "Gagal memuat ringkasan keuangan v2" },

@@ -1596,3 +1596,11 @@ CREATE TABLE IF NOT EXISTS senin_lampiran (
   updated_at_server text, updated_by_device text, change_version integer DEFAULT 1,
   is_deleted integer DEFAULT 0, client_mutation_id text
 );
+
+CREATE TABLE IF NOT EXISTS mcp_pemakaian_sekali (
+  sidik text PRIMARY KEY,
+  jenis text NOT NULL,
+  dipakai_pada text NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_mcp_pemakaian_sekali_dipakai_pada
+  ON mcp_pemakaian_sekali(dipakai_pada DESC);

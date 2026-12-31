@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { skemaPencatatanKas } from "@/lib/schemas/buku-kas";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import { db, getDatasetSupabaseClient } from "@/lib/db-unified";
 import { resolveRequestDataset } from "@/lib/dataset-context";
 import {
   createCashBookEntry,
+  pesanPeriodeKasTertutup,
   canDeleteCashBookEntry,
   ensureLatestCashbookMetricsFresh,
 } from "@/lib/services/finance-service";
@@ -16,6 +22,7 @@ import { getLatestPerFormulaKey } from "@/lib/services/transaction-computed-serv
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const dataset = await resolveRequestDataset();
     const isDemo = dataset === "demo";
     const { getOrCreateOpenPeriod, listAccountingPeriods, formatPeriodLabel } = await import(
@@ -175,6 +182,12 @@ export async function GET() {
       },
     });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     console.error("GET /api/keuangan/cash-book error:", error);
     return NextResponse.json(
       { error: "Gagal memuat data keuangan" },
@@ -193,8 +206,16 @@ function isClientValidationMessage(msg: string): boolean {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireAdminOrManager();
-    const body = await request.json();
+    const sesi = await requireAdminOrManager();
+    const hasil = skemaPencatatanKas.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!hasil.success) {
+      return NextResponse.json(
+        { error: "Periksa tanggal, kategori, dan nominal transaksi." },
+        { status: 422 },
+      );
+    }
     const {
       tanggal,
       kategori_transaksi,
@@ -202,8 +223,7 @@ export async function POST(request: NextRequest) {
       kredit = 0,
       keperluan = "",
       catatan = "",
-      dibuat_oleh = "",
-    } = body;
+    } = hasil.data;
 
     const { cashBook } = await createCashBookEntry({
       tanggal,
@@ -212,7 +232,7 @@ export async function POST(request: NextRequest) {
       kredit,
       keperluan,
       catatan,
-      dibuat_oleh,
+      dibuat_oleh: sesi.uid,
     });
 
     return NextResponse.json(
@@ -226,7 +246,10 @@ export async function POST(request: NextRequest) {
         { status: error.status },
       );
     }
-    console.error("POST /api/finance/cash-book error:", error);
+    if (error instanceof Error && error.message === pesanPeriodeKasTertutup) {
+      return NextResponse.json({ error: error.message }, { status: 422 });
+    }
+    console.error("Gagal mencatat transaksi buku kas:", error);
     const msg = error instanceof Error ? error.message : "";
     if (msg && isClientValidationMessage(msg)) {
       return NextResponse.json({ error: msg }, { status: 400 });

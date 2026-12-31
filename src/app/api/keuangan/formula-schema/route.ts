@@ -12,6 +12,10 @@
  */
 
 import { NextResponse } from "next/server";
+import {
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 
 import { listActiveFormulas } from "@/lib/services/cashbook-formula-service";
 import { listBusinessActors } from "@/lib/services/business-actor-service";
@@ -129,6 +133,7 @@ const HELPERS: FormulaSchemaResponse["helpers"] = [
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     const [formulas, actors, categories] = await Promise.all([
       listActiveFormulas(),
       listBusinessActors({ includeInactive: true }),
@@ -193,6 +198,12 @@ export async function GET() {
     void actorById; // Reserved for future per-actor enrichment.
     return NextResponse.json(body);
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("GET /api/finance/formula-schema error:", error);
     return NextResponse.json(
       { error: "Gagal memuat skema rumus" },

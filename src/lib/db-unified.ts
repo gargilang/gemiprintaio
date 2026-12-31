@@ -1358,6 +1358,52 @@ class UnifiedDatabase {
     return { data: { id }, error: null };
   }
 
+  // Kode sekali pakai harus tercatat di tabel terkunci sisi server, tanpa akses anon.
+  async catatPemakaianMcp(
+    sidik: string,
+    jenis = "mcp",
+  ): Promise<boolean> {
+    const pusat = await getDatasetSupabaseClient("public");
+    if (!pusat || !/^[a-f0-9]{64}$/.test(sidik)) return false;
+    const { error } = await pusat.from("mcp_pemakaian_sekali").insert({
+      sidik,
+      jenis,
+    });
+    return !error;
+  }
+
+  // Catat sidik jejak operasi terbaru (upsert waktu agar pengulangan sah >10 menit tetap terdeteksi baru).
+  async catatJejakOperasiMcp(sidik: string): Promise<void> {
+    const pusat = await getDatasetSupabaseClient("public");
+    if (!pusat || !/^[a-f0-9]{64}$/.test(sidik)) return;
+    await pusat.from("mcp_pemakaian_sekali").upsert(
+      {
+        sidik,
+        jenis: "jejak-operasi",
+        dipakai_pada: new Date().toISOString(),
+      },
+      { onConflict: "sidik" },
+    );
+  }
+
+  // Periksa apakah sidik operasi identik sudah tercatat dalam jendela menit terakhir.
+  async cekPemakaianMcpTerbaru(
+    sidik: string,
+    jendelaMenit = 10,
+  ): Promise<boolean> {
+    const pusat = await getDatasetSupabaseClient("public");
+    if (!pusat || !/^[a-f0-9]{64}$/.test(sidik)) return false;
+    const batas = new Date(Date.now() - jendelaMenit * 60 * 1000).toISOString();
+    const { data, error } = await pusat
+      .from("mcp_pemakaian_sekali")
+      .select("sidik")
+      .eq("sidik", sidik)
+      .gte("dipakai_pada", batas)
+      .maybeSingle();
+    if (error) return false;
+    return Boolean(data);
+  }
+
   private async registerMutationIfNeeded(
     table: string,
     recordId: string,

@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -10,6 +14,7 @@ import { hitungSaldoPinjamanBatch } from "@/lib/services/pinjaman-karyawan-servi
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     // Ambil semua pegawai aktif dan daftar peran
     const [actors, roles] = await Promise.all([
       listBusinessActors({ includeInactive: false }),
@@ -43,6 +48,12 @@ export async function GET() {
 
     return NextResponse.json({ karyawan, total_kasbon, jumlah_karyawan });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     console.error("GET /api/penggajian/ringkasan-kasbon error:", error);
     return NextResponse.json(
       { error: "Gagal memuat ringkasan kasbon" },

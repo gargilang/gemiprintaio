@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-import { requireAdminOrManager, AuthGuardError } from "@/lib/auth-guard-server";
+import {
+  requireAdminOrManager,
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 import {
   listKomponen,
   createKomponen,
@@ -11,9 +15,10 @@ import {
 } from "@/lib/services/komponen-kompensasi-service";
 import { komponenActionSchema } from "@/lib/schemas/penggajian";
 
-/** GET /api/penggajian/komponen?actor_id=... — daftar komponen (ungated read). */
+/** GET /api/penggajian/komponen?actor_id=... — daftar komponen (khusus pengelola/demo). */
 export async function GET(req: NextRequest) {
   try {
+    await requireAdminManagerOrDemo();
     const actorId = req.nextUrl.searchParams.get("actor_id");
     if (!actorId) {
       return NextResponse.json(
@@ -24,6 +29,12 @@ export async function GET(req: NextRequest) {
     const komponen = await listKomponen(actorId);
     return NextResponse.json({ komponen });
   } catch (error: any) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Error fetching komponen kompensasi:", error);
     return NextResponse.json(
       { error: error.message || "Gagal memuat komponen kompensasi" },

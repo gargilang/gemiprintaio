@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  requireAdminManagerOrDemo,
+  AuthGuardError,
+} from "@/lib/auth-guard-server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -7,6 +11,7 @@ import { resolveRequestDataset } from "@/lib/dataset-context";
 
 export async function GET() {
   try {
+    await requireAdminManagerOrDemo();
     let totalHutang = 0;
     let jumlahHutang = 0;
     let totalPiutang = 0;
@@ -82,6 +87,12 @@ export async function GET() {
       piutang: { total: totalPiutang, jumlah: jumlahPiutang },
     });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     console.error("GET /api/keuangan/ringkasan-hutang-piutang error:", error);
     return NextResponse.json(
       { error: "Gagal memuat ringkasan hutang piutang" },

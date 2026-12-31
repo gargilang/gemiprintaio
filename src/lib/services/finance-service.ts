@@ -27,7 +27,13 @@ import {
   getMaxUrutanTampilanKeuangan,
 } from "../server-data-supabase";
 import { createCoalescedRunner } from "../coalesce";
-import { getOrCreateOpenPeriod } from "./accounting-periods-service";
+import {
+  getOrCreateOpenPeriod,
+  isDateInClosedPeriod,
+} from "./accounting-periods-service";
+
+export const pesanPeriodeKasTertutup =
+  "Periode transaksi sudah ditutup. Gunakan tanggal dalam periode yang masih terbuka.";
 
 /**
  * Ambil periode_id OPEN untuk baris keuangan baru.
@@ -130,6 +136,10 @@ export async function createCashBookEntry(data: {
 
   if (debit === 0 && kredit === 0) {
     throw new Error("Debit atau kredit harus diisi");
+  }
+
+  if (await isDateInClosedPeriod(data.tanggal)) {
+    throw new Error(pesanPeriodeKasTertutup);
   }
 
   const nextOrder = await nextUrutanTampilanKeuangan();
